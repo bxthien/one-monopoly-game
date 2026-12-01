@@ -141,6 +141,17 @@ export function useSocket() {
       setRoom(roomData);
     });
 
+    socket.on('room:rematch', (data: { room: RoomState }) => {
+      finishStart();
+      setRoom(data.room);
+      setGameState(null);
+      setTurnTimer(null);
+      setReactions([]);
+      clearTimeout(rollTimerRef.current);
+      rollTimerRef.current = undefined;
+      setIsRolling(false);
+    });
+
     socket.on('game:init', (data: { state: GameState }) => {
       finishStart();
       setReactions([]);
@@ -307,6 +318,19 @@ export function useSocket() {
     [room, myPlayerId]
   );
 
+  const rematchGame = useCallback(() => {
+    if (!socketRef.current || !room || !myPlayerId) return;
+    socketRef.current.emit(
+      'room:rematch',
+      { roomId: room.id, playerId: myPlayerId },
+      (res: { success: boolean; error?: string }) => {
+        if (!res?.success && res?.error) {
+          setErrorMsg(res.error);
+        }
+      }
+    );
+  }, [room, myPlayerId]);
+
   const leaveRoom = useCallback(() => {
     localStorage.removeItem('one_monopoly_room_id');
     localStorage.removeItem('one_monopoly_session_token');
@@ -333,6 +357,7 @@ export function useSocket() {
     joinRoom,
     toggleReady,
     startGame,
+    rematchGame,
     sendAction,
     sendReaction,
     leaveRoom,

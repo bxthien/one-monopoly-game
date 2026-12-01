@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { getLogisticsDeliveryTarget, getLogisticsRoundLimit, getLogisticsStandings, type GameState } from '@one-monopoly/shared';
-import { Trophy, RotateCcw } from 'lucide-react';
+import { Trophy, RotateCcw, LogOut } from 'lucide-react';
 import { BoardDialog } from './BoardDialog.js';
 import { VoyageLog } from './VoyageLog.js';
 import { TokenBadge } from './TokenBadge.js';
@@ -11,10 +11,12 @@ import './freight-scoreboard.css';
 interface Props {
   gameState: GameState;
   myPlayerId?: string | null;
+  isHost?: boolean;
+  onRematch?: () => void;
   onRestart: () => void;
 }
 
-export const GameOverModal: React.FC<Props> = ({ gameState, myPlayerId = null, onRestart }) => {
+export const GameOverModal: React.FC<Props> = ({ gameState, myPlayerId = null, isHost = false, onRematch, onRestart }) => {
   const { lang } = useI18n();
   const isVi = lang === 'vi';
   const [showVoyages, setShowVoyages] = useState(false);
@@ -90,9 +92,27 @@ export const GameOverModal: React.FC<Props> = ({ gameState, myPlayerId = null, o
         {!!gameState.logistics?.voyageLog?.length && <button type="button" className="chart-button chart-button-wide"
           data-freight-tool="voyages-result" aria-haspopup="dialog" onClick={() => setShowVoyages(true)}>{isVi ? 'Xem sổ chuyến' : 'View Voyage Log'}</button>}
         {showVoyages && <VoyageLog gameState={gameState} myPlayerId={myPlayerId} onClose={() => setShowVoyages(false)} />}
-        <button type="button" onClick={onRestart} className="chart-button chart-button-primary chart-button-wide">
-          <RotateCcw size={18} aria-hidden="true" /> {isVi ? 'CHƠI LẠI VÁN MỚI' : 'PLAY AGAIN'}
-        </button>
+        {isHost && onRematch ? (
+          <div className="flex flex-col gap-2 w-full">
+            <button type="button" onClick={onRematch} className="chart-button chart-button-primary chart-button-wide">
+              <RotateCcw size={18} aria-hidden="true" /> {isVi ? 'CHƠI VÁN MỚI (CÙNG PHÒNG)' : 'PLAY AGAIN (SAME ROOM)'}
+            </button>
+            <button type="button" onClick={onRestart} className="chart-button chart-button-wide">
+              <LogOut size={16} aria-hidden="true" /> {isVi ? 'Rời phòng' : 'Leave Room'}
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2 w-full">
+            {onRematch && (
+              <p className="text-xs text-center text-slate-500 font-medium">
+                {isVi ? 'Đang chờ chủ phòng tạo ván mới...' : 'Waiting for host to start a rematch...'}
+              </p>
+            )}
+            <button type="button" onClick={onRestart} className="chart-button chart-button-primary chart-button-wide">
+              <LogOut size={16} aria-hidden="true" /> {isVi ? 'RỜI PHÒNG' : 'LEAVE ROOM'}
+            </button>
+          </div>
+        )}
       </div>
     </BoardDialog>
   );

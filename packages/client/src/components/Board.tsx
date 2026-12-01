@@ -17,7 +17,7 @@ import { useStormTugRescue } from './stormTugPlayback.js';
 import { BoardSky } from './BoardSky.js';
 import { getPortCallCargo, getPortCallLoad } from './ports/portCallCargo.js';
 import { portGuide } from './ports/portGuide.js';
-import { WorldPortAtlas } from './WorldPortAtlas.js';
+const WorldPortAtlas = React.lazy(() => import('./WorldPortAtlas.js').then((m) => ({ default: m.WorldPortAtlas })));
 import { ChartTerrainContours } from './ChartTerrainContours.js';
 import { TerrainRelief } from './TerrainRelief.js';
 import { TERRAIN_RANGES } from './terrainMesh.js';
@@ -476,9 +476,11 @@ export const Board: React.FC<Props> = ({
               className="chart-water pointer-events-none relative flex items-center justify-center p-3"
             >
               {visibleAtlas ? (
-                <WorldPortAtlas arrival={visibleAtlas} is3D={is3D} onClose={returnToPortTile} freight={atlasFreight}
-                  focusTerminalOnArrival={focusFeederTileId !== undefined && focusFeederTileId === atlasTile?.id && visibleAtlas.playerId === myPlayerId}
-                  dice={!isLogistics && gameState.hasRolled ? gameState.dice : undefined} />
+                <React.Suspense fallback={null}>
+                  <WorldPortAtlas arrival={visibleAtlas} is3D={is3D} onClose={returnToPortTile} freight={atlasFreight}
+                    focusTerminalOnArrival={focusFeederTileId !== undefined && focusFeederTileId === atlasTile?.id && visibleAtlas.playerId === myPlayerId}
+                    dice={!isLogistics && gameState.hasRolled ? gameState.dice : undefined} />
+                </React.Suspense>
               ) : (
                 <>
                   <PacificChart is3D={is3D} />

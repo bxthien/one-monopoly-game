@@ -20,8 +20,10 @@ test('an unanswered slot charter charges full rent when the timer expires', (t) 
   manager.handleDisconnect('owner-socket');
   manager.handleAFKTimeout(room.id);
 
-  assert.equal(room.gameState.phase, 'END_OF_TURN');
+  assert.equal(room.gameState.phase, 'AWAITING_TAKEOVER_DECISION');
   assert.equal(room.gameState.pendingSlotCharter, null);
   assert.equal(room.gameState.players[0].balance, 1480);
   assert.equal(room.gameState.players[1].balance, 1520);
+  manager.dispatchAction(room.id, visitorId, { type: 'SKIP_TAKEOVER' });
+  assert.equal(room.gameState.phase, 'END_OF_TURN');
 });
