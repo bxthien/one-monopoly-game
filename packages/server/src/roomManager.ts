@@ -6,6 +6,7 @@ import {
   type FreightRivalStyle,
   GameAction,
   GameEvent,
+  type GameSettings,
   GameState,
   getDebtRecovery,
   isFreightRivalStyle,
@@ -21,6 +22,38 @@ import { getBotTradeResponse } from './botTrade.js';
 import { getFreightBotAction } from './freightBot.js';
 
 const TURN_SECONDS = 45;
+const ALLOWED_TURN_SECONDS = new Set([0, 30, 45, 60]);
+const ALLOWED_STARTING_BALANCES = new Set([1000, 1500, 2500]);
+const ALLOWED_GO_REWARDS = new Set([150, 200, 300]);
+const ALLOWED_DELIVERY_TARGETS = new Set([2, 3, 5]);
+const ALLOWED_ROUND_LIMITS = new Set([6, 8, 12]);
+
+function sanitizeSettings(raw?: GameSettings): GameSettings | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const clean: GameSettings = {};
+  if (typeof raw.turnTimeSeconds === 'number' && ALLOWED_TURN_SECONDS.has(raw.turnTimeSeconds)) {
+    clean.turnTimeSeconds = raw.turnTimeSeconds;
+  }
+  if (typeof raw.auctionOnSkip === 'boolean') clean.auctionOnSkip = raw.auctionOnSkip;
+  if (typeof raw.startingBalance === 'number' && ALLOWED_STARTING_BALANCES.has(raw.startingBalance)) {
+    clean.startingBalance = raw.startingBalance;
+  }
+  if (typeof raw.goReward === 'number' && ALLOWED_GO_REWARDS.has(raw.goReward)) {
+    clean.goReward = raw.goReward;
+  }
+  if (typeof raw.enableTakeover === 'boolean') clean.enableTakeover = raw.enableTakeover;
+  if (typeof raw.enableCanalTransit === 'boolean') clean.enableCanalTransit = raw.enableCanalTransit;
+  if (typeof raw.enableSecretMissions === 'boolean') clean.enableSecretMissions = raw.enableSecretMissions;
+  if (typeof raw.deliveryTarget === 'number' && ALLOWED_DELIVERY_TARGETS.has(raw.deliveryTarget)) {
+    clean.deliveryTarget = raw.deliveryTarget;
+  }
+  if (typeof raw.roundLimit === 'number' && ALLOWED_ROUND_LIMITS.has(raw.roundLimit)) {
+    clean.roundLimit = raw.roundLimit;
+  }
+  if (typeof raw.enableTenders === 'boolean') clean.enableTenders = raw.enableTenders;
+  if (typeof raw.enableFeeder === 'boolean') clean.enableFeeder = raw.enableFeeder;
+  return Object.keys(clean).length > 0 ? clean : undefined;
+}
 const BOT_PURCHASE_RESERVE = 80;
 const rivalTokens: Record<FreightRivalStyle, readonly [VesselToken, VesselToken]> = {
   standard: ['ONE_APUS', 'PILOT_BOAT'],
@@ -246,7 +279,7 @@ export class RoomManager {
   }
 
   public startGame(
-    roomId: string, callerId: string, mode: 'classic' | 'logistics' = 'logistics', rivalStyle?: FreightRivalStyle
+    roomId: string, callerId: string, mode: 'classic' | 'logistics' = 'logistics', rivalStyle?: FreightRivalStyle, rawSettings?: GameSettings
   ): { success: boolean; error?: string } {
     const room = this.getRoom(roomId);
     if (!room) return { success: false, error: 'Phòng không tồn tại!' };
@@ -273,8 +306,9 @@ export class RoomManager {
       }];
     }
 
+    const settings = sanitizeSettings(rawSettings);
     const playersData = seats.map(({ id, name, token }) => ({ id, name, token }));
-    const gameState = OneMonopolyEngine.createGame(room.id, playersData, mode);
+    const gameState = OneMonopolyEngine.createGame(room.id, playersData, mode, settings);
     if (style) gameState.players[1].freightRivalStyle = style;
     room.players = seats;
     room.gameState = gameState;
@@ -292,14 +326,22 @@ export class RoomManager {
     return { success: true };
   }
 
+  private getTurnSeconds(room: Room): number {
+    return room.gameState?.settings?.turnTimeSeconds ?? TURN_SECONDS;
+  }
+
   private setupRoomTimer(room: Room): void {
     if (room.timer) {
       room.timer.stop();
+      room.timer = null;
     }
     this.clearBotTimer(room);
 
+    const turnSeconds = this.getTurnSeconds(room);
+    if (turnSeconds <= 0) return;
+
     room.timer = new TurnTimer(
-      TURN_SECONDS,
+      turnSeconds,
       (seconds) => {
         if (!room.gameState || room.gameState.winnerId) return;
         this.onTimerTick?.(room.id, seconds, getTimerPlayerId(room.gameState));
@@ -428,7 +470,7 @@ export class RoomManager {
       room.timer?.stop();
       this.clearBotTimer(room);
     } else if (isAuctionAction || auctionEnded || nextState.phase !== prevPhase || nextState.activePlayerIndex !== prevActiveIndex) {
-      room.timer?.reset(nextState.phase === 'AWAITING_AUCTION' ? AUCTION_BID_SECONDS : TURN_SECONDS);
+      room.timer?.reset(nextState.phase === 'AWAITING_AUCTION' ? AUCTION_BID_SECONDS : this.getTurnSeconds(room));
     }
 
     if (this.onBroadcastUpdate) {

@@ -8,6 +8,7 @@ import {
   GameCard,
   GameEvent,
   GameMode,
+  GameSettings,
   GameState,
   LoopGroup,
   PendingSlotCharter,
@@ -56,23 +57,26 @@ export class OneMonopolyEngine {
   public static createGame(
     roomId: string,
     playersData: Array<{ id: string; name: string; token: VesselToken }>,
-    mode: GameMode = 'classic'
+    mode: GameMode = 'classic',
+    settings?: GameSettings
   ): GameState {
     const freight = mode === 'logistics';
-    const shuffledMissions = freight ? [] : shuffle(SECRET_MISSIONS);
+    const enableSecretMissions = !freight && settings?.enableSecretMissions !== false;
+    const shuffledMissions = enableSecretMissions ? shuffle(SECRET_MISSIONS) : [];
+    const startingBalance = settings?.startingBalance ?? STARTING_BALANCE;
 
     const players: Player[] = playersData.map((p, idx) => ({
       id: p.id,
       name: p.name,
       token: p.token,
-      balance: freight ? 0 : STARTING_BALANCE,
+      balance: freight ? 0 : startingBalance,
       position: 0,
       inHold: false,
       holdTurns: 0,
       customsClearancePasses: 0,
       isBankrupt: false,
       isOnline: true,
-      ...(freight ? {} : { secretMission: structuredClone(shuffledMissions[idx % shuffledMissions.length]) }),
+      ...(enableSecretMissions ? { secretMission: structuredClone(shuffledMissions[idx % shuffledMissions.length]) } : {}),
     }));
 
     const properties: Record<number, PropertyState> = {};
@@ -98,7 +102,8 @@ export class OneMonopolyEngine {
     return {
       roomId,
       mode,
-      ...(freight ? { logistics: createLogisticsState(players), cargoRevision: 0 } : {}),
+      ...(settings ? { settings } : {}),
+      ...(freight ? { logistics: createLogisticsState(players, settings), cargoRevision: 0 } : {}),
       players,
       activePlayerIndex: 0,
       properties,
@@ -285,7 +290,11 @@ export class OneMonopolyEngine {
 
       case 'SKIP_BUY':
         if (nextState.phase === 'AWAITING_BUY_DECISION') {
-          OneMonopolyEngine.startAuction(nextState, events, activePlayer.position);
+          if (nextState.settings?.auctionOnSkip === false) {
+            OneMonopolyEngine.finishStepPhase(nextState);
+          } else {
+            OneMonopolyEngine.startAuction(nextState, events, activePlayer.position);
+          }
         }
         break;
 
@@ -471,17 +480,18 @@ export class OneMonopolyEngine {
 
     // Check passing GO (if stepped forward and wrapped around)
     if (steps > 0 && to < from) {
-      player.balance += GO_REWARD;
+      const goReward = state.settings?.goReward ?? GO_REWARD;
+      player.balance += goReward;
       events.push({
         type: 'PASSED_GO',
         playerId: player.id,
-        reward: GO_REWARD,
+        reward: goReward,
       });
       events.push({
         type: 'BALANCE_CHANGED',
         playerId: player.id,
         newBalance: player.balance,
-        delta: GO_REWARD,
+        delta: goReward,
         reason: 'Đi qua Singapore Global Hub',
       });
     }
@@ -516,7 +526,7 @@ export class OneMonopolyEngine {
         break;
 
       case 'CANAL_TRANSIT':
-        if (player.balance >= CANAL_TRANSIT_FEE) {
+        if (state.settings?.enableCanalTransit !== false && player.balance >= CANAL_TRANSIT_FEE) {
           state.awaitingCanalChoice = true;
           state.phase = 'AWAITING_CANAL_CHOICE';
         } else {
@@ -708,6 +718,7 @@ export class OneMonopolyEngine {
     // Check if eligible for Port Takeover:
     // Only PORT tiles, not mortgaged, level < 5 (Landmark protection), and visitor has enough balance
     if (
+      state.settings?.enableTakeover !== false &&
       tile?.type === 'PORT' &&
       prop &&
       !prop.isMortgaged &&
@@ -875,11 +886,12 @@ export class OneMonopolyEngine {
         const targetTile = effect.targetTile ?? 0;
         if (targetTile < player.position && targetTile !== 0) {
           // Passed GO
-          player.balance += GO_REWARD;
+          const goReward = state.settings?.goReward ?? GO_REWARD;
+          player.balance += goReward;
           events.push({
             type: 'PASSED_GO',
             playerId: player.id,
-            reward: GO_REWARD,
+            reward: goReward,
           });
         }
         const from = player.position;

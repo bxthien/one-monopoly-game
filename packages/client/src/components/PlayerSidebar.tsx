@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BOARD_TILES, isFinalLogisticsRound, LOGISTICS_DELIVERY_TARGET, type GameState } from '@one-monopoly/shared';
+import { BOARD_TILES, getLogisticsDeliveryTarget, isFinalLogisticsRound, type GameState } from '@one-monopoly/shared';
 import { Anchor, BriefcaseBusiness, ChevronRight, Gavel, Timer } from 'lucide-react';
 import { cabinReactions, type ReactionEvent } from '../hooks/useSocket.js';
 import './fleet-reactions.css';
@@ -96,7 +96,7 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
                     <summary>
                       <span className="chart-token" style={{ borderColor: token.color }} aria-hidden="true">{token.emoji}</span>
                       {captainLabel}
-                      <strong className="freight-progress"><span className="sr-only">{isVi ? 'Đã giao ' : 'Delivered '}</span>{delivered}/{LOGISTICS_DELIVERY_TARGET}<span className="sr-only">{isVi ? ' chuyến' : ' voyages'}</span></strong>
+                      <strong className="freight-progress"><span className="sr-only">{isVi ? 'Đã giao ' : 'Delivered '}</span>{delivered}/{getLogisticsDeliveryTarget(gameState)}<span className="sr-only">{isVi ? ' chuyến' : ' voyages'}</span></strong>
                       <span className="freight-location">
                         <Anchor size={12} aria-hidden="true" />
                         {isPawnMoving && player.id === active.id

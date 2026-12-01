@@ -8,7 +8,7 @@ import {
 } from './freightTender.js';
 import type {
   CargoAction, CargoKind, DestinationChange, EngineResult, FreightQuote, GameAction, GameEvent,
-  DeliveryReceipt, EarlyTruckChoice, FeederSailAction, FreightTenderBid, FreightTenderWithdrawal, GameState, LogisticsState,
+  DeliveryReceipt, EarlyTruckChoice, FeederSailAction, FreightTenderBid, FreightTenderWithdrawal, GameSettings, GameState, LogisticsState,
   Player, PortStock, PortTruckSchedule, ReserveImportTruckAction, SailAction, StreetTurnAction, TruckOperation,
 } from './types.js';
 
@@ -61,7 +61,15 @@ export function getEmptyNeed(stock: PortStock): number {
   return Math.max(0, stock.emptyTarget - stock.empties);
 }
 
-export function createLogisticsState(players: Player[]): LogisticsState {
+export function getLogisticsDeliveryTarget(state: GameState): number {
+  return state.settings?.deliveryTarget ?? LOGISTICS_DELIVERY_TARGET;
+}
+
+export function getLogisticsRoundLimit(state: GameState): number {
+  return state.settings?.roundLimit ?? LOGISTICS_ROUND_LIMIT;
+}
+
+export function createLogisticsState(players: Player[], settings?: GameSettings): LogisticsState {
   const score = () => Object.fromEntries(players.map(player => [player.id, 0]));
   const stocks: Record<number, PortStock> = {};
   ports.forEach((port, i) => {
@@ -70,6 +78,8 @@ export function createLogisticsState(players: Player[]): LogisticsState {
       : { supply: [1, 2, 0, 2][(i - 1) % 4], demand: [1, 2, 1, 0][(i - 1) % 4],
           empties: [0, 1, 3, 4][(i - 1) % 4], emptyTarget: 2 };
   });
+  const enableTenders = settings?.enableTenders !== false;
+  const enableFeeder = settings?.enableFeeder !== false;
   return {
     voyageLog: [],
     streetTurnAvailable: Object.fromEntries(players.map(player => [player.id, true])),
@@ -77,15 +87,16 @@ export function createLogisticsState(players: Player[]): LogisticsState {
     importTruckReservations: {},
     earlyTruckAvailable: Object.fromEntries(players.map(player => [player.id, true])),
     calledTrucks: {},
-    ports: stocks, backhaulEnabled: true, reeferSlots: {}, market: createFreightMarket(stocks, players),
-    feederAvailable: Object.fromEntries(players.map(player => [player.id, true])),
+    ports: stocks, backhaulEnabled: true, reeferSlots: {},
+    ...(enableTenders ? { market: createFreightMarket(stocks, players) } : {}),
+    feederAvailable: Object.fromEntries(players.map(player => [player.id, enableFeeder])),
     deliveries: score(), emptyDeliveries: score(), earnings: score(), hasSailed: false,
   };
 }
 
 export function isFinalLogisticsRound(state: GameState): boolean {
-  return state.mode === 'logistics' && !!state.logistics && (state.turnCount >= LOGISTICS_ROUND_LIMIT ||
-    Object.values(state.logistics.deliveries).some(count => count >= LOGISTICS_DELIVERY_TARGET));
+  return state.mode === 'logistics' && !!state.logistics && (state.turnCount >= getLogisticsRoundLimit(state) ||
+    Object.values(state.logistics.deliveries).some(count => count >= getLogisticsDeliveryTarget(state)));
 }
 
 export function getLogisticsStandings(state: GameState) {
@@ -127,7 +138,7 @@ export function canReceiveCargo(state: GameState, playerId: string, tileId: numb
 }
 
 export function getImportTruckThroughRound(state: GameState): number {
-  return isFinalLogisticsRound(state) ? state.turnCount : Math.min(state.turnCount + 1, LOGISTICS_ROUND_LIMIT);
+  return isFinalLogisticsRound(state) ? state.turnCount : Math.min(state.turnCount + 1, getLogisticsRoundLimit(state));
 }
 
 export function getReserveImportTruckAction(state: GameState, playerId: string): ReserveImportTruckAction | null {
@@ -143,6 +154,7 @@ export function getReserveImportTruckAction(state: GameState, playerId: string):
 }
 
 function openTenderFor(state: GameState, playerId: string) {
+  if (state.settings?.enableTenders === false) return null;
   const tender = state.logistics?.market?.tender;
   return tender && activeCaptain(state, playerId) && tender.round === state.turnCount && !isFinalLogisticsRound(state) ? tender : null;
 }
@@ -259,6 +271,7 @@ export interface FeederRoute {
 }
 
 export function getFeederRoutes(state: GameState, playerId: string): FeederRoute[] {
+  if (state.settings?.enableFeeder === false) return [];
   const player = activeCaptain(state, playerId);
   if (!player || state.phase !== 'END_OF_TURN' || !state.logistics?.hasSailed ||
       state.logistics.feederAvailable?.[playerId] !== true) return [];

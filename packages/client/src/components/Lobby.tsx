@@ -1,9 +1,9 @@
 import React, { useEffect, useId, useState } from 'react';
 import {
-  FREIGHT_RIVALS, FREIGHT_RIVAL_STYLES, LOGISTICS_DELIVERY_TARGET, LOGISTICS_ROUND_LIMIT, VESSEL_TOKENS,
-  type FreightRivalStyle, type VesselToken,
+  FREIGHT_RIVALS, FREIGHT_RIVAL_STYLES, VESSEL_TOKENS,
+  type FreightRivalStyle, type GameSettings, type VesselToken,
 } from '@one-monopoly/shared';
-import { ArrowRight, BookOpen, Check, Compass, Copy, KeyRound, Plus, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Compass, Copy, KeyRound, Plus, SlidersHorizontal, Users } from 'lucide-react';
 import { RoomState } from '../hooks/useSocket.js';
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
@@ -19,18 +19,71 @@ interface Props {
   onCreateRoom: (name: string, token: VesselToken) => void;
   onJoinRoom: (roomId: string, name: string, token: VesselToken) => void;
   onToggleReady: (isReady: boolean) => void;
-  onStartGame: (mode: 'classic' | 'logistics', style?: FreightRivalStyle) => void;
+  onStartGame: (mode: 'classic' | 'logistics', style?: FreightRivalStyle, settings?: GameSettings) => void;
   isStarting?: boolean;
   onLeaveRoom: () => void;
 }
 
+const DEFAULT_CLASSIC_SETTINGS: Required<Pick<
+  GameSettings,
+  'turnTimeSeconds' | 'auctionOnSkip' | 'startingBalance' | 'goReward' | 'enableTakeover' | 'enableCanalTransit' | 'enableSecretMissions'
+>> = {
+  turnTimeSeconds: 45,
+  auctionOnSkip: false, // Bỏ qua = để cảng trống
+  startingBalance: 1500,
+  goReward: 200,
+  enableTakeover: true,
+  enableCanalTransit: true,
+  enableSecretMissions: true,
+};
+
+const DEFAULT_LOGISTICS_SETTINGS: Required<Pick<
+  GameSettings,
+  'turnTimeSeconds' | 'deliveryTarget' | 'roundLimit' | 'enableTenders' | 'enableFeeder'
+>> = {
+  turnTimeSeconds: 45,
+  deliveryTarget: 3,
+  roundLimit: 8,
+  enableTenders: true,
+  enableFeeder: true,
+};
+
 function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' | 'isStarting'> & { room: RoomState }) {
   const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const [gameMode, setGameMode] = useState<'classic' | 'logistics'>('classic');
   const [guideMode, setGuideMode] = useState<'classic' | 'logistics' | null>(null);
   const [selected, setSelected] = useState<FreightRivalStyle>('standard');
+  const [classicCfg, setClassicCfg] = useState(DEFAULT_CLASSIC_SETTINGS);
+  const [logisticsCfg, setLogisticsCfg] = useState(DEFAULT_LOGISTICS_SETTINGS);
   const groupId = useId();
   const solo = room.players.length === 1;
+
+  const activeSettings: GameSettings = gameMode === 'classic' ? classicCfg : logisticsCfg;
+
+  const applyClassicPreset = (preset: 'fast' | 'standard' | 'tycoon') => {
+    if (preset === 'fast') {
+      setClassicCfg({ turnTimeSeconds: 30, auctionOnSkip: false, startingBalance: 1000, goReward: 150, enableTakeover: true, enableCanalTransit: true, enableSecretMissions: true });
+    } else if (preset === 'tycoon') {
+      setClassicCfg({ turnTimeSeconds: 60, auctionOnSkip: true, startingBalance: 2500, goReward: 300, enableTakeover: true, enableCanalTransit: true, enableSecretMissions: true });
+    } else {
+      setClassicCfg(DEFAULT_CLASSIC_SETTINGS);
+    }
+  };
+
+  const applyLogisticsPreset = (preset: 'fast' | 'standard' | 'long') => {
+    if (preset === 'fast') {
+      setLogisticsCfg({ turnTimeSeconds: 30, deliveryTarget: 2, roundLimit: 6, enableTenders: false, enableFeeder: true });
+    } else if (preset === 'long') {
+      setLogisticsCfg({ turnTimeSeconds: 60, deliveryTarget: 5, roundLimit: 12, enableTenders: true, enableFeeder: true });
+    } else {
+      setLogisticsCfg(DEFAULT_LOGISTICS_SETTINGS);
+    }
+  };
+
+  const summaryText = gameMode === 'classic'
+    ? `$${classicCfg.startingBalance}M · ${classicCfg.auctionOnSkip ? (isVi ? 'Đấu giá' : 'Auction') : (isVi ? 'Bỏ qua trống' : 'Skip empty')} · ${classicCfg.turnTimeSeconds ? `${classicCfg.turnTimeSeconds}s` : '∞'}`
+    : `${logisticsCfg.deliveryTarget} ${isVi ? 'chuyến' : 'trips'} / ${logisticsCfg.roundLimit} ${isVi ? 'vòng' : 'rds'} · ${logisticsCfg.turnTimeSeconds ? `${logisticsCfg.turnTimeSeconds}s` : '∞'}`;
 
   return (
     <>
@@ -103,6 +156,213 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 
       {guideMode && <ModeGuideModal mode={guideMode} onClose={() => setGuideMode(null)} />}
 
+      {/* Collapsible Custom Rules & Settings */}
+      <details className="mb-3 rounded-lg border border-slate-300/90 bg-white/80 text-xs text-slate-700">
+        <summary className="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none font-bold text-slate-800 hover:bg-slate-50 rounded-lg">
+          <span className="inline-flex items-center gap-1.5">
+            <SlidersHorizontal size={14} className="text-[#E1007A]" aria-hidden="true" />
+            {isVi ? 'Tùy chỉnh luật chơi' : 'Custom Game Rules'}
+          </span>
+          <span className="font-mono text-[10px] font-semibold text-slate-500 truncate">{summaryText}</span>
+        </summary>
+
+        <div className="px-3 pb-3 pt-2 border-t border-slate-200 space-y-2.5">
+          {/* Quick Presets */}
+          <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => gameMode === 'classic' ? applyClassicPreset('fast') : applyLogisticsPreset('fast')}
+              className="py-1 px-2 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold"
+            >
+              ⚡ {isVi ? 'Nhanh' : 'Fast'}
+            </button>
+            <button
+              type="button"
+              onClick={() => gameMode === 'classic' ? applyClassicPreset('standard') : applyLogisticsPreset('standard')}
+              className="py-1 px-2 rounded border border-[#E1007A]/40 bg-[#E1007A]/5 hover:bg-[#E1007A]/10 text-[#a30058] text-[11px] font-bold"
+            >
+              ⚖️ {isVi ? 'Chuẩn' : 'Standard'}
+            </button>
+            <button
+              type="button"
+              onClick={() => gameMode === 'classic' ? applyClassicPreset('tycoon') : applyLogisticsPreset('long')}
+              className="py-1 px-2 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold"
+            >
+              👑 {gameMode === 'classic' ? (isVi ? 'Đại gia' : 'Tycoon') : (isVi ? 'Đường dài' : 'Long Haul')}
+            </button>
+          </div>
+
+          {/* Turn Timer (Common) */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold">{isVi ? 'Thời gian lượt' : 'Turn Timer'}</span>
+            <div className="flex gap-1">
+              {[30, 45, 60, 0].map((sec) => {
+                const current = gameMode === 'classic' ? classicCfg.turnTimeSeconds : logisticsCfg.turnTimeSeconds;
+                const active = current === sec;
+                return (
+                  <button
+                    key={sec}
+                    type="button"
+                    onClick={() => gameMode === 'classic'
+                      ? setClassicCfg(c => ({ ...c, turnTimeSeconds: sec }))
+                      : setLogisticsCfg(c => ({ ...c, turnTimeSeconds: sec }))}
+                    className={`px-2 py-0.5 rounded border text-[11px] font-mono font-bold ${
+                      active ? 'bg-[#153e43] text-white border-[#153e43]' : 'bg-white text-slate-600 border-slate-300'
+                    }`}
+                  >
+                    {sec === 0 ? '∞' : `${sec}s`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {gameMode === 'classic' ? (
+            <>
+              {/* Starting Balance */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{isVi ? 'Vốn khởi đầu' : 'Starting Cash'}</span>
+                <div className="flex gap-1">
+                  {[1000, 1500, 2500].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setClassicCfg(c => ({ ...c, startingBalance: val }))}
+                      className={`px-2 py-0.5 rounded border text-[11px] font-mono font-bold ${
+                        classicCfg.startingBalance === val ? 'bg-[#153e43] text-white border-[#153e43]' : 'bg-white text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      ${val}M
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* GO Reward */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{isVi ? 'Thưởng qua GO' : 'Pass GO Bonus'}</span>
+                <div className="flex gap-1">
+                  {[150, 200, 300].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setClassicCfg(c => ({ ...c, goReward: val }))}
+                      className={`px-2 py-0.5 rounded border text-[11px] font-mono font-bold ${
+                        classicCfg.goReward === val ? 'bg-[#153e43] text-white border-[#153e43]' : 'bg-white text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      +${val}M
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Feature Toggles */}
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={classicCfg.auctionOnSkip}
+                    onChange={(e) => setClassicCfg(c => ({ ...c, auctionOnSkip: e.target.checked }))}
+                    className="accent-[#E1007A]"
+                  />
+                  <span>{isVi ? 'Đấu giá khi bỏ qua' : 'Auction on skip'}</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={classicCfg.enableTakeover}
+                    onChange={(e) => setClassicCfg(c => ({ ...c, enableTakeover: e.target.checked }))}
+                    className="accent-[#E1007A]"
+                  />
+                  <span>{isVi ? 'Thâu tóm (1.3×)' : 'Port takeover'}</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={classicCfg.enableCanalTransit}
+                    onChange={(e) => setClassicCfg(c => ({ ...c, enableCanalTransit: e.target.checked }))}
+                    className="accent-[#E1007A]"
+                  />
+                  <span>{isVi ? 'Kênh đào ($50M)' : 'Canal transit'}</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={classicCfg.enableSecretMissions}
+                    onChange={(e) => setClassicCfg(c => ({ ...c, enableSecretMissions: e.target.checked }))}
+                    className="accent-[#E1007A]"
+                  />
+                  <span>{isVi ? 'Hợp đồng bí mật' : 'Secret missions'}</span>
+                </label>
+              </div>
+            </>
+          ) : (
+            <>
+              {/* Delivery Target */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{isVi ? 'Mục tiêu giao' : 'Delivery Target'}</span>
+                <div className="flex gap-1">
+                  {[2, 3, 5].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setLogisticsCfg(c => ({ ...c, deliveryTarget: val }))}
+                      className={`px-2 py-0.5 rounded border text-[11px] font-mono font-bold ${
+                        logisticsCfg.deliveryTarget === val ? 'bg-[#153e43] text-white border-[#153e43]' : 'bg-white text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      {val} {isVi ? 'chuyến' : 'trips'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Round Limit */}
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{isVi ? 'Số vòng tối đa' : 'Max Rounds'}</span>
+                <div className="flex gap-1">
+                  {[6, 8, 12].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setLogisticsCfg(c => ({ ...c, roundLimit: val }))}
+                      className={`px-2 py-0.5 rounded border text-[11px] font-mono font-bold ${
+                        logisticsCfg.roundLimit === val ? 'bg-[#153e43] text-white border-[#153e43]' : 'bg-white text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      {val} {isVi ? 'vòng' : 'rds'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Logistics Toggles */}
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={logisticsCfg.enableTenders}
+                    onChange={(e) => setLogisticsCfg(c => ({ ...c, enableTenders: e.target.checked }))}
+                    className="accent-[#E1007A]"
+                  />
+                  <span>{isVi ? 'Đấu thầu kín' : 'Sealed tenders'}</span>
+                </label>
+                <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={logisticsCfg.enableFeeder}
+                    onChange={(e) => setLogisticsCfg(c => ({ ...c, enableFeeder: e.target.checked }))}
+                    className="accent-[#E1007A]"
+                  />
+                  <span>{isVi ? 'Tuyến gom Feeder' : 'Feeder routes'}</span>
+                </label>
+              </div>
+            </>
+          )}
+        </div>
+      </details>
+
       {gameMode === 'logistics' && solo && !room.isGameStarted && (
         <fieldset className="lobby-rival-picker" data-rival-picker disabled={isStarting}>
           <legend>{lang === 'vi' ? 'Chọn đối thủ máy' : 'Select Rival Captain'}</legend>
@@ -139,7 +399,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
         type="button"
         data-lobby-start
         disabled={!room.players.length || room.isGameStarted || isStarting}
-        onClick={() => (gameMode === 'logistics' && solo) ? onStartGame('logistics', selected) : onStartGame(gameMode)}
+        onClick={() => (gameMode === 'logistics' && solo) ? onStartGame('logistics', selected, activeSettings) : onStartGame(gameMode, undefined, activeSettings)}
       >
         {isStarting
           ? (lang === 'vi' ? 'Đang mở ván…' : 'Starting voyage...')

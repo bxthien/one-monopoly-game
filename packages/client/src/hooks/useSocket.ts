@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { GameAction, GameEvent, GameState, VesselToken, type FreightRivalStyle } from '@one-monopoly/shared';
+import { GameAction, GameEvent, type GameSettings, GameState, VesselToken, type FreightRivalStyle } from '@one-monopoly/shared';
 
 import { DICE_ROLL_MS } from '../components/boardTravel.js';
 
@@ -229,7 +229,7 @@ export function useSocket() {
     [room, myPlayerId]
   );
 
-  const startGame = useCallback((mode: 'classic' | 'logistics' = 'classic', rivalStyle?: FreightRivalStyle) => {
+  const startGame = useCallback((mode: 'classic' | 'logistics' = 'classic', rivalStyle?: FreightRivalStyle, settings?: GameSettings) => {
     if (!room || !myPlayerId || pendingStart.current !== null) return;
     if (!socketRef.current?.connected) {
       setErrorMsg('Chưa kết nối với phòng chơi.');
@@ -243,6 +243,7 @@ export function useSocket() {
       playerId: myPlayerId,
       mode,
       ...(rivalStyle !== undefined && { rivalStyle }),
+      ...(settings !== undefined && { settings }),
     }, (timeout: Error | null, result?: { success: boolean; error?: string }) => {
       if (pendingStart.current !== request) return;
       pendingStart.current = null;

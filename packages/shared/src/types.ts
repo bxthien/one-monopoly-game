@@ -312,8 +312,26 @@ export interface TradeOffer {
   price: number;
 }
 
+export interface GameSettings {
+  // Common
+  turnTimeSeconds?: number; // 30 | 45 | 60 | 0 (0 = unlimited)
+  // Classic Monopoly
+  auctionOnSkip?: boolean; // false = leave port empty, true = open public auction
+  startingBalance?: number; // 1000 | 1500 | 2500
+  goReward?: number; // 150 | 200 | 300
+  enableTakeover?: boolean;
+  enableCanalTransit?: boolean;
+  enableSecretMissions?: boolean;
+  // Global Logistics
+  deliveryTarget?: number; // 2 | 3 | 5
+  roundLimit?: number; // 6 | 8 | 12
+  enableTenders?: boolean;
+  enableFeeder?: boolean;
+}
+
 export interface GameState {
   mode?: GameMode; // Snapshots without a mode use the original board rules.
+  settings?: GameSettings;
   logistics?: LogisticsState;
   cargoRevision?: number;
   roomId: string;

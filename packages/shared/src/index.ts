@@ -9,6 +9,7 @@ export { getDebtRecovery } from './debtRecovery.js';
 export type { DebtRecovery, DebtRecoveryOption } from './debtRecovery.js';
 export {
   PORT_COORDINATES, LOGISTICS_DELIVERY_TARGET, LOGISTICS_ROUND_LIMIT, LOGISTICS_PORT_CAPACITY,
+  getLogisticsDeliveryTarget, getLogisticsRoundLimit,
   canReceiveCargo, getCargoOpportunity, getCargoBookings, getCargoRedirections, getEarlyTruckCalls, getPortTruckSchedule,
   getPortStockAfterDischarge, getStreetTurnAction, getImportTruckThroughRound, getReserveImportTruckAction,
   getEmptyNeed, getFreightQuote, getTenderBidAction, getWithdrawTenderBidAction,

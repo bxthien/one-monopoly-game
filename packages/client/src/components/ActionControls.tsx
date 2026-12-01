@@ -233,7 +233,11 @@ export const ActionControls: React.FC<Props> = ({
           <div className="chart-action-price">${price}M</div>
         </div>
 
-        <p className="chart-action-copy">{isVi ? 'Nếu bạn không mua, tài sản sẽ được đưa ra đấu giá.' : 'If you pass, the property will go to public auction.'}</p>
+        <p className="chart-action-copy">
+          {gameState.settings?.auctionOnSkip === false
+            ? (isVi ? 'Bấm Bỏ qua để giữ cảng trống và tiếp tục lượt.' : 'Click Skip to leave this port unowned.')
+            : (isVi ? 'Nếu bạn bỏ qua, tài sản sẽ được đưa ra đấu giá công khai.' : 'If you skip, the property will go to public auction.')}
+        </p>
         <div className="chart-action-row">
           <button
             type="button"
@@ -248,7 +252,8 @@ export const ActionControls: React.FC<Props> = ({
             onClick={() => onAction({ type: 'SKIP_BUY' })}
             className="chart-button"
           >
-            <Gavel size={18} aria-hidden="true" /> {isVi ? 'Mở đấu giá' : 'Pass to Auction'}
+            {gameState.settings?.auctionOnSkip === false ? <X size={18} aria-hidden="true" /> : <Gavel size={18} aria-hidden="true" />}
+            {' '}{isVi ? 'Bỏ qua' : 'Skip'}
           </button>
         </div>
       </section>

@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { getLogisticsStandings, LOGISTICS_DELIVERY_TARGET, LOGISTICS_ROUND_LIMIT, type GameState } from '@one-monopoly/shared';
+import { getLogisticsDeliveryTarget, getLogisticsRoundLimit, getLogisticsStandings, type GameState } from '@one-monopoly/shared';
 import { Trophy, RotateCcw } from 'lucide-react';
 import { BoardDialog } from './BoardDialog.js';
 import { VoyageLog } from './VoyageLog.js';
@@ -37,7 +37,9 @@ export const GameOverModal: React.FC<Props> = ({ gameState, myPlayerId = null, o
 
   if (!winner) return null;
   const standings = gameState.mode === 'logistics' && gameState.logistics ? getLogisticsStandings(gameState) : null;
-  const reachedTarget = standings?.some(row => row.deliveries >= LOGISTICS_DELIVERY_TARGET);
+  const deliveryTarget = getLogisticsDeliveryTarget(gameState);
+  const roundLimit = getLogisticsRoundLimit(gameState);
+  const reachedTarget = standings?.some(row => row.deliveries >= deliveryTarget);
   const tiedForLead = standings && standings.length > 1 && standings[0].deliveries === standings[1].deliveries;
   const tiedOnEarnings = tiedForLead && standings[0].earnings === standings[1].earnings;
 
@@ -52,8 +54,8 @@ export const GameOverModal: React.FC<Props> = ({ gameState, myPlayerId = null, o
           <>
             <p className="chart-dialog-copy">
               {reachedTarget
-                ? (isVi ? `Đã khép lại vòng ${gameState.turnCount} sau khi có đội giao đủ ${LOGISTICS_DELIVERY_TARGET} chuyến.` : `Concluded at Round ${gameState.turnCount} after reaching ${LOGISTICS_DELIVERY_TARGET} deliveries.`)
-                : (isVi ? `Đã hoàn thành ${LOGISTICS_ROUND_LIMIT} vòng vận tải.` : `Completed all ${LOGISTICS_ROUND_LIMIT} logistics rounds.`)}
+                ? (isVi ? `Đã khép lại vòng ${gameState.turnCount} sau khi có đội giao đủ ${deliveryTarget} chuyến.` : `Concluded at Round ${gameState.turnCount} after reaching ${deliveryTarget} deliveries.`)
+                : (isVi ? `Đã hoàn thành ${roundLimit} vòng vận tải.` : `Completed all ${roundLimit} logistics rounds.`)}
               {' '}{tiedOnEarnings ? (isVi ? 'Bằng số chuyến và tiền cước, các đội xếp theo thứ tự ghế ban đầu.' : 'Tied on deliveries and earnings; ranked by seat order.')
                 : tiedForLead ? (isVi ? 'Cùng số chuyến đã giao, đội thu được nhiều tiền cước hơn xếp trên.' : 'Tied on deliveries; highest freight earnings wins.')
                   : (isVi ? 'Đội giao được nhiều chuyến nhất đứng đầu.' : 'Captain with the most deliveries leads.')}

@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import {
-  LOGISTICS_DELIVERY_TARGET, getCargoBookings, getCargoDestinationEstimate, getCargoOpportunity, getCargoRedirections, getVoyagePayment,
+  getLogisticsDeliveryTarget, getCargoBookings, getCargoDestinationEstimate, getCargoOpportunity, getCargoRedirections, getVoyagePayment,
   getEmptyNeed, getFeederDistanceNm, getFreightQuote, getImportTruckReservation, getLogisticsRoutes, getTenderBonus,
   isFinalLogisticsRound, type GameAction, type GameState, type Player,
 } from '@one-monopoly/shared';
@@ -190,9 +190,9 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMovi
     <header className="freight-desk-header">
       <div><h2>{isVi ? 'Điều độ vận tải' : 'Logistics Dispatch'}</h2><p>{finalRound
         ? (isVi ? 'Vòng cuối · Nếu bằng số lô đã giao, cước cao hơn thắng.' : 'Final Round · If deliveries are tied, highest earnings win.')
-        : (isVi ? `Giao ${LOGISTICS_DELIVERY_TARGET} container để mở vòng cuối.` : `Deliver ${LOGISTICS_DELIVERY_TARGET} containers to trigger final round.`)}</p></div>
+        : (isVi ? `Giao ${getLogisticsDeliveryTarget(gameState)} container để mở vòng cuối.` : `Deliver ${getLogisticsDeliveryTarget(gameState)} containers to trigger final round.`)}</p></div>
       <span className="freight-progress"><Container aria-hidden="true" /><span className="sr-only">{isVi ? 'Đã giao ' : 'Delivered '}</span>
-        {delivered > LOGISTICS_DELIVERY_TARGET ? (isVi ? `${delivered} lô` : `${delivered} shipments`) : `${delivered}/${LOGISTICS_DELIVERY_TARGET}`}</span>
+        {delivered > getLogisticsDeliveryTarget(gameState) ? (isVi ? `${delivered} lô` : `${delivered} shipments`) : `${delivered}/${getLogisticsDeliveryTarget(gameState)}`}</span>
     </header>
     <TenderDesk state={gameState} viewerId={myPlayerId} canAct={canAct} busy={busy} is3D={is3D} submit={submit} />
     <div className="freight-berth">
