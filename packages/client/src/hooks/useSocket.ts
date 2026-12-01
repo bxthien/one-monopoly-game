@@ -29,7 +29,7 @@ export const cabinReactions = new Map([
 ]);
 
 const REACTION_LIFETIME_MS = 2400;
-export const REACTION_COOLDOWN_MS = 2500;
+export const REACTION_COOLDOWN_MS = 1500;
 
 export interface ReactionEvent {
   id: number;
@@ -76,9 +76,9 @@ export function useSocket() {
       if (remainingMs <= 0) {
         setReactionCooldownSeconds(0);
       } else {
-        setReactionCooldownSeconds(Math.ceil(remainingMs / 1000));
+        setReactionCooldownSeconds(Number((remainingMs / 1000).toFixed(1)));
       }
-    }, 250);
+    }, 100);
     return () => window.clearInterval(tick);
   }, [reactionCooldownSeconds > 0]);
 
@@ -297,7 +297,7 @@ export function useSocket() {
       const now = performance.now();
       if (now < reactionCooldownUntilRef.current) return;
       reactionCooldownUntilRef.current = now + REACTION_COOLDOWN_MS;
-      setReactionCooldownSeconds(Math.ceil(REACTION_COOLDOWN_MS / 1000));
+      setReactionCooldownSeconds(Number((REACTION_COOLDOWN_MS / 1000).toFixed(1)));
       socketRef.current.volatile.emit('game:reaction', {
         roomId: room.id,
         playerId: myPlayerId,

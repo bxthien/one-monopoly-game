@@ -167,7 +167,7 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
     );
 
     // 6. Quick Reaction / Emote (with server-side anti-spam cooldown)
-    const REACTION_COOLDOWN_MS = 2500;
+    const REACTION_COOLDOWN_MS = 1500;
     let lastReactionAt = 0;
     socket.on(
       'game:reaction',

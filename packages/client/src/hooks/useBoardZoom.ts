@@ -7,9 +7,10 @@ export const MAX_BOARD_ZOOM = 2.2;
 interface UseBoardZoomOptions {
   containerRef: React.RefObject<HTMLElement | null>;
   is3D: boolean;
+  onManualOverride?: () => void;
 }
 
-export function useBoardZoom({ containerRef, is3D }: UseBoardZoomOptions) {
+export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZoomOptions) {
   const [zoom, setZoomState] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isInteracting, setIsInteracting] = useState(false);
@@ -17,6 +18,8 @@ export function useBoardZoom({ containerRef, is3D }: UseBoardZoomOptions) {
   const zoomRef = useRef(1);
   const panRef = useRef({ x: 0, y: 0 });
   const didDragRef = useRef(false);
+  const onManualOverrideRef = useRef(onManualOverride);
+  onManualOverrideRef.current = onManualOverride;
 
   const clampPan = useCallback((x: number, y: number, z: number) => {
     if (z <= 1.01) return { x: 0, y: 0 };
@@ -43,14 +46,19 @@ export function useBoardZoom({ containerRef, is3D }: UseBoardZoomOptions) {
 
   const resetZoom = useCallback(() => {
     setIsInteracting(false);
+    onManualOverrideRef.current?.();
     applyView(1, 0, 0);
   }, [applyView]);
 
-  const focusTile = useCallback((tileId: number) => {
+  const focusTile = useCallback((tileId: number, options?: { keepZoom?: boolean; zoom?: number }) => {
     const coord = TILE_CENTER_PERCENT[tileId];
     if (!coord) return;
     setIsInteracting(false);
-    const targetZoom = 1.65;
+    const defaultZoom = options?.zoom ?? 1.55;
+    const targetZoom =
+      options?.keepZoom && zoomRef.current >= 1.2
+        ? zoomRef.current
+        : defaultZoom;
     const container = containerRef.current;
     const baseSize = container
       ? Math.min(container.clientWidth, container.clientHeight, 620)
@@ -94,6 +102,8 @@ export function useBoardZoom({ containerRef, is3D }: UseBoardZoomOptions) {
 
     const onWheel = (event: WheelEvent) => {
       if ((event.target as HTMLElement | null)?.closest('.world-port-atlas')) return;
+      // Require Ctrl (or Cmd on macOS / trackpad pinch) + scroll to zoom; let normal scroll pass through
+      if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
       setIsInteracting(true);
       const step = event.deltaY < 0 ? 0.14 : -0.14;
@@ -144,6 +154,9 @@ export function useBoardZoom({ containerRef, is3D }: UseBoardZoomOptions) {
       const dx = event.clientX - startX;
       const dy = event.clientY - startY;
       if (Math.hypot(dx, dy) > 6 && zoomRef.current > 1.01) {
+        if (!didDragRef.current) {
+          onManualOverrideRef.current?.();
+        }
         didDragRef.current = true;
         setIsInteracting(true);
         applyView(zoomRef.current, startPanX + dx, startPanY + dy);

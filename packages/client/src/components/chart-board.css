@@ -503,6 +503,26 @@
   color: #ffffff;
   background: rgba(225, 0, 122, 0.35);
 }
+.chart-zoom-hud .chart-zoom-focus.is-tracking {
+  color: #ffffff;
+  background: #e1007a;
+  box-shadow: 0 0 12px rgba(225, 0, 122, 0.55);
+}
+.chart-zoom-hud .chart-zoom-focus.is-tracking:hover {
+  background: #c4006a;
+}
+.chart-track-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #86efac;
+  box-shadow: 0 0 6px #86efac;
+  animation: chart-track-pulse 1.2s ease-in-out infinite;
+}
+@keyframes chart-track-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.75); }
+}
 
 @media (max-width: 640px) {
   .chart-zoom-hud {

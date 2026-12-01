@@ -245,10 +245,51 @@ export const Board: React.FC<Props> = ({
     },
   } : undefined;
   const boardRoot = React.useRef<HTMLDivElement>(null);
+  const [isTracking, setIsTracking] = React.useState(false);
+  const stopTracking = React.useCallback(() => setIsTracking(false), []);
   const { zoom, pan, isInteracting, canPan, stepZoom, resetZoom, focusTile } = useBoardZoom({
     containerRef: boardRoot,
     is3D,
+    onManualOverride: stopTracking,
   });
+
+  const activeTrack = activeCaptain ? tracks[activeCaptain.id] : undefined;
+  const activeLiveTile = activeCaptain
+    ? (activeTrack?.frames[0]?.tile ?? activeTrack?.settled?.tile ?? activeCaptain.position)
+    : null;
+
+  React.useEffect(() => {
+    if (!isTracking || activeLiveTile === null || visibleAtlas) return;
+    focusTile(activeLiveTile, { keepZoom: true });
+  }, [isTracking, activeLiveTile, activeCaptain?.id, is3D, visibleAtlas, focusTile]);
+
+  const toggleTracking = React.useCallback(() => {
+    setIsTracking((prev) => {
+      if (prev) {
+        resetZoom();
+        return false;
+      }
+      if (activeLiveTile !== null) {
+        focusTile(activeLiveTile, { keepZoom: true });
+      }
+      return true;
+    });
+  }, [activeLiveTile, focusTile, resetZoom]);
+
+  React.useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      if (document.querySelector('dialog[open]')) return;
+      if (event.key === 't' || event.key === 'T') {
+        event.preventDefault();
+        toggleTracking();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggleTracking]);
   const returnToPortTile = () => {
     if (visibleAtlas) boardRoot.current?.querySelector<HTMLButtonElement>(
       `button[data-port-tile="${visibleAtlas.port.code}"]`,
@@ -603,7 +644,7 @@ export const Board: React.FC<Props> = ({
           type="button"
           onClick={() => stepZoom(-0.25)}
           disabled={zoom <= MIN_BOARD_ZOOM + 0.01}
-          title={lang === 'vi' ? 'Thu nhỏ [Phím -]' : 'Zoom Out [-]'}
+          title={lang === 'vi' ? 'Thu nhỏ [Ctrl + Cuộn / Phím -]' : 'Zoom Out [Ctrl + Scroll / -]'}
           aria-label={lang === 'vi' ? 'Thu nhỏ' : 'Zoom out'}
         >
           <Minus size={14} aria-hidden="true" />
@@ -613,7 +654,7 @@ export const Board: React.FC<Props> = ({
           type="button"
           onClick={() => stepZoom(0.25)}
           disabled={zoom >= MAX_BOARD_ZOOM - 0.01}
-          title={lang === 'vi' ? 'Phóng to [Phím +]' : 'Zoom In [+]'}
+          title={lang === 'vi' ? 'Phóng to [Ctrl + Cuộn / Phím +]' : 'Zoom In [Ctrl + Scroll / +]'}
           aria-label={lang === 'vi' ? 'Phóng to' : 'Zoom in'}
         >
           <Plus size={14} aria-hidden="true" />
@@ -631,13 +672,28 @@ export const Board: React.FC<Props> = ({
         {activeCaptain && (
           <button
             type="button"
-            className="chart-zoom-focus"
-            onClick={() => focusTile(activeCaptain.position)}
-            title={lang === 'vi' ? 'Phóng to soi vị trí tàu hiện tại' : 'Focus on active vessel'}
-            aria-label={lang === 'vi' ? 'Soi vị trí tàu' : 'Focus vessel'}
+            data-testid="board-track-toggle"
+            aria-pressed={isTracking}
+            className={`chart-zoom-focus${isTracking ? ' is-tracking' : ''}`}
+            onClick={toggleTracking}
+            title={
+              isTracking
+                ? (lang === 'vi' ? `Đang theo dõi ${activeCaptain.name} — Bấm hoặc nhấn [T] để tắt` : `Tracking ${activeCaptain.name} — Click or press [T] to stop`)
+                : (lang === 'vi' ? `Tự động theo dõi tàu đến lượt [Phím T]` : `Auto-track active player's vessel [T]`)
+            }
+            aria-label={
+              isTracking
+                ? (lang === 'vi' ? `Tắt theo dõi ${activeCaptain.name}` : `Stop tracking ${activeCaptain.name}`)
+                : (lang === 'vi' ? 'Bật theo dõi tàu đang đi' : 'Enable active player tracking')
+            }
           >
+            {isTracking && <span className="chart-track-dot" aria-hidden="true" />}
             <Crosshair size={13} aria-hidden="true" />
-            <span className="chart-zoom-focus-label">{lang === 'vi' ? 'Soi tàu' : 'Focus'}</span>
+            <span className="chart-zoom-focus-label">
+              {isTracking
+                ? (lang === 'vi' ? 'Theo dõi: BẬT' : 'Track: ON')
+                : (lang === 'vi' ? 'Theo dõi' : 'Track')}
+            </span>
           </button>
         )}
       </div>
