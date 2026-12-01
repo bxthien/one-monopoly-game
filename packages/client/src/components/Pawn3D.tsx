@@ -98,6 +98,8 @@ export const Pawn3D: React.FC<Props> = ({
   // CSS interpolates rotation matrices along the short arc, including north to east.
   const cos = Math.cos(screenBearing * radians);
   const sin = Math.sin(screenBearing * radians);
+  // Normalize oval shadow angle to [-90, 90] so it always aligns with the vessel's keel
+  const baseAngle = (((screenBearing + 90) % 180) + 180) % 180 - 90;
 
   return (
     <span
@@ -115,6 +117,7 @@ export const Pawn3D: React.FC<Props> = ({
         '--vessel-color': cfg.color,
         '--stack-x': `${x * 96}%`,
         '--stack-y': `${y * (is3D ? 72 : 96)}%`,
+        '--pawn-base-angle': `${baseAngle.toFixed(1)}deg`,
       } as React.CSSProperties}
     >
       {pingSeq > 0 && (

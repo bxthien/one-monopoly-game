@@ -28,9 +28,8 @@
 .chart-slab .chart-model-pawn[data-tall] { --pawn-reach: 2.1; }
 .chart-slab .chart-model-pawn::before {
   box-shadow:
-    0 2px 4px 1px rgba(10, 24, 28, 0.55),
     calc(var(--screen-cast-x) * var(--pawn-reach)) calc(var(--screen-cast-y) * var(--pawn-reach))
-    calc(var(--penumbra) + 2px) 2px var(--cast-ink);
+    calc(var(--penumbra) + 4px) 1px var(--cast-ink);
 }
 .chart-slab .chart-model-pawn .token-model > img { filter: brightness(var(--model-exposure, 1)); }
 

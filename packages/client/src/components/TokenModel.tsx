@@ -16,6 +16,11 @@ async function loadRenderer() {
   if (!probe) return false;
   probe.getExtension('WEBGL_lose_context')?.loseContext();
   await import('@google/model-viewer');
+  // Prevent model-viewer from downscaling small board pawn canvases to 0.5x
+  const mvCtor = window.customElements.get('model-viewer') as (CustomElementConstructor & { minimumRenderScale?: number }) | undefined;
+  if (mvCtor && 'minimumRenderScale' in mvCtor) {
+    mvCtor.minimumRenderScale = 1;
+  }
   return true;
 }
 
