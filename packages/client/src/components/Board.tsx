@@ -17,7 +17,7 @@ import { useStormTugRescue } from './stormTugPlayback.js';
 import { BoardSky } from './BoardSky.js';
 import { getPortCallCargo, getPortCallLoad } from './ports/portCallCargo.js';
 import { portGuide } from './ports/portGuide.js';
-import { WorldPortAtlas } from './WorldPortAtlas.js';
+const WorldPortAtlas = React.lazy(() => import('./WorldPortAtlas.js').then((m) => ({ default: m.WorldPortAtlas })));
 import { ChartTerrainContours } from './ChartTerrainContours.js';
 import { TerrainRelief } from './TerrainRelief.js';
 import { TERRAIN_RANGES } from './terrainMesh.js';
@@ -25,7 +25,7 @@ import type { BoardLighting } from './boardLighting.js';
 import { forwardHeading, type TravelFrame } from './boardTravel.js';
 import { useBoardPlayback, type RentReceipt } from './useBoardPlayback.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
-import type { ReactionEvent, SubscribeBoard } from '../hooks/useSocket.js';
+import type { QuickChatEvent, ReactionEvent, SubscribeBoard } from '../hooks/useSocket.js';
 import { BoardReactionOverlay } from './BoardReactionOverlay.js';
 import './chart-board.css';
 import './tile-rent.css';
@@ -45,11 +45,16 @@ interface Props {
   isRolling: boolean;
   activeCard: GameCard | null;
   onCloseCard: () => void;
+  onCardPause?: () => void;
+  cardDismissSeq?: number;
   is3D?: boolean;
   onPawnMovingChange?: (isMoving: boolean) => void;
   onRentReceiptsChange?: (visible: Record<number, RentReceipt>, pending: Record<number, RentReceipt>) => void;
   highlightedTileId?: number | null;
   reactions?: ReactionEvent[];
+  quickChats?: QuickChatEvent[];
+  pingedPlayer?: { playerId: string; seq: number } | null;
+  onLocatePlayer?: (playerId: string) => void;
 }
 
 // Original schematic of the Pacific basin. The open ocean is the dice landing area.
@@ -126,22 +131,30 @@ interface MovingPawnProps {
   tile: number;
   heading: number;
   is3D: boolean;
+  isMe: boolean;
+  isActiveTurn: boolean;
+  pingSeq: number;
   zIndex: number;
   stackIndex: number;
   stackSize: number;
   advance: (id: string, frame: TravelFrame) => void;
+  onCardPause?: () => void;
 }
 
-function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, zIndex, stackIndex, stackSize, advance, children }: MovingPawnProps) {
+function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, isMe, isActiveTurn, pingSeq, zIndex, stackIndex, stackSize, advance, onCardPause, children }: MovingPawnProps) {
   useLayoutEffect(() => {
     if (!frame) return;
+    if (frame.pauseForCard) {
+      onCardPause?.();
+      return;
+    }
     if (frame.duration === 0) {
       advance(player.id, frame);
       return;
     }
     const timer = setTimeout(() => advance(player.id, frame), frame.duration);
     return () => clearTimeout(timer);
-  }, [player.id, frame, advance]);
+  }, [player.id, frame, advance, onCardPause]);
 
   const coord = TILE_CENTER_PERCENT[tile];
   return (
@@ -153,7 +166,18 @@ function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, z
       transformStyle: is3D ? 'preserve-3d' : undefined,
       zIndex,
     }}>
-      <Pawn3D player={player} idle={allowIdle && !frame} exposure={exposure} is3D={is3D} heading={heading} stackIndex={stackIndex} stackSize={stackSize}>
+      <Pawn3D
+        player={player}
+        idle={allowIdle && !frame}
+        exposure={exposure}
+        is3D={is3D}
+        isMe={isMe}
+        isActiveTurn={isActiveTurn}
+        pingSeq={pingSeq}
+        heading={heading}
+        stackIndex={stackIndex}
+        stackSize={stackSize}
+      >
         {children}
       </Pawn3D>
     </div>
@@ -196,11 +220,16 @@ export const Board: React.FC<Props> = ({
   isRolling,
   activeCard,
   onCloseCard,
+  onCardPause,
+  cardDismissSeq = 0,
   is3D = true,
   onPawnMovingChange,
   onRentReceiptsChange,
   highlightedTileId,
   reactions = [],
+  quickChats = [],
+  pingedPlayer = null,
+  onLocatePlayer,
 }) => {
   const idleMotion = useIdleMotion();
   const isLogistics = gameState.mode === 'logistics';
@@ -262,6 +291,28 @@ export const Board: React.FC<Props> = ({
     if (!isTracking || activeLiveTile === null || visibleAtlas) return;
     focusTile(activeLiveTile, { keepZoom: true });
   }, [isTracking, activeLiveTile, activeCaptain?.id, is3D, visibleAtlas, focusTile]);
+
+  // Resume any ship paused at a Market/Ops card tile once CardModal closes
+  React.useEffect(() => {
+    if (!cardDismissSeq) return;
+    for (const player of gameState.players) {
+      const frame = tracks[player.id]?.frames[0];
+      if (frame?.pauseForCard) {
+        advance(player.id, frame);
+      }
+    }
+  }, [cardDismissSeq]);
+
+  // If the user is zoomed in and clicks a captain in Sidebar to locate them, smoothly glide camera there
+  React.useEffect(() => {
+    if (!pingedPlayer || zoom <= 1.05 || visibleAtlas) return;
+    const target = gameState.players.find((p) => p.id === pingedPlayer.playerId);
+    if (!target || target.isBankrupt) return;
+    const track = tracks[target.id];
+    const targetTile = track?.frames[0]?.tile ?? track?.settled?.tile ?? target.position;
+    setIsTracking(false);
+    focusTile(targetTile, { keepZoom: true });
+  }, [pingedPlayer?.seq]);
 
   const toggleTracking = React.useCallback(() => {
     setIsTracking((prev) => {
@@ -401,7 +452,7 @@ export const Board: React.FC<Props> = ({
             '--cast-opacity': sky.shadowOpacity,
             '--model-exposure': sky.exposure,
             transform: is3D
-              ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) rotateX(var(--board-tilt)) rotateZ(var(--board-yaw)) scale(calc(var(--board-scale) * ${zoom}))`
+              ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) rotateX(var(--board-tilt)) rotateZ(var(--board-yaw)) scale3d(calc(var(--board-scale) * ${zoom}), calc(var(--board-scale) * ${zoom}), calc(var(--board-scale) * ${zoom}))`
               : zoom !== 1 || pan.x !== 0 || pan.y !== 0
                 ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) scale(${zoom})`
                 : 'none',
@@ -476,9 +527,11 @@ export const Board: React.FC<Props> = ({
               className="chart-water pointer-events-none relative flex items-center justify-center p-3"
             >
               {visibleAtlas ? (
-                <WorldPortAtlas arrival={visibleAtlas} is3D={is3D} onClose={returnToPortTile} freight={atlasFreight}
-                  focusTerminalOnArrival={focusFeederTileId !== undefined && focusFeederTileId === atlasTile?.id && visibleAtlas.playerId === myPlayerId}
-                  dice={!isLogistics && gameState.hasRolled ? gameState.dice : undefined} />
+                <React.Suspense fallback={null}>
+                  <WorldPortAtlas arrival={visibleAtlas} is3D={is3D} onClose={returnToPortTile} freight={atlasFreight}
+                    focusTerminalOnArrival={focusFeederTileId !== undefined && focusFeederTileId === atlasTile?.id && visibleAtlas.playerId === myPlayerId}
+                    dice={!isLogistics && gameState.hasRolled ? gameState.dice : undefined} />
+                </React.Suspense>
               ) : (
                 <>
                   <PacificChart is3D={is3D} />
@@ -562,10 +615,22 @@ export const Board: React.FC<Props> = ({
                   tile={tile}
                   heading={pose?.heading ?? forwardHeading(tile)}
                   is3D={is3D}
-                  zIndex={player.id === gameState.players[gameState.activePlayerIndex]?.id ? 45 : 20 + index}
+                  isMe={player.id === myPlayerId}
+                  isActiveTurn={player.id === gameState.players[gameState.activePlayerIndex]?.id}
+                  pingSeq={pingedPlayer?.playerId === player.id ? pingedPlayer.seq : 0}
+                  zIndex={
+                    pingedPlayer?.playerId === player.id
+                      ? 55
+                      : player.id === myPlayerId
+                      ? 50
+                      : player.id === gameState.players[gameState.activePlayerIndex]?.id
+                      ? 45
+                      : 20 + index
+                  }
                   stackIndex={Math.max(0, occupants.indexOf(player))}
                   stackSize={occupants.length || 1}
                   advance={advance}
+                  onCardPause={onCardPause}
                 >
                   {player.cargo && transfer?.playerId !== player.id && (
                     <span className="cargo-box cargo-manifest-box" data-cargo-kind={player.cargo.reeferDueRound !== undefined ? 'reefer' : player.cargo.kind}
@@ -669,6 +734,19 @@ export const Board: React.FC<Props> = ({
         >
           <RotateCcw size={13} aria-hidden="true" />
         </button>
+        {myPlayerId && onLocatePlayer && (
+          <button
+            type="button"
+            data-testid="board-locate-me-btn"
+            className="chart-zoom-focus"
+            onClick={() => onLocatePlayer(myPlayerId)}
+            title={lang === 'vi' ? 'Nháy định vị vị trí tàu của bạn' : 'Ping your vessel on the board'}
+            aria-label={lang === 'vi' ? 'Tìm tàu của tôi' : 'Locate my vessel'}
+          >
+            <span aria-hidden="true">📍</span>
+            <span className="chart-zoom-focus-label">{lang === 'vi' ? 'Tàu tôi' : 'My ship'}</span>
+          </button>
+        )}
         {activeCaptain && (
           <button
             type="button"
@@ -713,8 +791,8 @@ export const Board: React.FC<Props> = ({
         </button>
       )}
 
-      {/* Center Arc Drop Reaction Overlay */}
-      <BoardReactionOverlay reactions={reactions} players={gameState.players} myPlayerId={myPlayerId} />
+      {/* Center Arc Drop Reaction & Quick Chat Overlay */}
+      <BoardReactionOverlay reactions={reactions} quickChats={quickChats} players={gameState.players} myPlayerId={myPlayerId} />
 
       {/* Property Details Modal */}
       <PropertyModal

@@ -3,12 +3,17 @@ import { Player } from '@one-monopoly/shared';
 import { Container, Fuel, Sailboat, Ship, Snowflake, TrainFront, Truck } from 'lucide-react';
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { TokenModel } from './TokenModel.js';
+import { useI18n } from '../i18n/I18nContext.js';
 import './board-shadows.css';
+import './pawn-locator.css';
 
 interface Props {
   children?: React.ReactNode;
   player: Player;
   is3D: boolean;
+  isMe?: boolean;
+  isActiveTurn?: boolean;
+  pingSeq?: number;
   stackIndex: number;
   stackSize: number;
   heading: number;
@@ -41,7 +46,21 @@ const counterArt = {
 
 const compassPoints: Record<number, string> = { 0: 'đông', 90: 'nam', 180: 'tây', 270: 'bắc' };
 
-export const Pawn3D: React.FC<Props> = ({ player, is3D, stackIndex, stackSize, heading, idle, exposure, children }) => {
+export const Pawn3D: React.FC<Props> = ({
+  player,
+  is3D,
+  isMe = false,
+  isActiveTurn = false,
+  pingSeq = 0,
+  stackIndex,
+  stackSize,
+  heading,
+  idle,
+  exposure,
+  children,
+}) => {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const pawnRef = useRef<HTMLSpanElement>(null);
   const [camera, setCamera] = useState({ yaw: 0, tilt: 0 });
 
@@ -79,6 +98,8 @@ export const Pawn3D: React.FC<Props> = ({ player, is3D, stackIndex, stackSize, h
   // CSS interpolates rotation matrices along the short arc, including north to east.
   const cos = Math.cos(screenBearing * radians);
   const sin = Math.sin(screenBearing * radians);
+  // Normalize oval shadow angle to [-90, 90] so it always aligns with the vessel's keel
+  const baseAngle = (((screenBearing + 90) % 180) + 180) % 180 - 90;
 
   return (
     <span
@@ -96,13 +117,41 @@ export const Pawn3D: React.FC<Props> = ({ player, is3D, stackIndex, stackSize, h
         '--vessel-color': cfg.color,
         '--stack-x': `${x * 96}%`,
         '--stack-y': `${y * (is3D ? 72 : 96)}%`,
+        '--pawn-base-angle': `${baseAngle.toFixed(1)}deg`,
       } as React.CSSProperties}
     >
+      {pingSeq > 0 && (
+        <React.Fragment key={`sonar-${pingSeq}`}>
+          <span className="pawn-sonar-wave" data-testid="pawn-sonar-ping" aria-hidden="true" />
+          <span className="pawn-sonar-wave pawn-sonar-wave-2" aria-hidden="true" />
+          <span className="pawn-sonar-wave pawn-sonar-wave-3" aria-hidden="true" />
+        </React.Fragment>
+      )}
       {is3D
         ? <TokenModel token={player.token} cameraOrbit={`${azimuth}deg ${camera.tilt}deg auto`} idle={idle} exposure={exposure} />
         : <Icon strokeWidth={2.2} aria-hidden="true" />}
       <span className="chart-pawn-heading" aria-hidden="true"
         style={{ transform: `matrix(${cos}, ${sin}, ${-sin}, ${cos}, 0, 0)` }} />
+      {pingSeq > 0 ? (
+        <span
+          key={`tag-ping-${pingSeq}`}
+          className="pawn-indicator-tag is-pinged"
+          data-testid="pawn-ping-label"
+          style={{ '--tag-bg': cfg.color } as React.CSSProperties}
+          aria-hidden="true"
+        >
+          📍 {player.name}
+        </span>
+      ) : isMe ? (
+        <span
+          className={`pawn-indicator-tag${isActiveTurn ? ' is-active-turn' : ''}`}
+          data-testid="my-pawn-tag"
+          style={{ '--tag-bg': '#e1007a' } as React.CSSProperties}
+          aria-hidden="true"
+        >
+          {isVi ? 'BẠN' : 'YOU'}
+        </span>
+      ) : null}
       {children}
     </span>
   );

@@ -30,9 +30,12 @@ export class TurnTimer {
       }
 
       if (this.remainingSeconds <= 0) {
-        this.stop();
+        const currentHandle = this.intervalHandle;
         if (this.onTimeout) {
           this.onTimeout();
+        }
+        if (this.intervalHandle === currentHandle && this.remainingSeconds <= 0) {
+          this.stop();
         }
       }
     }, 1000);
@@ -47,7 +50,14 @@ export class TurnTimer {
 
   public reset(durationSeconds = this.durationSeconds): void {
     this.durationSeconds = durationSeconds;
-    this.start();
+    if (this.intervalHandle) {
+      this.remainingSeconds = this.durationSeconds;
+      if (this.onTick) {
+        this.onTick(this.remainingSeconds);
+      }
+    } else {
+      this.start();
+    }
   }
 
   public getRemainingSeconds(): number {

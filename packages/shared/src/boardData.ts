@@ -28,8 +28,8 @@ export const LOOP_GROUPS_CONFIG: Record<
     buildCost: 50,
   },
   MIDDLE_EAST: {
-    name: 'Middle East Route',
-    nameVi: 'Tuyến Trung Đông',
+    name: 'Asia – Middle East Route',
+    nameVi: 'Tuyến Á – Trung Đông',
     color: '#70C1B3', // Light Sea Blue
     tileIds: [5, 7],
     buildCost: 50,
@@ -63,8 +63,8 @@ export const LOOP_GROUPS_CONFIG: Record<
     buildCost: 150,
   },
   LATIN_AMERICA: {
-    name: 'Latin America Route',
-    nameVi: 'Tuyến Châu Mỹ Latin',
+    name: 'Americas Route (US East & LatAm)',
+    nameVi: 'Tuyến Châu Mỹ (Bờ Đông Mỹ & Nam Mỹ)',
     color: '#2A9D8F', // Emerald Green
     tileIds: [25, 27],
     buildCost: 200,

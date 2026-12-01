@@ -1,28 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, lazy, useState, useEffect } from 'react';
 import { BOARD_TILES, GameCard, getMissionProgress, getVoyagePayment, STORM_DRIFT_STEPS, STORM_TUG_FEE, type PortStock } from '@one-monopoly/shared';
 import { useSocket } from './hooks/useSocket.js';
 import { Lobby } from './components/Lobby.js';
 import { Board } from './components/Board.js';
 import { getBoardLighting } from './components/boardLighting.js';
 import { PlayerSidebar } from './components/PlayerSidebar.js';
-import { TradeDesk } from './components/TradeDesk.js';
 import { ActionControls } from './components/ActionControls.js';
-import { FreightDesk } from './components/CargoManifest.js';
-import { RivalDispatch } from './components/RivalDispatch.js';
 import { DiversionReceipt, type DiversionEvent } from './components/DiversionReceipt.js';
 import { TruckCallReceipt, type TruckCallEvent } from './components/TruckCallReceipt.js';
-import { VoyageLog } from './components/VoyageLog.js';
 import { portGuide } from './components/ports/portGuide.js';
-import { FeederChartDialog } from './components/FeederChartDialog.js';
 import { SecretMissionCardView } from './components/SecretMissionCardView.js';
 import { ReactionFloatingBar } from './components/ReactionFloatingBar.js';
 import type { RentReceipt } from './components/useBoardPlayback.js';
-import { GameOverModal } from './components/GameOverModal.js';
-import { ModeGuideModal } from './components/ModeGuideModal.js';
 import { useI18n } from './i18n/I18nContext.js';
 import { LanguageToggle } from './components/LanguageToggle.js';
 import { soundEngine } from './utils/soundEngine.js';
 import { AlertCircle, BookOpen, Box, CloudLightning, CloudRain, Compass, Gavel, Handshake, HelpCircle, LifeBuoy, LogOut, Map, MapPin, Moon, Radio, Route, Store, Sun, Truck, Volume2, VolumeX, X } from 'lucide-react';
+
+const TradeDesk = lazy(() => import('./components/TradeDesk.js').then((m) => ({ default: m.TradeDesk })));
+const FreightDesk = lazy(() => import('./components/CargoManifest.js').then((m) => ({ default: m.FreightDesk })));
+const RivalDispatch = lazy(() => import('./components/RivalDispatch.js').then((m) => ({ default: m.RivalDispatch })));
+const VoyageLog = lazy(() => import('./components/VoyageLog.js').then((m) => ({ default: m.VoyageLog })));
+const FeederChartDialog = lazy(() => import('./components/FeederChartDialog.js').then((m) => ({ default: m.FeederChartDialog })));
+const GameOverModal = lazy(() => import('./components/GameOverModal.js').then((m) => ({ default: m.GameOverModal })));
+const ModeGuideModal = lazy(() => import('./components/ModeGuideModal.js').then((m) => ({ default: m.ModeGuideModal })));
 
 const noticeIcons = { auction: Gavel, trade: Handshake, debt: LifeBuoy, freight: Truck };
 type BoardNotice = { type: keyof typeof noticeIcons; text: string }
@@ -46,6 +47,7 @@ export const App: React.FC = () => {
     myPlayerId,
     turnTimer,
     reactions,
+    quickChats,
     reactionCooldownSeconds,
     errorMsg,
     isRolling,
@@ -54,12 +56,17 @@ export const App: React.FC = () => {
     joinRoom,
     toggleReady,
     startGame,
+    addBot,
+    removeBot,
+    rematchGame,
     sendAction,
     sendReaction,
+    sendQuickChat,
     leaveRoom,
   } = useSocket();
 
   const [activeCard, setActiveCard] = useState<GameCard | null>(null);
+  const [cardDismissSeq, setCardDismissSeq] = useState(0);
   const [isPawnMoving, setIsPawnMoving] = useState(false);
   const [rent, setRent] = useState<{
     visible: Record<number, RentReceipt>;
@@ -85,6 +92,19 @@ export const App: React.FC = () => {
   const [is3D, setIs3D] = useState(true);
   const [highlightedTileId, setHighlightedTileId] = useState<number | null>(null);
   const [showRulesModal, setShowRulesModal] = useState(false);
+  const [pingedPlayer, setPingedPlayer] = useState<{ playerId: string; seq: number } | null>(null);
+  const pingSeqRef = React.useRef(0);
+  const pingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const locatePlayer = React.useCallback((playerId: string) => {
+    const seq = ++pingSeqRef.current;
+    setPingedPlayer({ playerId, seq });
+    soundEngine.playTurnNotify();
+    if (pingTimerRef.current) clearTimeout(pingTimerRef.current);
+    pingTimerRef.current = setTimeout(() => {
+      setPingedPlayer((current) => (current?.seq === seq ? null : current));
+    }, 2200);
+  }, []);
   const [isMuted, setIsMuted] = useState(() => soundEngine.isMuted());
   const toggleSound = () => setIsMuted(soundEngine.toggleMute());
   const prevActiveIdRef = React.useRef<string | null>(null);
@@ -139,19 +159,47 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [gameState, myPlayerId, isRolling, isPawnMoving, activeCard, selectedTileId, tradeDesk, freightTool, sendAction]);
 
-  // Tự động đóng thẻ bài của đối thủ/bot sau 2.5s để bàn cờ tự tiếp tục
-  useEffect(() => {
-    if (!activeCard) return;
-    const active = gameState?.players[gameState.activePlayerIndex];
-    if (active && active.id !== myPlayerId) {
-      const timer = setTimeout(() => {
-        setActiveCard(null);
-      }, 2500);
-      return () => clearTimeout(timer);
+  const handleCardPause = React.useCallback(() => {
+    if (pendingCardRef.current) {
+      const card = pendingCardRef.current;
+      pendingCardRef.current = null;
+      setActiveCard(card);
+    } else if (!activeCard) {
+      // No card modal to show (already dismissed or non-card event) -> resume immediately
+      setCardDismissSeq((s) => s + 1);
     }
-  }, [activeCard, gameState, myPlayerId]);
+  }, [activeCard]);
 
-  // Khi xúc xắc đã dừng và nhân vật đã lướt tới bến đích -> Mới hiển thị thẻ bài (Chance/Chest)
+  const handleCloseCard = React.useCallback(() => {
+    setActiveCard(null);
+    setCardDismissSeq((s) => s + 1);
+  }, []);
+
+  // Smart Auto-End Turn (Classic): tự động chuyển lượt sau 1.2s nếu không có nâng cấp cảng đang đậu & không mở modal
+  const isAutoEndingTurn = Boolean(
+    gameState &&
+    gameState.mode !== 'logistics' &&
+    !gameState.winnerId &&
+    gameState.phase === 'END_OF_TURN' &&
+    gameState.players[gameState.activePlayerIndex]?.id === myPlayerId &&
+    !gameState.canUpgradeCurrentPort &&
+    !isRolling &&
+    !isPawnMoving &&
+    !activeCard &&
+    !tradeDesk &&
+    selectedTileId === null &&
+    !showRulesModal
+  );
+
+  useEffect(() => {
+    if (!isAutoEndingTurn) return;
+    const timer = window.setTimeout(() => {
+      sendAction({ type: 'END_TURN' });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [isAutoEndingTurn, gameState?.turnCount, gameState?.activePlayerIndex, sendAction]);
+
+  // Fallback: nếu tàu không có frame dừng (vd reduced-motion), vẫn mở thẻ bài khi tàu dừng hẳn
   useEffect(() => {
     if (!tradeDesk && selectedTileId === null && !isRolling && !isPawnMoving && pendingCardRef.current) {
       const card = pendingCardRef.current;
@@ -159,7 +207,7 @@ export const App: React.FC = () => {
         if (pendingCardRef.current !== card) return;
         pendingCardRef.current = null;
         setActiveCard(card);
-      }, 300);
+      }, 250);
       return () => clearTimeout(timer);
     }
   }, [isRolling, isPawnMoving, tradeDesk, selectedTileId]);
@@ -434,6 +482,8 @@ export const App: React.FC = () => {
             onJoinRoom={joinRoom}
             onToggleReady={toggleReady}
             onStartGame={startGame}
+            onAddBot={addBot}
+            onRemoveBot={removeBot}
             onLeaveRoom={leaveRoom}
           />
         </main>
@@ -484,12 +534,17 @@ export const App: React.FC = () => {
                   feederFocus.captainId === activePlayer?.id ? feederFocus.tileId : undefined}
                 isRolling={isRolling}
                 activeCard={activeCard}
-                onCloseCard={() => setActiveCard(null)}
+                onCloseCard={handleCloseCard}
+                onCardPause={handleCardPause}
+                cardDismissSeq={cardDismissSeq}
                 is3D={is3D}
                 onPawnMovingChange={setIsPawnMoving}
                 onRentReceiptsChange={updateRent}
                 highlightedTileId={highlightedTileId}
                 reactions={reactions}
+                quickChats={quickChats}
+                pingedPlayer={pingedPlayer}
+                onLocatePlayer={locatePlayer}
               />
             </div>
             <div className="chart-position" role="status">
@@ -508,44 +563,61 @@ export const App: React.FC = () => {
           </section>
           <aside className="table-controls">
             <PlayerSidebar gameState={gameState} myPlayerId={myPlayerId} turnTimer={turnTimer} isPawnMoving={isPawnMoving}
-              onOfferForTile={openTrades} rentReceipts={rent.visible} pendingRent={rent.pending} reactions={reactions} />
+              onOfferForTile={openTrades} rentReceipts={rent.visible} pendingRent={rent.pending} reactions={reactions} onLocatePlayer={locatePlayer} />
             <div className="table-actions">
-              {freightGame && <RivalDispatch state={gameState} myPlayerId={myPlayerId} subscribeBoard={subscribeBoard} onInspectPort={setSelectedTileId} />}
-              {freightGame ? <FreightDesk key={`${gameState.roomId}/${myPlayerId}`} gameState={gameState} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}
-                remainingSeconds={turnTimer?.playerId === activePlayer.id ? turnTimer.seconds : undefined}
-                isPawnMoving={isPawnMoving}
-                onOpenFeederChart={openFeederChart} marketOpen={freightTool === 'market'} onOpenMarket={() => setFreightTool('market')}
-                onCloseMarket={() => setFreightTool(null)} onInspectPort={setSelectedTileId} /> : <ActionControls
-                gameState={gameState}
-                myPlayerId={myPlayerId}
-                onAction={sendAction}
-                onOpenTrades={() => openTrades()}
-                isRolling={isRolling}
-                isPawnMoving={isPawnMoving}
-                onHighlightTile={setHighlightedTileId}
-              />}
+              <Suspense fallback={null}>
+                {freightGame && <RivalDispatch state={gameState} myPlayerId={myPlayerId} subscribeBoard={subscribeBoard} onInspectPort={setSelectedTileId} />}
+                {freightGame ? <FreightDesk key={`${gameState.roomId}/${myPlayerId}`} gameState={gameState} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}
+                  remainingSeconds={turnTimer?.playerId === activePlayer.id ? turnTimer.seconds : undefined}
+                  isPawnMoving={isPawnMoving}
+                  onOpenFeederChart={openFeederChart} marketOpen={freightTool === 'market'} onOpenMarket={() => setFreightTool('market')}
+                  onCloseMarket={() => setFreightTool(null)} onInspectPort={setSelectedTileId} /> : <ActionControls
+                  gameState={gameState}
+                  myPlayerId={myPlayerId}
+                  onAction={sendAction}
+                  onOpenTrades={() => openTrades()}
+                  isRolling={isRolling}
+                  isPawnMoving={isPawnMoving}
+                  isAutoEndingTurn={isAutoEndingTurn}
+                  onHighlightTile={setHighlightedTileId}
+                />}
+              </Suspense>
               {captain && mission && (!captain.isBankrupt || captain.secretMission?.isCompleted) && (
                 <SecretMissionCardView gameState={gameState} player={captain} progress={mission}
                   showTargets={showMissionTargets} onToggleTargets={() => setShowMissionTargets(value => !value)}
                   onInspectTile={setSelectedTileId} />
               )}
             </div>
-            <ReactionFloatingBar onSendReaction={sendReaction} cooldownSeconds={reactionCooldownSeconds} />
+            <ReactionFloatingBar
+              onSendReaction={sendReaction}
+              onSendQuickChat={sendQuickChat}
+              cooldownSeconds={reactionCooldownSeconds}
+            />
           </aside>
-          {tradeDesk && myPlayerId && canOpenTrades && (
-            <TradeDesk gameState={gameState} myPlayerId={myPlayerId} initialTileId={tradeDesk.tileId}
-              onAction={sendAction} onClose={() => setTradeDesk(null)} />
-          )}
-          {freightGame && !gameState.winnerId && freightTool === 'voyages' &&
-            <VoyageLog gameState={gameState} myPlayerId={myPlayerId} onClose={() => setFreightTool(null)} />}
-          {freightGame && !gameState.winnerId && freightTool && typeof freightTool === 'object' &&
-            <FeederChartDialog state={gameState} {...freightTool} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}
-              onClose={() => setFreightTool(null)} onSailed={(tileId, keyboard) => {
-                if (keyboard) setFeederFocus({ room: gameState.roomId, round: gameState.turnCount, captainId: freightTool.captainId, tileId });
-                setFreightTool(null);
-              }} />}
-          {showRulesModal && <ModeGuideModal mode={freightGame ? 'logistics' : 'classic'} onClose={() => setShowRulesModal(false)} />}
-          <GameOverModal gameState={gameState} myPlayerId={myPlayerId} onRestart={leaveRoom} />
+          <Suspense fallback={null}>
+            {tradeDesk && myPlayerId && canOpenTrades && (
+              <TradeDesk gameState={gameState} myPlayerId={myPlayerId} initialTileId={tradeDesk.tileId}
+                onAction={sendAction} onClose={() => setTradeDesk(null)} />
+            )}
+            {freightGame && !gameState.winnerId && freightTool === 'voyages' &&
+              <VoyageLog gameState={gameState} myPlayerId={myPlayerId} onClose={() => setFreightTool(null)} />}
+            {freightGame && !gameState.winnerId && freightTool && typeof freightTool === 'object' &&
+              <FeederChartDialog state={gameState} {...freightTool} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}
+                onClose={() => setFreightTool(null)} onSailed={(tileId, keyboard) => {
+                  if (keyboard) setFeederFocus({ room: gameState.roomId, round: gameState.turnCount, captainId: freightTool.captainId, tileId });
+                  setFreightTool(null);
+                }} />}
+            {showRulesModal && <ModeGuideModal mode={freightGame ? 'logistics' : 'classic'} onClose={() => setShowRulesModal(false)} />}
+            {gameState.winnerId && (
+              <GameOverModal
+                gameState={gameState}
+                myPlayerId={myPlayerId}
+                isHost={room?.hostId === myPlayerId}
+                onRematch={rematchGame}
+                onRestart={leaveRoom}
+              />
+            )}
+          </Suspense>
         </main>
       )}
     </div>

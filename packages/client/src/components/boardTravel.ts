@@ -3,8 +3,8 @@ import type { GameEvent } from '@one-monopoly/shared';
 import { TILE_CENTER_PERCENT } from './boardCoordinates.js';
 
 export const DICE_ROLL_MS = 550;
-const TILE_MS = 160;
-const TURN_MS = 130;
+const TILE_MS = 280;
+const TURN_MS = 165;
 const tileCount = BOARD_TILES.length;
 
 export interface Pose {
@@ -15,6 +15,7 @@ export interface Pose {
 export interface TravelFrame extends Pose {
   duration: number;
   gliding?: boolean;
+  pauseForCard?: boolean;
 }
 
 export function forwardHeading(tile: number): number {
@@ -44,7 +45,18 @@ export function buildTravelFrames(start: Pose, playerId: string, events: GameEve
         add({ ...pose, duration: DICE_ROLL_MS, gliding: false });
         break;
       case 'CARD_DRAWN':
-        steps = event.card.effect.type === 'MOVE_STEPS' ? event.card.effect.steps : undefined;
+        if (event.card.effect.type !== 'STORM_CHOICE') {
+          add({ ...pose, duration: 0, gliding: false, pauseForCard: true });
+        }
+        if (event.card.effect.type === 'MOVE_STEPS') {
+          steps = event.card.effect.steps;
+        } else if (event.card.effect.type === 'MOVE_TO' && event.card.effect.targetTile !== undefined) {
+          const target = event.card.effect.targetTile;
+          const forward = (target - pose.tile + tileCount) % tileCount;
+          steps = forward > 0 ? forward : undefined;
+        } else {
+          steps = undefined;
+        }
         break;
       case 'STORM_RESOLVED':
         steps = event.choice === 'DRIFT' ? STORM_DRIFT_STEPS : undefined;
@@ -56,14 +68,28 @@ export function buildTravelFrames(start: Pose, playerId: string, events: GameEve
         }
         break;
       case 'SENT_TO_HOLD':
-        add({ ...restingPose(HOLD_TILE_INDEX), duration: 0 });
+        if (pose.tile !== HOLD_TILE_INDEX) {
+          const from = TILE_CENTER_PERCENT[pose.tile];
+          const to = TILE_CENTER_PERCENT[HOLD_TILE_INDEX];
+          const dx = to.x - from.x;
+          const dy = to.y - from.y;
+          const heading = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+          if (pose.heading !== heading) add({ tile: pose.tile, heading, duration: TURN_MS });
+          add({
+            tile: HOLD_TILE_INDEX,
+            heading,
+            duration: Math.round(420 + Math.hypot(dx, dy) * 4.5),
+            gliding: true,
+          });
+          add({ ...restingPose(HOLD_TILE_INDEX), duration: TURN_MS });
+        }
         break;
       case 'SHIP_STEPPED': {
         if (directSailing && pose.tile === event.from && event.from !== event.to) {
           const from = TILE_CENTER_PERCENT[event.from], to = TILE_CENTER_PERCENT[event.to];
           const dx = to.x - from.x, dy = to.y - from.y;
           const heading = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-          if (pose.heading !== heading) add({ ...pose, heading, duration: TURN_MS });
+          if (pose.heading !== heading) add({ tile: pose.tile, heading, duration: TURN_MS });
           add({ tile: event.to, heading, duration: Math.round(400 + Math.hypot(dx, dy) * 5), gliding: true });
           break;
         }

@@ -3,7 +3,7 @@ import {
   FREIGHT_RIVALS, FREIGHT_RIVAL_STYLES, VESSEL_TOKENS,
   type FreightRivalStyle, type GameSettings, type VesselToken,
 } from '@one-monopoly/shared';
-import { ArrowRight, BookOpen, Check, Compass, Copy, KeyRound, Plus, SlidersHorizontal, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, Check, Compass, Copy, KeyRound, Link2, Plus, QrCode, SlidersHorizontal, Users, X } from 'lucide-react';
 import { RoomState } from '../hooks/useSocket.js';
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
@@ -20,6 +20,8 @@ interface Props {
   onJoinRoom: (roomId: string, name: string, token: VesselToken) => void;
   onToggleReady: (isReady: boolean) => void;
   onStartGame: (mode: 'classic' | 'logistics', style?: FreightRivalStyle, settings?: GameSettings) => void;
+  onAddBot?: () => void;
+  onRemoveBot?: (botId: string) => void;
   isStarting?: boolean;
   onLeaveRoom: () => void;
 }
@@ -413,7 +415,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 }
 
 export const Lobby: React.FC<Props> = ({
-  room, myPlayerId, onCreateRoom, onJoinRoom, onToggleReady, onStartGame, isStarting = false, onLeaveRoom,
+  room, myPlayerId, onCreateRoom, onJoinRoom, onToggleReady, onStartGame, onAddBot, onRemoveBot, isStarting = false, onLeaveRoom,
 }) => {
   const { lang, t } = useI18n();
   const idleMotion = useIdleMotion();
@@ -421,7 +423,9 @@ export const Lobby: React.FC<Props> = ({
   const [playerName, setPlayerName] = useState('ONE 01');
   const [roomCode, setRoomCode] = useState('');
   const [selectedToken, setSelectedToken] = useState<VesselToken>('ONE_APUS');
-  const [copied, setCopied] = useState<boolean>(false);
+  const [copied, setCopied] = useState<'code' | 'link' | false>(false);
+  const [showQr, setShowQr] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [manualCode, setManualCode] = useState('');
 
   useEffect(() => {
@@ -438,6 +442,19 @@ export const Lobby: React.FC<Props> = ({
     return () => window.clearTimeout(timeout);
   }, [copied]);
 
+  const inviteUrl = room ? `${window.location.origin}/?room=${encodeURIComponent(room.id)}` : '';
+
+  useEffect(() => {
+    if (!showQr || !inviteUrl) return;
+    let active = true;
+    import('qrcode').then((QRCode) => {
+      QRCode.toDataURL(inviteUrl, { width: 168, margin: 1, color: { dark: '#103c4d', light: '#fffaf0' } })
+        .then((url) => { if (active) setQrDataUrl(url); })
+        .catch(() => {});
+    });
+    return () => { active = false; };
+  }, [showQr, inviteUrl]);
+
   const isHost = room?.hostId === myPlayerId;
   const myPlayer = room?.players.find((player) => player.id === myPlayerId);
   const creating = tab === 'create';
@@ -448,9 +465,20 @@ export const Lobby: React.FC<Props> = ({
     try {
       await navigator.clipboard.writeText(room.id);
       setManualCode('');
-      setCopied(true);
+      setCopied('code');
     } catch {
       setManualCode(room.id);
+    }
+  }
+
+  async function copyInviteLink() {
+    if (!room || !inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setManualCode('');
+      setCopied('link');
+    } catch {
+      setManualCode(inviteUrl);
     }
   }
 
@@ -474,15 +502,60 @@ export const Lobby: React.FC<Props> = ({
             <>
               <div className="chart-room-invite">
                 <div><span className="chart-field-label">{t('lobby.roomCode')}</span><strong>{room.id}</strong></div>
-                <button type="button" className="chart-link-button" onClick={copyRoomCode}>
-                  {copied ? <Check /> : <Copy />}
-                  {copied ? t('lobby.copied') : t('lobby.copyCode')}
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" className="chart-link-button" onClick={copyRoomCode}>
+                    {copied === 'code' ? <Check size={14} /> : <Copy size={14} />}
+                    {copied === 'code' ? t('lobby.copied') : t('lobby.copyCode')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="copy-invite-link-btn"
+                    className="chart-link-button"
+                    onClick={copyInviteLink}
+                    title={lang === 'vi' ? 'Sao chép đường dẫn mời vào phòng' : 'Copy direct invite URL'}
+                  >
+                    {copied === 'link' ? <Check size={14} /> : <Link2 size={14} />}
+                    {copied === 'link' ? (lang === 'vi' ? 'Đã chép link' : 'Link copied') : (lang === 'vi' ? 'Link mời' : 'Invite link')}
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="toggle-qr-btn"
+                    aria-pressed={showQr}
+                    className="chart-link-button"
+                    onClick={() => setShowQr((v) => !v)}
+                    title={lang === 'vi' ? 'Hiện mã QR mời bạn bằng điện thoại' : 'Show invite QR code'}
+                  >
+                    <QrCode size={14} />
+                    QR
+                  </button>
+                </div>
               </div>
+              {showQr && qrDataUrl && (
+                <div
+                  data-testid="lobby-qr-panel"
+                  className="flex flex-col items-center gap-1.5 p-2.5 my-2 rounded-lg bg-[#fffaf0] border border-[#b7bcb0] text-center"
+                >
+                  <img src={qrDataUrl} alt={`QR ${room.id}`} width={144} height={144} className="rounded" />
+                  <span className="text-[11px] font-semibold text-[#234f54]">
+                    {lang === 'vi' ? `Quét mã để vào nhanh phòng ${room.id}` : `Scan to join room ${room.id}`}
+                  </span>
+                </div>
+              )}
               <div className="chart-crew-heading">
                 <Users size={17} />
                 <h3>{t('lobby.vesselsInRoom')}</h3>
                 <span>{room.players.length}/4</span>
+                {isHost && onAddBot && room.players.length < 4 && (
+                  <button
+                    type="button"
+                    data-testid="lobby-add-bot-btn"
+                    onClick={onAddBot}
+                    className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[#103c4d] text-white hover:bg-[#195369] transition-colors"
+                  >
+                    <Bot size={13} aria-hidden="true" />
+                    {lang === 'vi' ? '+ Thêm Bot' : '+ Add Bot'}
+                  </button>
+                )}
               </div>
               <ul className="chart-crew">
                 {room.players.map((player) => {
@@ -492,16 +565,33 @@ export const Lobby: React.FC<Props> = ({
                     <li key={player.id}>
                       <img className="chart-crew-token" src={tokenPosterUrl(player.token)} alt="" />
                       <div className="chart-crew-name">
-                        <strong>{player.name}{player.id === myPlayerId && (lang === 'vi' ? ' (bạn)' : ' (you)')}</strong>
+                        <strong>
+                          {player.name}
+                          {player.id === myPlayerId && (lang === 'vi' ? ' (bạn)' : ' (you)')}
+                        </strong>
                         <small>{label}</small>
                       </div>
                       <span className="chart-crew-status">
                         {player.id === room.hostId
                           ? (lang === 'vi' ? 'Chủ phòng' : 'Host')
+                          : player.isBot
+                          ? 'AI Bot'
                           : player.isReady
                           ? t('lobby.ready')
                           : t('lobby.notReady')}
                       </span>
+                      {isHost && player.isBot && onRemoveBot && (
+                        <button
+                          type="button"
+                          data-testid="lobby-remove-bot-btn"
+                          onClick={() => onRemoveBot(player.id)}
+                          aria-label={lang === 'vi' ? `Xóa ${player.name}` : `Remove ${player.name}`}
+                          title={lang === 'vi' ? 'Xóa Bot' : 'Remove Bot'}
+                          className="ml-1 p-1 rounded text-rose-700 hover:bg-rose-100 transition-colors"
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      )}
                     </li>
                   );
                 })}

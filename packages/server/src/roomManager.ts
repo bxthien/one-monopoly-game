@@ -121,10 +121,18 @@ export interface Room {
   botTradeTimer: NodeJS.Timeout | null;
   socketToPlayer: Map<string, string>; // socketId -> playerId
   playerToSocket: Map<string, string>; // playerId -> socketId
+  lastActivityAt: number;
 }
+
+const MAX_ROOMS = 200;
+const STALE_LOBBY_MS = 5 * 60_000;
+const STALE_FINISHED_MS = 15 * 60_000;
+const STALE_OFFLINE_GAME_MS = 15 * 60_000;
+const STALE_MAX_IDLE_MS = 2 * 60 * 60_000;
 
 export class RoomManager {
   private rooms: Map<string, Room> = new Map();
+  private gcInterval: NodeJS.Timeout | null = null;
   private onBroadcastUpdate?: (roomId: string, state: GameState, events: GameEvent[]) => void;
   private onTimerTick?: (roomId: string, seconds: number, playerId: string) => void;
   private onLobbyUpdate?: (roomId: string) => void;
@@ -139,6 +147,47 @@ export class RoomManager {
       this.onTimerTick = callbacks.onTimerTick;
       this.onLobbyUpdate = callbacks.onLobbyUpdate;
     }
+    this.gcInterval = setInterval(() => this.cleanupStaleRooms(), 60_000);
+    this.gcInterval.unref?.();
+  }
+
+  public dispose(): void {
+    if (this.gcInterval) {
+      clearInterval(this.gcInterval);
+      this.gcInterval = null;
+    }
+    for (const room of this.rooms.values()) {
+      room.timer?.stop();
+      this.clearBotTimer(room);
+    }
+    this.rooms.clear();
+  }
+
+  public cleanupStaleRooms(now = Date.now()): number {
+    let removed = 0;
+    for (const [roomId, room] of this.rooms.entries()) {
+      const idleMs = now - room.lastActivityAt;
+      const hasOnlineHuman = room.players.some((p) => p.isOnline && !this.isBot(room, p.id));
+      const isFinished = Boolean(room.gameState?.winnerId);
+      const shouldEvict =
+        idleMs > STALE_MAX_IDLE_MS ||
+        (!room.isGameStarted && !hasOnlineHuman && idleMs > STALE_LOBBY_MS) ||
+        (isFinished && idleMs > STALE_FINISHED_MS) ||
+        (room.isGameStarted && !hasOnlineHuman && idleMs > STALE_OFFLINE_GAME_MS);
+
+      if (shouldEvict) {
+        room.timer?.stop();
+        room.timer = null;
+        this.clearBotTimer(room);
+        this.rooms.delete(roomId);
+        removed++;
+      }
+    }
+    return removed;
+  }
+
+  public getRoomCount(): number {
+    return this.rooms.size;
   }
 
   public getRoom(roomId: string): Room | undefined {
@@ -150,7 +199,17 @@ export class RoomManager {
     token: VesselToken,
     socketId: string
   ): { room: Room; sessionToken: string; playerId: string } {
-    const roomId = `ONE-${Math.floor(1000 + Math.random() * 9000)}`;
+    this.cleanupStaleRooms();
+    if (this.rooms.size >= MAX_ROOMS) {
+      throw new Error('Máy chủ đang đầy phòng chơi. Vui lòng thử lại sau ít phút!');
+    }
+
+    let roomId = `ONE-${Math.floor(1000 + Math.random() * 9000)}`;
+    let attempts = 0;
+    while (this.rooms.has(roomId) && attempts < 50) {
+      roomId = `ONE-${Math.floor(1000 + Math.random() * 9000)}`;
+      attempts++;
+    }
     const playerId = `usr-${crypto.randomUUID().slice(0, 8)}`;
     const sessionToken = crypto.randomUUID();
 
@@ -174,6 +233,7 @@ export class RoomManager {
       botTradeTimer: null,
       socketToPlayer: new Map([[socketId, playerId]]),
       playerToSocket: new Map([[playerId, socketId]]),
+      lastActivityAt: Date.now(),
     };
 
     this.rooms.set(roomId, room);
@@ -272,10 +332,65 @@ export class RoomManager {
     if (!player) return false;
 
     player.isReady = isReady;
+    room.lastActivityAt = Date.now();
     if (this.onLobbyUpdate) {
       this.onLobbyUpdate(room.id);
     }
     return true;
+  }
+
+  public addBot(roomId: string, callerId: string): { success: boolean; error?: string; botId?: string } {
+    const room = this.getRoom(roomId);
+    if (!room) return { success: false, error: 'Phòng không tồn tại!' };
+    if (room.hostId !== callerId) return { success: false, error: 'Chỉ chủ phòng mới có quyền thêm Bot!' };
+    if (room.isGameStarted) return { success: false, error: 'Trò chơi đã bắt đầu!' };
+    if (room.players.length >= 4) return { success: false, error: 'Phòng đã đủ tối đa 4 người chơi!' };
+
+    const usedTokens = new Set(room.players.map((p) => p.token));
+    const preferredTokens: VesselToken[] = [
+      'ONE_MAGENTA', 'GANTRY_CRANE', 'ONE_APUS', 'CONTAINER_TRUCK',
+      'FREIGHT_TRAIN', 'REEFER_TRUCK', 'PILOT_BOAT', 'BUNKER_BARGE',
+    ];
+    const token = preferredTokens.find((t) => !usedTokens.has(t)) ?? 'ONE_MAGENTA';
+
+    const botNames = ['AI Thuyền Phó', 'AI Hải Trình', 'AI Đại Dương'];
+    const existingNames = new Set(room.players.map((p) => p.name));
+    const botIndex = room.players.filter((p) => this.isBot(room, p.id)).length + 1;
+    const name = botNames.find((n) => !existingNames.has(n)) ?? `AI Bot ${botIndex}`;
+    const botId = `ai-bot-${crypto.randomUUID().slice(0, 6)}`;
+
+    room.players.push({
+      id: botId,
+      name,
+      token,
+      isReady: true,
+      isOnline: true,
+      sessionToken: `bot-${botId}`,
+    });
+    room.lastActivityAt = Date.now();
+
+    if (this.onLobbyUpdate) {
+      this.onLobbyUpdate(room.id);
+    }
+    return { success: true, botId };
+  }
+
+  public removeBot(roomId: string, callerId: string, botId: string): { success: boolean; error?: string } {
+    const room = this.getRoom(roomId);
+    if (!room) return { success: false, error: 'Phòng không tồn tại!' };
+    if (room.hostId !== callerId) return { success: false, error: 'Chỉ chủ phòng mới có quyền xóa Bot!' };
+    if (room.isGameStarted) return { success: false, error: 'Trò chơi đã bắt đầu!' };
+    if (!this.isBot(room, botId)) return { success: false, error: 'Chỉ có thể xóa Bot AI!' };
+
+    const before = room.players.length;
+    room.players = room.players.filter((p) => p.id !== botId);
+    if (room.players.length === before) return { success: false, error: 'Không tìm thấy Bot trong phòng!' };
+
+    room.lastActivityAt = Date.now();
+    if (this.onLobbyUpdate) {
+      this.onLobbyUpdate(room.id);
+    }
+    return { success: true };
   }
 
   public startGame(
@@ -463,6 +578,7 @@ export class RoomManager {
       return { success: false, error: 'Không thể thực hiện lựa chọn ứng phó bão này.' };
     }
     room.gameState = nextState;
+    room.lastActivityAt = Date.now();
 
     // A doubles roll can open and close an auction in one dispatch when nobody can bid.
     const auctionEnded = events.some((event) => event.type === 'AUCTION_ENDED');
@@ -779,12 +895,50 @@ export class RoomManager {
     }
   }
 
+  public rematchRoom(
+    roomId: string,
+    callerId: string
+  ): { success: boolean; error?: string; room?: Room } {
+    const room = this.getRoom(roomId);
+    if (!room) return { success: false, error: 'Phòng không tồn tại!' };
+    if (room.hostId !== callerId) {
+      return { success: false, error: 'Chỉ chủ phòng mới có quyền tạo ván mới!' };
+    }
+    if (!room.gameState?.winnerId) {
+      return { success: false, error: 'Ván chơi hiện tại chưa kết thúc!' };
+    }
+
+    if (room.timer) {
+      room.timer.stop();
+      room.timer = null;
+    }
+    this.clearBotTimer(room);
+
+    // Remove auto-added bots, keep human captains in the same room
+    room.players = room.players
+      .filter((p) => !this.isBot(room, p.id))
+      .map((p) => ({
+        ...p,
+        isReady: p.id === room.hostId,
+      }));
+    room.isGameStarted = false;
+    room.gameState = null;
+    room.lastActivityAt = Date.now();
+
+    if (this.onLobbyUpdate) {
+      this.onLobbyUpdate(room.id);
+    }
+
+    return { success: true, room };
+  }
+
   public handleDisconnect(socketId: string): void {
     for (const room of this.rooms.values()) {
       const playerId = room.socketToPlayer.get(socketId);
       if (playerId) {
         room.socketToPlayer.delete(socketId);
         room.playerToSocket.delete(playerId);
+        room.lastActivityAt = Date.now();
         const player = room.players.find((p) => p.id === playerId);
         if (player) {
           player.isOnline = false;
@@ -793,6 +947,17 @@ export class RoomManager {
         if (room.gameState) {
           const gp = room.gameState.players.find((p) => p.id === playerId);
           if (gp) gp.isOnline = false;
+        }
+
+        // Migrate host to the next online human captain so the lobby/rematch never stalls
+        if (room.hostId === playerId) {
+          const nextHost = room.players.find(
+            (p) => p.id !== playerId && p.isOnline && !this.isBot(room, p.id)
+          );
+          if (nextHost) {
+            room.hostId = nextHost.id;
+            nextHost.isReady = true;
+          }
         }
 
         if (this.onLobbyUpdate) {

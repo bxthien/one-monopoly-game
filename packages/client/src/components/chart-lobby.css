@@ -201,6 +201,8 @@
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   align-items: center;
   gap: clamp(8px, 1.1vw, 16px);
+  height: clamp(132px, 11.5vw, 154px);
+  overflow: hidden;
   margin: 0 0 9px;
   border-block: 1px solid var(--lobby-line);
   background-color: #f0f2e9;
@@ -210,22 +212,39 @@
 .chart-token-stage {
   position: relative;
   min-width: 0;
-  height: clamp(95px, 9vw, 132px);
+  height: 100%;
 }
 .chart-token-stage > * { width: 100%; height: 100%; }
 .chart-token-preview figcaption {
   display: grid;
-  gap: 5px;
-  padding: 12px 14px 12px 0;
+  align-content: center;
+  gap: 4px;
+  height: 100%;
+  padding: 10px 14px 10px 0;
   color: var(--lobby-navy);
 }
 .chart-token-preview figcaption strong {
-  font: 600 clamp(18px, 1.4vw, 23px)/1.15 var(--chart-display, Georgia, serif);
+  font: 600 clamp(17px, 1.35vw, 22px)/1.15 var(--chart-display, Georgia, serif);
   text-wrap: balance;
 }
-.chart-token-preview figcaption span { font-size: .78rem; line-height: 1.45; color: #47606a; }
-.chart-token-rotate-hint { display: none; font-size: .71rem; line-height: 1.4; color: #52666b; }
-.chart-token-preview:has(.token-model[data-ready]) .chart-token-rotate-hint { display: block; }
+.chart-token-preview figcaption span {
+  font-size: .78rem;
+  line-height: 1.38;
+  color: #47606a;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.chart-token-rotate-hint {
+  display: block;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  font-size: .71rem;
+  line-height: 1.3;
+  color: #52666b;
+}
+.chart-token-preview:has(.token-model[data-ready]) .chart-token-rotate-hint { opacity: 1; }
 .chart-token-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .chart-token-option { position: relative; cursor: pointer; }
 .chart-token-option input { position: absolute; inset: 0; z-index: 1; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
@@ -344,7 +363,8 @@
   .chart-token-grid { gap: 5px; }
   .chart-token-card { min-height: 58px; font-size: .63rem; }
   .chart-token-thumbnail { height: 35px; }
-  .chart-token-stage { height: 110px; }
+  .chart-token-preview { height: 132px; }
+  .chart-token-stage { height: 100%; }
   .chart-token-preview figcaption { padding-right: 9px; }
   .chart-lobby-network { gap: 7px; }
   .chart-lobby-network > svg { display: none; }

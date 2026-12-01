@@ -70,6 +70,7 @@ export function LogisticsTile({ tile, stock, tender, heldTrucks = 0, placement, 
       data-terminal-tile={tile.id} data-port-tender={tender?.phase} data-port-truck-hold={heldTrucks || undefined} aria-haspopup="dialog" onClick={onClick}
       aria-label={`Xem cảng ${port.name}. ${tender ? tender.label + '. ' : ''}${stock ? `${stock.supply} xe chở hàng xuất, ${stock.demand} xe chờ hàng nhập, ${stock.empties} vỏ rỗng.` : ''} ${holdsLabel}`.trim()}>
       <TileWeather id={tile.id} />
+      <span className="tile-index-num" aria-hidden="true">{tile.id + 1}</span>
       <PortMiniature code={tile.code} variant="tile" is3D={is3D} />
       {heldTrucks > 0 && <span className="terminal-truck-marker" data-held-truck-marker title={holdsLabel} aria-hidden="true">
         <svg viewBox="0 0 18 15" focusable="false">
@@ -252,6 +253,7 @@ export const TileView: React.FC<Props> = ({
     >
       <span className="sr-only">Xem chi tiết ô {tile.name}. {missionTarget && 'Mục tiêu nhiệm vụ của bạn. '}{auctioned && 'Đang đấu giá. '}{owner && `Chủ sở hữu: ${owner.name}. `}</span>
       <TileWeather id={tile.id} />
+      <span className="tile-index-num" aria-hidden="true">{tile.id + 1}</span>
       {/* KHUNG NỘI DUNG XOAY ĐỒNG BỘ: Vạch màu nằm INSIDE để luôn ở phía trên của mã cảng và song song với chữ */}
       <span
         className={`tile-content flex-1 flex flex-col items-center justify-between p-0.5 w-full h-full text-center ${is3D && (orientation === 'left' || orientation === 'right') ? 'rotate-90' : ''}`}

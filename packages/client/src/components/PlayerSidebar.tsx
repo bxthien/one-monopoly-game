@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BOARD_TILES, getLogisticsDeliveryTarget, isFinalLogisticsRound, type GameState } from '@one-monopoly/shared';
-import { Anchor, BriefcaseBusiness, ChevronRight, Gavel, Timer } from 'lucide-react';
+import { Anchor, BriefcaseBusiness, ChevronRight, Gavel, LocateFixed, Timer } from 'lucide-react';
 import { cabinReactions, type ReactionEvent } from '../hooks/useSocket.js';
 import './fleet-reactions.css';
 import { FleetPortfolio } from './FleetPortfolio.js';
@@ -19,6 +19,7 @@ interface Props {
   rentReceipts: Record<number, RentReceipt>;
   pendingRent: Record<number, RentReceipt>;
   onOfferForTile: (tileId: number) => void;
+  onLocatePlayer?: (playerId: string) => void;
 }
 
 function harborName(tileId: number) {
@@ -36,7 +37,7 @@ function playerRent(receipts: Record<number, RentReceipt>, playerId: string): nu
   return total;
 }
 
-export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTimer, isPawnMoving = false, onOfferForTile, rentReceipts, pendingRent, reactions }) => {
+export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTimer, isPawnMoving = false, onOfferForTile, rentReceipts, pendingRent, reactions, onLocatePlayer }) => {
   const { t, lang } = useI18n();
   const active = gameState.players[gameState.activePlayerIndex];
   const [portfolioId, setPortfolioId] = useState<string | null>(null);
@@ -67,7 +68,7 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
         <ul className="table-players">
           {gameState.players.map(player => {
             const token = TOKEN_CONFIG[player.token];
-            const reaction = reactions.find(item => item.playerId === player.id);
+            const reaction = [...reactions].reverse().find(item => item.playerId === player.id);
             const captainLabel = (
               <span className="chart-player-name fleet-captain">
                 <span className="fleet-captain-label">
@@ -93,7 +94,7 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
               return (
                 <li key={player.id} className="table-player freight-captain" aria-current={player.id === acting.id ? 'step' : undefined}>
                   <details>
-                    <summary>
+                    <summary onClick={() => !player.isBankrupt && onLocatePlayer?.(player.id)}>
                       <span className="chart-token" style={{ borderColor: token.color }} aria-hidden="true">{token.emoji}</span>
                       {captainLabel}
                       <strong className="freight-progress"><span className="sr-only">{isVi ? 'Đã giao ' : 'Delivered '}</span>{delivered}/{getLogisticsDeliveryTarget(gameState)}<span className="sr-only">{isVi ? ' chuyến' : ' voyages'}</span></strong>
@@ -125,19 +126,33 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
             const rentClass = delta > 0 ? ' table-player-credit' : delta < 0 ? ' table-player-deduct' : '';
             return (
               <li key={player.id} className={`table-player${rentClass}`} aria-current={player.id === acting.id ? 'step' : undefined}>
-                <button type="button" className="fleet-portfolio-open" onClick={() => setPortfolioId(player.id)}
-                  aria-haspopup="dialog" aria-label={isVi ? `Xem tài sản của ${player.name}, ${count} tài sản, ${player.isBankrupt ? 'phá sản' : `số dư $${balance}M`}` : `View assets of ${player.name}, ${count} properties, ${player.isBankrupt ? 'bankrupt' : `balance $${balance}M`}`}>
-                  <span className="chart-token" style={{ borderColor: token.color }} title={token.label} aria-hidden="true">{token.emoji}</span>
-                  {captainLabel}
-                  <span className="fleet-balance">
-                    <strong className="chart-balance">{player.isBankrupt ? (isVi ? 'Phá sản' : 'Bankrupt') : `$${balance.toLocaleString('en-US')}M`}</strong>
-                    {delta !== 0 && <span key={delta} className={`chart-delta-tag ${delta > 0 ? 'chart-delta-positive' : 'chart-delta-negative'}`}>
-                      {delta > 0 ? '+' : '−'}${Math.abs(delta)}M
-                    </span>}
-                  </span>
-                  <span className="fleet-asset-count" title={`${count} ${isVi ? 'tài sản' : 'properties'}`}><BriefcaseBusiness aria-hidden="true" />{count}</span>
-                  <ChevronRight className="fleet-open-arrow" aria-hidden="true" />
-                </button>
+                <div className="table-player-row">
+                  <button type="button" className="fleet-portfolio-open" onClick={() => { if (!player.isBankrupt) onLocatePlayer?.(player.id); setPortfolioId(player.id); }}
+                    aria-haspopup="dialog" aria-label={isVi ? `Xem tài sản của ${player.name}, ${count} tài sản, ${player.isBankrupt ? 'phá sản' : `số dư $${balance}M`}` : `View assets of ${player.name}, ${count} properties, ${player.isBankrupt ? 'bankrupt' : `balance $${balance}M`}`}>
+                    <span className="chart-token" style={{ borderColor: token.color }} title={token.label} aria-hidden="true">{token.emoji}</span>
+                    {captainLabel}
+                    <span className="fleet-balance">
+                      <strong className="chart-balance">{player.isBankrupt ? (isVi ? 'Phá sản' : 'Bankrupt') : `$${balance.toLocaleString('en-US')}M`}</strong>
+                      {delta !== 0 && <span key={delta} className={`chart-delta-tag ${delta > 0 ? 'chart-delta-positive' : 'chart-delta-negative'}`}>
+                        {delta > 0 ? '+' : '−'}${Math.abs(delta)}M
+                      </span>}
+                    </span>
+                    <span className="fleet-asset-count" title={`${count} ${isVi ? 'tài sản' : 'properties'}`}><BriefcaseBusiness aria-hidden="true" />{count}</span>
+                    <ChevronRight className="fleet-open-arrow" aria-hidden="true" />
+                  </button>
+                  {!player.isBankrupt && onLocatePlayer && (
+                    <button
+                      type="button"
+                      data-testid={`locate-player-${player.id}`}
+                      className="fleet-locate-btn"
+                      onClick={() => onLocatePlayer(player.id)}
+                      title={isVi ? `Định vị tàu của ${player.name} trên bàn cờ` : `Locate ${player.name}'s vessel on board`}
+                      aria-label={isVi ? `Định vị tàu của ${player.name}` : `Locate ${player.name}'s vessel`}
+                    >
+                      <LocateFixed size={14} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
               </li>
             );
           })}

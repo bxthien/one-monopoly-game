@@ -100,6 +100,23 @@
   }
 }
 
+.tile-index-num {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-family: var(--chart-mono, ui-monospace, monospace);
+  font-size: clamp(7px, 0.95cqw, 9.5px);
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(16, 60, 77, 0.62);
+  background: rgba(255, 252, 240, 0.72);
+  padding: 1px 3px;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 4;
+  font-variant-numeric: tabular-nums;
+}
+
 .chart-counter {
   display: grid;
   place-items: center;
@@ -140,10 +157,11 @@
   --progress-bar-height: 0px;
   --poster-color: transparent;
   opacity: 0;
+  transition: opacity 180ms ease-out;
 }
 
 .token-model[data-ready] model-viewer { opacity: 1; }
-.token-model[data-ready] > img { visibility: hidden; }
+.token-model[data-ready] > img { opacity: 0; visibility: hidden; transition: opacity 160ms ease-out; }
 .token-model-interactive:focus-within { outline: 2px solid #ad115a; outline-offset: -2px; }
 
 .chart-model-pawn {
@@ -158,18 +176,39 @@
 
 .chart-model-pawn[data-grouped='true'] { width: clamp(17px, min(4.8cqw, 6cqh), 39px); }
 .chart-model-pawn .token-model, .chart-model-pawn model-viewer { pointer-events: none; }
+/* Adaptive supersampling (2x desktop, 1.5x mobile) keeps 3D vessels razor-sharp even when zoomed */
+.chart-model-pawn { --pawn-ssaa: 2; }
+.chart-model-pawn .token-model model-viewer {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: calc(100% * var(--pawn-ssaa));
+  height: calc(100% * var(--pawn-ssaa));
+  transform: translate(-50%, -50%) scale(calc(1 / var(--pawn-ssaa)));
+  transform-origin: center center;
+}
+@media (max-width: 640px) {
+  .chart-model-pawn { --pawn-ssaa: 1.5; }
+}
 
-/* The ring anchors the model to the tile and carries its fleet color. */
+/* Soft keel-aligned contact shadow anchoring the 3D model to the tile. */
 .chart-model-pawn::before {
   content: '';
   position: absolute;
-  left: 16%;
-  top: 69%;
-  width: 68%;
-  height: 18%;
+  left: 14%;
+  top: 68%;
+  width: 72%;
+  height: 19%;
   border-radius: 50%;
-  border: 1px solid #fffae8;
-  background: var(--vessel-color);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(14, 34, 46, 0.56) 0%,
+    rgba(14, 34, 46, 0.28) 55%,
+    transparent 100%
+  );
+  filter: blur(1.6px);
+  transform: rotate(var(--pawn-base-angle, 0deg));
+  transition: transform 180ms ease-in-out;
 }
 
 .chart-die {

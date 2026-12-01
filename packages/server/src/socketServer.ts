@@ -14,6 +14,8 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
     },
   });
 
+  const ALLOWED_QUICK_CHAT_IDS = new Set(['charter', 'trade', 'storm', 'hurry', 'nice', 'gg']);
+
   const serializeRoom = (room: Room) => ({
     id: room.id,
     hostId: room.hostId,
@@ -24,6 +26,7 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       ...(p.freightRivalStyle && { freightRivalStyle: p.freightRivalStyle }),
       isReady: p.isReady,
       isOnline: p.isOnline,
+      isBot: roomManager.isBot(room, p.id),
     })),
     isGameStarted: room.isGameStarted,
     hasActiveGame: !!room.gameState,
@@ -50,6 +53,11 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
   });
 
   io.on('connection', (socket: Socket) => {
+    const CREATE_COOLDOWN_MS = 2000;
+    const JOIN_COOLDOWN_MS = 1000;
+    let lastCreateAt = 0;
+    let lastJoinAt = 0;
+
     // 1. Create Room
     socket.on(
       'room:create',
@@ -57,22 +65,32 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
         data: { playerName: string; token: VesselToken },
         callback?: (res: any) => void
       ) => {
-        const { room, sessionToken, playerId } = roomManager.createRoom(
-          data.playerName,
-          data.token,
-          socket.id
-        );
-        socket.join(room.id);
-        const serialized = serializeRoom(room);
-        io.to(room.id).emit('room:state', serialized);
-        if (callback) {
-          callback({
-            success: true,
-            roomId: room.id,
-            playerId,
-            sessionToken,
-            room: serialized,
-          });
+        const now = Date.now();
+        if (now - lastCreateAt < CREATE_COOLDOWN_MS) {
+          callback?.({ success: false, error: 'Thao tác quá nhanh. Vui lòng thử lại sau giây lát!' });
+          return;
+        }
+        lastCreateAt = now;
+        try {
+          const { room, sessionToken, playerId } = roomManager.createRoom(
+            data.playerName,
+            data.token,
+            socket.id
+          );
+          socket.join(room.id);
+          const serialized = serializeRoom(room);
+          io.to(room.id).emit('room:state', serialized);
+          if (callback) {
+            callback({
+              success: true,
+              roomId: room.id,
+              playerId,
+              sessionToken,
+              room: serialized,
+            });
+          }
+        } catch (err) {
+          callback?.({ success: false, error: err instanceof Error ? err.message : 'Không thể tạo phòng!' });
         }
       }
     );
@@ -89,6 +107,12 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
         },
         callback?: (res: any) => void
       ) => {
+        const now = Date.now();
+        if (!data?.sessionToken && now - lastJoinAt < JOIN_COOLDOWN_MS) {
+          callback?.({ success: false, error: 'Thao tác quá nhanh. Vui lòng chờ 1 giây!' });
+          return;
+        }
+        lastJoinAt = now;
         const result = roomManager.joinRoom(
           data.roomId,
           data.playerName,
@@ -154,6 +178,53 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       }
     );
 
+    // 4b. Rematch (return everyone to the same room lobby after game over)
+    socket.on(
+      'room:rematch',
+      (data: { roomId: string; playerId: string }, callback?: (res: any) => void) => {
+        const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
+        const callerId = room?.socketToPlayer.get(socket.id);
+        if (!room || !callerId || callerId !== data.playerId) {
+          callback?.({ success: false, error: 'Kết nối này không đại diện cho chủ phòng.' });
+          return;
+        }
+        const res = roomManager.rematchRoom(room.id, callerId);
+        if (res.success && res.room) {
+          const serialized = serializeRoom(res.room);
+          io.to(room.id).emit('room:rematch', { room: serialized });
+          io.to(room.id).emit('room:state', serialized);
+        }
+        callback?.({ success: res.success, error: res.error });
+      }
+    );
+
+    // 4c. Add / Remove Bot in Lobby (Host only)
+    socket.on(
+      'room:add-bot',
+      (data: { roomId: string; playerId: string }, callback?: (res: any) => void) => {
+        const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
+        const callerId = room?.socketToPlayer.get(socket.id);
+        if (!room || !callerId || callerId !== data.playerId) {
+          callback?.({ success: false, error: 'Kết nối này không đại diện cho chủ phòng.' });
+          return;
+        }
+        callback?.(roomManager.addBot(room.id, callerId));
+      }
+    );
+
+    socket.on(
+      'room:remove-bot',
+      (data: { roomId: string; playerId: string; botId: string }, callback?: (res: any) => void) => {
+        const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
+        const callerId = room?.socketToPlayer.get(socket.id);
+        if (!room || !callerId || callerId !== data.playerId || typeof data.botId !== 'string') {
+          callback?.({ success: false, error: 'Kết nối này không đại diện cho chủ phòng.' });
+          return;
+        }
+        callback?.(roomManager.removeBot(room.id, callerId, data.botId));
+      }
+    );
+
     // 5. Game Action
     socket.on(
       'game:action',
@@ -166,19 +237,24 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       }
     );
 
-    // 6. Quick Reaction / Emote (with server-side anti-spam cooldown)
-    const REACTION_COOLDOWN_MS = 1500;
-    let lastReactionAt = 0;
+    // 6. Quick Reaction / Emote & Quick Chat
     socket.on(
       'game:reaction',
       (data: { roomId: string; playerId: string; emoji: string }) => {
         const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
         const sender = room?.socketToPlayer.get(socket.id);
         if (!room || !sender || typeof data.emoji !== 'string' || data.emoji.length === 0 || data.emoji.length > 8) return;
-        const now = Date.now();
-        if (now - lastReactionAt < REACTION_COOLDOWN_MS) return;
-        lastReactionAt = now;
         io.to(room.id).emit('game:reaction', { playerId: sender, emoji: data.emoji });
+      }
+    );
+
+    socket.on(
+      'game:quick-chat',
+      (data: { roomId: string; playerId: string; phraseId: string }) => {
+        const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
+        const sender = room?.socketToPlayer.get(socket.id);
+        if (!room || !sender || typeof data.phraseId !== 'string' || !ALLOWED_QUICK_CHAT_IDS.has(data.phraseId)) return;
+        io.to(room.id).emit('game:quick-chat', { playerId: sender, phraseId: data.phraseId });
       }
     );
 

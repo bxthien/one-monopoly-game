@@ -1,0 +1,130 @@
+/* Floating upright indicator tag above your own vessel or a pinged vessel */
+.pawn-indicator-tag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  white-space: nowrap;
+  color: #ffffff;
+  background: var(--tag-bg, #e1007a);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(8, 22, 34, 0.45);
+  pointer-events: none;
+  z-index: 60;
+  animation: pawn-tag-bob 1.5s ease-in-out infinite;
+}
+
+.pawn-indicator-tag::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  border-width: 5px 4px 0 4px;
+  border-style: solid;
+  border-color: var(--tag-bg, #e1007a) transparent transparent transparent;
+}
+
+.pawn-indicator-tag.is-active-turn {
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.85), 0 5px 14px rgba(225, 0, 122, 0.55);
+}
+
+.pawn-indicator-tag.is-pinged {
+  font-size: 11px;
+  padding: 3px 9px;
+  animation: pawn-tag-ping 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes pawn-tag-bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -4px); }
+}
+
+@keyframes pawn-tag-ping {
+  0% { transform: translate(-50%, 8px) scale(0.6); opacity: 0; }
+  14% { transform: translate(-50%, -8px) scale(1.18); opacity: 1; }
+  26% { transform: translate(-50%, -2px) scale(1); opacity: 1; }
+  85% { transform: translate(-50%, -5px) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -10px) scale(0.92); opacity: 0; }
+}
+
+/* Dramatic expanding Sonar Ping waves on click-to-locate */
+.pawn-sonar-wave {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 3px solid var(--vessel-color, #e1007a);
+  box-shadow: 0 0 12px var(--vessel-color, #e1007a);
+  transform: translate(-50%, -50%) scale(0.4);
+  opacity: 0.95;
+  pointer-events: none;
+  z-index: 55;
+  animation: pawn-sonar-expand 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.pawn-sonar-wave-2 {
+  animation-delay: 260ms;
+}
+
+.pawn-sonar-wave-3 {
+  animation-delay: 520ms;
+}
+
+@keyframes pawn-sonar-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.45);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(3.8);
+    opacity: 0;
+  }
+}
+
+/* Dedicated locate button next to each captain in PlayerSidebar */
+.table-player-row {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+
+.table-player-row > .fleet-portfolio-open {
+  flex: 1;
+  min-width: 0;
+}
+
+.fleet-locate-btn {
+  flex: 0 0 auto;
+  width: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #546e75;
+  border-left: 1px solid rgba(159, 166, 148, 0.35);
+  transition: background-color 140ms ease, color 140ms ease;
+  cursor: pointer;
+}
+
+.fleet-locate-btn:hover {
+  background: rgba(225, 0, 122, 0.12);
+  color: #e1007a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pawn-indicator-tag,
+  .pawn-sonar-wave {
+    animation: none;
+  }
+}

@@ -15,6 +15,7 @@ interface Props {
   onOpenTrades: () => void;
   isRolling: boolean;
   isPawnMoving?: boolean;
+  isAutoEndingTurn?: boolean;
   onHighlightTile?: (tileId: number | null) => void;
 }
 
@@ -25,6 +26,7 @@ export const ActionControls: React.FC<Props> = ({
   onOpenTrades,
   isRolling,
   isPawnMoving = false,
+  isAutoEndingTurn = false,
   onHighlightTile,
 }) => {
   const { t, lang } = useI18n();
@@ -385,8 +387,12 @@ export const ActionControls: React.FC<Props> = ({
         className="chart-button chart-button-navy chart-button-wide"
       >
         <Flag size={18} aria-hidden="true" />
-        <span>{isVi ? 'KẾT THÚC LƯỢT' : 'END TURN'}</span>
-        <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/15 border border-white/25 leading-none">Space</kbd>
+        <span>
+          {isAutoEndingTurn
+            ? (isVi ? 'TỰ CHUYỂN LƯỢT...' : 'ENDING TURN...')
+            : (isVi ? 'KẾT THÚC LƯỢT' : 'END TURN')}
+        </span>
+        {!isAutoEndingTurn && <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/15 border border-white/25 leading-none">Space</kbd>}
       </button>
     </>
   );
