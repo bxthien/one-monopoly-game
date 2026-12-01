@@ -1,11 +1,14 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import { useI18n } from '../i18n/I18nContext.js';
 
 interface Props {
   dice: [number, number];
   isRolling?: boolean;
   hasRolled?: boolean;
   is3D?: boolean;
+  canRoll?: boolean;
+  onRoll?: () => void;
 }
 
 // Hàm render các chấm tròn (pips) của xúc xắc
@@ -35,9 +38,10 @@ interface DieProps {
   value: number;
   isRolling: boolean;
   theme: 'magenta' | 'navy';
+  interactive?: boolean;
 }
 
-const Die3D: React.FC<DieProps> = ({ value, isRolling, theme }) => {
+const Die3D: React.FC<DieProps> = ({ value, isRolling, theme, interactive = false }) => {
   const isMagenta = theme === 'magenta';
   const topBg = isMagenta
     ? 'bg-gradient-to-br from-[#FF1A8C] via-[#E1007A] to-[#B80063]'
@@ -54,7 +58,7 @@ const Die3D: React.FC<DieProps> = ({ value, isRolling, theme }) => {
     <div className="chart-die-3d relative w-14 h-14 flex items-center justify-center">
       {/* Khối Lập Phương 3D (Cube) */}
       <motion.div
-        className="w-12 h-12 relative cursor-pointer"
+        className={`w-12 h-12 relative ${interactive ? 'cursor-pointer' : 'cursor-default'}`}
         style={{
           transformStyle: 'preserve-3d',
         }}
@@ -75,7 +79,8 @@ const Die3D: React.FC<DieProps> = ({ value, isRolling, theme }) => {
                 scale: 1,
               }
         }
-        whileHover={{ scale: 1.08 }}
+        whileHover={interactive ? { scale: 1.1, y: -4 } : undefined}
+        whileTap={interactive ? { scale: 0.94 } : undefined}
         transition={
           isRolling
             ? { duration: 0.45, repeat: Infinity, ease: 'linear' }
@@ -143,28 +148,72 @@ const Die2D: React.FC<DieProps> = ({ value, isRolling, theme }) => (
   </span>
 );
 
-export const DiceView: React.FC<Props> = ({ dice, isRolling = false, hasRolled = false, is3D = true }) => {
+export const DiceView: React.FC<Props> = ({
+  dice,
+  isRolling = false,
+  hasRolled = false,
+  is3D = true,
+  canRoll = false,
+  onRoll,
+}) => {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const [d1, d2] = dice;
   const isDouble = d1 === d2;
   const Die = is3D ? Die3D : Die2D;
+  const interactive = canRoll && Boolean(onRoll) && !isRolling;
+
+  const diceFaces = (
+    <>
+      <Die value={d1} isRolling={isRolling} theme="magenta" interactive={interactive} />
+      <Die value={d2} isRolling={isRolling} theme="navy" interactive={interactive} />
+    </>
+  );
 
   return (
     <div
       className="flex flex-col items-center gap-2 select-none"
       style={{ transformStyle: 'preserve-3d' }}
     >
-      <div
-        className={`flex items-center justify-center ${is3D ? 'gap-6' : 'gap-2'}`}
-        style={{ transformStyle: is3D ? 'preserve-3d' : undefined }}
-        role="img"
-        aria-label={isRolling ? 'Đang gieo xúc xắc' : `Xúc xắc: ${d1} và ${d2}`}
-      >
-        <Die value={d1} isRolling={isRolling} theme="magenta" />
-        <Die value={d2} isRolling={isRolling} theme="navy" />
-      </div>
+      {interactive ? (
+        <button
+          type="button"
+          data-testid="board-dice-roll-btn"
+          onClick={onRoll}
+          onPointerDown={(e) => e.stopPropagation()}
+          title={isVi ? 'Nhấn vào xúc xắc để tung [Space]' : 'Click dice to roll [Space]'}
+          aria-label={isVi ? 'Nhấn vào xúc xắc để tung' : 'Click dice to roll'}
+          className={`group flex flex-col items-center gap-2 bg-transparent border-0 p-2 rounded-2xl cursor-pointer transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-[#E1007A] ${
+            !is3D ? 'hover:scale-105 active:scale-95' : ''
+          }`}
+          style={{ transformStyle: is3D ? 'preserve-3d' : undefined }}
+        >
+          <div
+            className={`flex items-center justify-center ${is3D ? 'gap-6' : 'gap-2'}`}
+            style={{ transformStyle: is3D ? 'preserve-3d' : undefined }}
+          >
+            {diceFaces}
+          </div>
+          <span
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#E1007A] text-white border border-white/80 shadow-[0_4px_12px_rgba(225,0,122,0.45)] animate-pulse group-hover:animate-none group-hover:scale-105 transition-transform"
+            style={{ transform: is3D ? 'translateZ(18px)' : undefined }}
+          >
+            🎲 {isVi ? 'Nhấn để tung' : 'Click to roll'}
+          </span>
+        </button>
+      ) : (
+        <div
+          className={`flex items-center justify-center ${is3D ? 'gap-6' : 'gap-2'}`}
+          style={{ transformStyle: is3D ? 'preserve-3d' : undefined }}
+          role="img"
+          aria-label={isRolling ? (isVi ? 'Đang gieo xúc xắc' : 'Rolling dice') : (isVi ? `Xúc xắc: ${d1} và ${d2}` : `Dice: ${d1} and ${d2}`)}
+        >
+          {diceFaces}
+        </div>
+      )}
 
       {/* Hiển thị số nút rõ ràng khi đã gieo xong */}
-      {!isRolling && hasRolled && (
+      {!isRolling && hasRolled && !interactive && (
         <span
           className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100/90 text-amber-950 border border-amber-400/80 shadow-xs tracking-wider"
           style={{ transform: is3D ? 'translateZ(15px)' : undefined }}
@@ -174,14 +223,14 @@ export const DiceView: React.FC<Props> = ({ dice, isRolling = false, hasRolled =
       )}
 
       {/* Thông báo đổ đôi */}
-      {isDouble && !isRolling && hasRolled && (
+      {isDouble && !isRolling && hasRolled && !interactive && (
         <motion.span
           initial={{ scale: 0.8, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           className="chart-double-result"
           style={{ transform: is3D ? 'translateZ(20px)' : undefined }}
         >
-          Đổ đôi {d1}–{d2}<span>Đi tiếp lượt nữa</span>
+          {isVi ? `Đổ đôi ${d1}–${d2}` : `Double ${d1}–${d2}`}<span>{isVi ? 'Đi tiếp lượt nữa' : 'Roll again'}</span>
         </motion.span>
       )}
     </div>

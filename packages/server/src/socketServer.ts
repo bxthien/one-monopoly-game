@@ -166,13 +166,18 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       }
     );
 
-    // 6. Quick Reaction / Emote
+    // 6. Quick Reaction / Emote (with server-side anti-spam cooldown)
+    const REACTION_COOLDOWN_MS = 2500;
+    let lastReactionAt = 0;
     socket.on(
       'game:reaction',
       (data: { roomId: string; playerId: string; emoji: string }) => {
         const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
         const sender = room?.socketToPlayer.get(socket.id);
-        if (!room || !sender || typeof data.emoji !== 'string') return;
+        if (!room || !sender || typeof data.emoji !== 'string' || data.emoji.length === 0 || data.emoji.length > 8) return;
+        const now = Date.now();
+        if (now - lastReactionAt < REACTION_COOLDOWN_MS) return;
+        lastReactionAt = now;
         io.to(room.id).emit('game:reaction', { playerId: sender, emoji: data.emoji });
       }
     );

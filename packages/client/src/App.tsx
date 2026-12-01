@@ -46,6 +46,7 @@ export const App: React.FC = () => {
     myPlayerId,
     turnTimer,
     reactions,
+    reactionCooldownSeconds,
     errorMsg,
     isRolling,
     clearError,
@@ -488,6 +489,7 @@ export const App: React.FC = () => {
                 onPawnMovingChange={setIsPawnMoving}
                 onRentReceiptsChange={updateRent}
                 highlightedTileId={highlightedTileId}
+                reactions={reactions}
               />
             </div>
             <div className="chart-position" role="status">
@@ -528,7 +530,7 @@ export const App: React.FC = () => {
                   onInspectTile={setSelectedTileId} />
               )}
             </div>
-            <ReactionFloatingBar onSendReaction={sendReaction} />
+            <ReactionFloatingBar onSendReaction={sendReaction} cooldownSeconds={reactionCooldownSeconds} />
           </aside>
           {tradeDesk && myPlayerId && canOpenTrades && (
             <TradeDesk gameState={gameState} myPlayerId={myPlayerId} initialTileId={tradeDesk.tileId}

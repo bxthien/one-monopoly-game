@@ -231,6 +231,15 @@ class SoundEngine {
       this.tone(ctx, freq, now + i * 0.1, 0.3, 'triangle', 0.14);
     });
   }
+
+  /** Playful rising pop when a reaction arcs onto the board */
+  public playReactionPop(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    this.tone(ctx, 360, now, 0.11, 'sine', 0.08, 720);
+    this.tone(ctx, 540, now + 0.09, 0.12, 'triangle', 0.06, 880);
+  }
 }
 
 export const soundEngine = new SoundEngine();

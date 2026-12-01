@@ -25,7 +25,8 @@ import type { BoardLighting } from './boardLighting.js';
 import { forwardHeading, type TravelFrame } from './boardTravel.js';
 import { useBoardPlayback, type RentReceipt } from './useBoardPlayback.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
-import type { SubscribeBoard } from '../hooks/useSocket.js';
+import type { ReactionEvent, SubscribeBoard } from '../hooks/useSocket.js';
+import { BoardReactionOverlay } from './BoardReactionOverlay.js';
 import './chart-board.css';
 import './tile-rent.css';
 
@@ -48,6 +49,7 @@ interface Props {
   onPawnMovingChange?: (isMoving: boolean) => void;
   onRentReceiptsChange?: (visible: Record<number, RentReceipt>, pending: Record<number, RentReceipt>) => void;
   highlightedTileId?: number | null;
+  reactions?: ReactionEvent[];
 }
 
 // Original schematic of the Pacific basin. The open ocean is the dice landing area.
@@ -198,6 +200,7 @@ export const Board: React.FC<Props> = ({
   onPawnMovingChange,
   onRentReceiptsChange,
   highlightedTileId,
+  reactions = [],
 }) => {
   const idleMotion = useIdleMotion();
   const isLogistics = gameState.mode === 'logistics';
@@ -456,7 +459,21 @@ export const Board: React.FC<Props> = ({
                       transformOrigin: 'center center',
                     }}
                   >
-                    <DiceView is3D={is3D} dice={gameState.dice} isRolling={isRolling} hasRolled={gameState.hasRolled} />
+                    <DiceView
+                      is3D={is3D}
+                      dice={gameState.dice}
+                      isRolling={isRolling}
+                      hasRolled={gameState.hasRolled}
+                      canRoll={
+                        !isLogistics &&
+                        !gameState.winnerId &&
+                        gameState.phase === 'WAIT_FOR_ROLL' &&
+                        gameState.players[gameState.activePlayerIndex]?.id === myPlayerId &&
+                        !isRolling &&
+                        !moving
+                      }
+                      onRoll={() => onAction({ type: 'ROLL_DICE' })}
+                    />
                   </div>}
                 </>
               )}
@@ -639,6 +656,9 @@ export const Board: React.FC<Props> = ({
           <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/20 border border-white/30">F</kbd>
         </button>
       )}
+
+      {/* Center Arc Drop Reaction Overlay */}
+      <BoardReactionOverlay reactions={reactions} players={gameState.players} myPlayerId={myPlayerId} />
 
       {/* Property Details Modal */}
       <PropertyModal

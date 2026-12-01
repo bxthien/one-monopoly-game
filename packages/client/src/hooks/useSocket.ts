@@ -29,6 +29,7 @@ export const cabinReactions = new Map([
 ]);
 
 const REACTION_LIFETIME_MS = 2400;
+export const REACTION_COOLDOWN_MS = 2500;
 
 export interface ReactionEvent {
   id: number;
@@ -47,6 +48,8 @@ export function useSocket() {
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [turnTimer, setTurnTimer] = useState<{ seconds: number; playerId: string } | null>(null);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
+  const [reactionCooldownSeconds, setReactionCooldownSeconds] = useState(0);
+  const reactionCooldownUntilRef = useRef(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isRolling, setIsRolling] = useState(false);
   const rollTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -65,6 +68,19 @@ export function useSocket() {
     }, Math.max(0, Math.ceil(reactions[0].expiresAt - performance.now())));
     return () => window.clearTimeout(expiry);
   }, [reactions]);
+
+  useEffect(() => {
+    if (reactionCooldownSeconds <= 0) return;
+    const tick = window.setInterval(() => {
+      const remainingMs = reactionCooldownUntilRef.current - performance.now();
+      if (remainingMs <= 0) {
+        setReactionCooldownSeconds(0);
+      } else {
+        setReactionCooldownSeconds(Math.ceil(remainingMs / 1000));
+      }
+    }, 250);
+    return () => window.clearInterval(tick);
+  }, [reactionCooldownSeconds > 0]);
 
   // Initialize socket
   useEffect(() => {
@@ -278,6 +294,10 @@ export function useSocket() {
   const sendReaction = useCallback(
     (emoji: string) => {
       if (!socketRef.current?.connected || !room || !myPlayerId || !cabinReactions.has(emoji)) return;
+      const now = performance.now();
+      if (now < reactionCooldownUntilRef.current) return;
+      reactionCooldownUntilRef.current = now + REACTION_COOLDOWN_MS;
+      setReactionCooldownSeconds(Math.ceil(REACTION_COOLDOWN_MS / 1000));
       socketRef.current.volatile.emit('game:reaction', {
         roomId: room.id,
         playerId: myPlayerId,
@@ -305,6 +325,7 @@ export function useSocket() {
     myPlayerId,
     turnTimer,
     reactions,
+    reactionCooldownSeconds,
     errorMsg,
     isRolling,
     clearError: () => setErrorMsg(null),

@@ -237,9 +237,11 @@
   100% { opacity: 0; transform: translateY(-6px); }
 }
 .table-reactions { flex-wrap: wrap; gap: 2px; padding: 5px 8px; border-top: 1px solid #b7bcb0; }
-.chart-reaction-label { margin-right: auto; color: var(--chart-muted); }
-.chart-reaction { width: 33px; height: 34px; border-radius: 3px; font-size: 18px; }
-.chart-reaction:hover { background: #e1e3d4; }
+.chart-reaction-label { margin-right: auto; color: var(--chart-muted); display: inline-flex; align-items: center; gap: 6px; }
+.chart-reaction-cooldown { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: rgba(190, 22, 94, 0.12); color: #be165e; font-variant-numeric: tabular-nums; }
+.chart-reaction { width: 33px; height: 34px; border-radius: 3px; font-size: 18px; transition: opacity 150ms ease, transform 120ms ease; }
+.chart-reaction:hover:not(:disabled) { background: #e1e3d4; }
+.chart-reaction:disabled { opacity: 0.4; cursor: not-allowed; filter: grayscale(0.35); }
 .chart-app button:focus-visible, .chart-app summary:focus-visible { outline: 2px solid #b51765; outline-offset: -2px; }
 
 .board-viewport {
