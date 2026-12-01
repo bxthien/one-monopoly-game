@@ -66,6 +66,7 @@ export const App: React.FC = () => {
   } = useSocket();
 
   const [activeCard, setActiveCard] = useState<GameCard | null>(null);
+  const [cardDismissSeq, setCardDismissSeq] = useState(0);
   const [isPawnMoving, setIsPawnMoving] = useState(false);
   const [rent, setRent] = useState<{
     visible: Record<number, RentReceipt>;
@@ -158,19 +159,47 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [gameState, myPlayerId, isRolling, isPawnMoving, activeCard, selectedTileId, tradeDesk, freightTool, sendAction]);
 
-  // Tự động đóng thẻ bài của đối thủ/bot sau 2.5s để bàn cờ tự tiếp tục
-  useEffect(() => {
-    if (!activeCard) return;
-    const active = gameState?.players[gameState.activePlayerIndex];
-    if (active && active.id !== myPlayerId) {
-      const timer = setTimeout(() => {
-        setActiveCard(null);
-      }, 2500);
-      return () => clearTimeout(timer);
+  const handleCardPause = React.useCallback(() => {
+    if (pendingCardRef.current) {
+      const card = pendingCardRef.current;
+      pendingCardRef.current = null;
+      setActiveCard(card);
+    } else if (!activeCard) {
+      // No card modal to show (already dismissed or non-card event) -> resume immediately
+      setCardDismissSeq((s) => s + 1);
     }
-  }, [activeCard, gameState, myPlayerId]);
+  }, [activeCard]);
 
-  // Khi xúc xắc đã dừng và nhân vật đã lướt tới bến đích -> Mới hiển thị thẻ bài (Chance/Chest)
+  const handleCloseCard = React.useCallback(() => {
+    setActiveCard(null);
+    setCardDismissSeq((s) => s + 1);
+  }, []);
+
+  // Smart Auto-End Turn (Classic): tự động chuyển lượt sau 1.2s nếu không có nâng cấp cảng đang đậu & không mở modal
+  const isAutoEndingTurn = Boolean(
+    gameState &&
+    gameState.mode !== 'logistics' &&
+    !gameState.winnerId &&
+    gameState.phase === 'END_OF_TURN' &&
+    gameState.players[gameState.activePlayerIndex]?.id === myPlayerId &&
+    !gameState.canUpgradeCurrentPort &&
+    !isRolling &&
+    !isPawnMoving &&
+    !activeCard &&
+    !tradeDesk &&
+    selectedTileId === null &&
+    !showRulesModal
+  );
+
+  useEffect(() => {
+    if (!isAutoEndingTurn) return;
+    const timer = window.setTimeout(() => {
+      sendAction({ type: 'END_TURN' });
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [isAutoEndingTurn, gameState?.turnCount, gameState?.activePlayerIndex, sendAction]);
+
+  // Fallback: nếu tàu không có frame dừng (vd reduced-motion), vẫn mở thẻ bài khi tàu dừng hẳn
   useEffect(() => {
     if (!tradeDesk && selectedTileId === null && !isRolling && !isPawnMoving && pendingCardRef.current) {
       const card = pendingCardRef.current;
@@ -178,7 +207,7 @@ export const App: React.FC = () => {
         if (pendingCardRef.current !== card) return;
         pendingCardRef.current = null;
         setActiveCard(card);
-      }, 300);
+      }, 250);
       return () => clearTimeout(timer);
     }
   }, [isRolling, isPawnMoving, tradeDesk, selectedTileId]);
@@ -505,7 +534,9 @@ export const App: React.FC = () => {
                   feederFocus.captainId === activePlayer?.id ? feederFocus.tileId : undefined}
                 isRolling={isRolling}
                 activeCard={activeCard}
-                onCloseCard={() => setActiveCard(null)}
+                onCloseCard={handleCloseCard}
+                onCardPause={handleCardPause}
+                cardDismissSeq={cardDismissSeq}
                 is3D={is3D}
                 onPawnMovingChange={setIsPawnMoving}
                 onRentReceiptsChange={updateRent}
@@ -547,6 +578,7 @@ export const App: React.FC = () => {
                   onOpenTrades={() => openTrades()}
                   isRolling={isRolling}
                   isPawnMoving={isPawnMoving}
+                  isAutoEndingTurn={isAutoEndingTurn}
                   onHighlightTile={setHighlightedTileId}
                 />}
               </Suspense>

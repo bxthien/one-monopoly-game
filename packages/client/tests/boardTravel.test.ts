@@ -45,18 +45,23 @@ describe('board travel playback', () => {
     assert.deepEqual(buildTravelFrames({ tile: 6, heading: 270 }, 'captain', tug.events), []);
   });
 
-  it('moves directly from the card space to its named destination', () => {
+  it('pauses on the card space then sails along the board path to its named destination', () => {
     const frames = buildTravelFrames({ tile: 23, heading: 90 }, 'captain', roll(23, [1, 2]).events);
 
-    assert.deepEqual(poses(frames), [[23, 90], [24, 90], [24, 180], [25, 180], [26, 180], [0, 270]]);
-    assert.deepEqual(frames.filter((frame) => frame.gliding).map((frame) => frame.tile), [24, 25, 26]);
+    const pauseIndex = frames.findIndex((f) => f.pauseForCard);
+    assert.ok(pauseIndex > 0, 'should pause at the card tile before relocating');
+    assert.equal(frames[pauseIndex].tile, 26);
+    assert.equal(frames.at(-1)?.tile, 0);
+    // Glides step-by-step clockwise from 26 -> 27 -> 28 -> 29 -> 30 -> 31 -> 0
+    const afterPauseGlides = frames.slice(pauseIndex + 1).filter((f) => f.gliding).map((f) => f.tile);
+    assert.deepEqual(afterPauseGlides, [27, 28, 29, 30, 31, 0]);
   });
 
-  it('visits the go-to-hold space before transferring directly to customs', () => {
+  it('visits the go-to-hold space before gliding diagonally to customs', () => {
     const frames = buildTravelFrames({ tile: 21, heading: 90 }, 'captain', roll(21, [1, 2]).events);
 
-    assert.deepEqual(poses(frames), [[21, 90], [22, 90], [23, 90], [24, 90], [8, 0]]);
-    assert.deepEqual(frames.filter((frame) => frame.gliding).map((frame) => frame.tile), [22, 23, 24]);
+    assert.equal(frames.at(-1)?.tile, 8);
+    assert.deepEqual(frames.filter((frame) => frame.gliding).map((frame) => frame.tile), [22, 23, 24, 8]);
   });
 
   it('cruises at high speed from canal transit to destination tile', () => {

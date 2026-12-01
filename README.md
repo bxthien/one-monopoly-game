@@ -61,7 +61,7 @@
 ## 🎮 Game Modes
 
 ### 1. Classic Monopoly (Maritime Empire)
-- A **32-tile** global shipping board featuring major container hubs (`SGSIN`, `VNCMT`, `HKHKG`, `JPTYO`, `KRPUS`, `NLRTM`, `DEHAM`, `USLAX`, `USNYC`, `ITGOA`, `ESVLC`, etc.).
+- A **32-tile** global shipping board featuring major container hubs (`SGSIN`, `VNSGN`, `VNVUT`, `HKHKG`, `JPTYO`, `KRPUS`, `NLRTM`, `DEHAM`, `USLAX`, `USSAV`, `ITGOA`, `ESVLC`, etc.).
 - Acquire ports, complete Service Loop color sets, build Level 1–4 container stacks, and upgrade to **Green Fleet**.
 - **Skip Buy:** Leaves ports unowned by default (or triggers public auctions when enabled in Custom Game Rules).
 - Includes **1.3× Hostile Takeovers**, **Canal Transit (`$50M`)**, **Player-to-Player Trade Desk**, **Secret Missions**, and **Customs Hold / Storm** events.

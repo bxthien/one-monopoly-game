@@ -100,6 +100,23 @@
   }
 }
 
+.tile-index-num {
+  position: absolute;
+  top: 2px;
+  left: 3px;
+  font-family: var(--chart-mono, ui-monospace, monospace);
+  font-size: clamp(7px, 0.95cqw, 9.5px);
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(16, 60, 77, 0.62);
+  background: rgba(255, 252, 240, 0.72);
+  padding: 1px 3px;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 4;
+  font-variant-numeric: tabular-nums;
+}
+
 .chart-counter {
   display: grid;
   place-items: center;
@@ -140,10 +157,11 @@
   --progress-bar-height: 0px;
   --poster-color: transparent;
   opacity: 0;
+  transition: opacity 180ms ease-out;
 }
 
 .token-model[data-ready] model-viewer { opacity: 1; }
-.token-model[data-ready] > img { visibility: hidden; }
+.token-model[data-ready] > img { opacity: 0; visibility: hidden; transition: opacity 160ms ease-out; }
 .token-model-interactive:focus-within { outline: 2px solid #ad115a; outline-offset: -2px; }
 
 .chart-model-pawn {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeftRight, X } from 'lucide-react';
+import { ArrowLeftRight, ChevronDown, X } from 'lucide-react';
 import {
   BOARD_TILES, INFRA_TILES, LOOP_GROUPS_CONFIG, SERVICE_LINES, canSettleTrade, getBotAskingPrice, getTradeRestriction,
   type GameAction, type GameState, type TradeOffer,
@@ -103,7 +103,30 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
   const options = rivalProperties(gameState, myPlayerId);
   const [mode, setMode] = useState<'browse' | 'offers'>(initialTileId === null && offerCount ? 'offers' : 'browse');
   const [choice, setChoice] = useState<number | null>(initialTileId ?? options[0]?.tile.id ?? null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const selected = options.find(option => option.tile.id === (choice ?? options[0]?.tile.id));
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [menuOpen]);
   const askingPrice = selected?.seller.id.startsWith('ai-')
     ? getBotAskingPrice(gameState, selected.seller.id, selected.tile.id) : null;
   const [notice, setNotice] = useState('');
@@ -193,15 +216,118 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
             <p className="chart-dialog-copy">{isVi ? 'Chưa có tài sản nào của người chơi khác để hỏi mua.' : 'No rival properties available to bid on yet.'}</p>
           ) : (
             <>
-              <label htmlFor={selectId}>{isVi ? 'Tài sản muốn mua' : 'Select Asset to Buy'}</label>
-              <select id={selectId} value={selected?.tile.id ?? ''} onChange={event => setChoice(Number(event.target.value))}>
-                {!selected && <option value="" disabled>Chọn tài sản khác</option>}
-                {options.map(option => (
-                  <option key={option.tile.id} value={option.tile.id}>
-                    {option.tile.name}{option.restriction ? ' · Tạm khóa' : option.completes && option.tile.group ? ' · Hoàn thành tuyến' : ''}
-                  </option>
-                ))}
-              </select>
+              <div ref={dropdownRef} className="relative flex flex-col gap-1.5 mb-2">
+                <span id={selectId} className="text-xs font-bold text-[#385862]">
+                  {isVi ? 'Tài sản muốn mua' : 'Select Asset to Buy'}
+                </span>
+                <button
+                  type="button"
+                  data-testid="trade-asset-trigger"
+                  aria-labelledby={selectId}
+                  aria-haspopup="listbox"
+                  aria-expanded={menuOpen}
+                  onClick={() => setMenuOpen((v) => !v)}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-white border-2 border-[#103c4d]/25 hover:border-[#e1007a] focus-visible:border-[#e1007a] transition-colors text-left shadow-xs"
+                >
+                  {selected ? (
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="px-1.5 py-0.5 rounded font-mono text-[11px] font-extrabold text-white shrink-0"
+                        style={{ backgroundColor: selected.group.color }}
+                      >
+                        #{selected.tile.id + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[#103c4d] truncate">
+                          {(isVi && selected.tile.nameVi) ? selected.tile.nameVi : selected.tile.name}
+                        </div>
+                        <div className="text-[10.5px] font-semibold text-[#557078] flex items-center gap-1.5 flex-wrap">
+                          <span className="font-mono font-bold text-[#103c4d]">{selected.tile.code}</span>
+                          <span>·</span>
+                          <span>{selected.seller.name}</span>
+                          {selected.restriction ? (
+                            <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9.5px] font-bold">
+                              {isVi ? 'Tạm khóa' : 'Locked'}
+                            </span>
+                          ) : selected.completes && selected.tile.group ? (
+                            <span className="px-1.5 py-0.2 rounded bg-pink-100 text-[#be165e] text-[9.5px] font-bold">
+                              ★ {isVi ? 'Hoàn thành tuyến' : 'Completes set'}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-xs font-semibold text-slate-500">
+                      {isVi ? 'Chọn tài sản khác' : 'Choose another asset'}
+                    </span>
+                  )}
+                  <ChevronDown
+                    size={16}
+                    aria-hidden="true"
+                    className={`text-[#103c4d] shrink-0 transition-transform duration-150 ${
+                      menuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {menuOpen && (
+                  <div
+                    role="listbox"
+                    data-testid="trade-asset-menu"
+                    className="absolute left-0 right-0 top-full mt-1 z-50 rounded-lg bg-white border border-[#b5bda9] shadow-xl max-h-56 overflow-y-auto p-1 space-y-0.5"
+                  >
+                    {options.map((option) => {
+                      const active = option.tile.id === selected?.tile.id;
+                      const displayName = (isVi && option.tile.nameVi) ? option.tile.nameVi : option.tile.name;
+                      return (
+                        <button
+                          key={option.tile.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            setChoice(option.tile.id);
+                            setMenuOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-md text-left transition-colors ${
+                            active
+                              ? 'bg-[#103c4d] text-white'
+                              : 'hover:bg-[#f0f2e9] text-[#103c4d]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="px-1.5 py-0.5 rounded font-mono text-[10px] font-extrabold text-white shrink-0"
+                              style={{ backgroundColor: active ? '#e1007a' : option.group.color }}
+                            >
+                              #{option.tile.id + 1}
+                            </span>
+                            <span className="min-w-0">
+                              <span className="block text-xs font-bold truncate">{displayName}</span>
+                              <span className={`block text-[10px] truncate ${active ? 'text-[#bae6fd]' : 'text-[#557078]'}`}>
+                                {option.seller.name}
+                                {option.restriction
+                                  ? (isVi ? ' · Tạm khóa' : ' · Locked')
+                                  : option.completes && option.tile.group
+                                  ? (isVi ? ' · ★ Hoàn thành tuyến' : ' · ★ Completes set')
+                                  : ''}
+                              </span>
+                            </span>
+                          </span>
+                          <span
+                            className={`text-[10px] font-mono font-bold shrink-0 ${
+                              active ? 'text-[#fde047]' : 'text-[#557078]'
+                            }`}
+                          >
+                            {option.tile.code}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
               {selected ? (
                 <>
                   <div className="trade-asset-card">
@@ -248,7 +374,7 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
                   && !getTradeRestriction(gameState, offer.buyerId, offer.tileId);
                 return (
                   <article key={offer.id} className="trade-offer-card">
-                    <div><strong>{BOARD_TILES[offer.tileId].name}</strong><b>{money(offer.price)}</b></div>
+                    <div><strong>#{offer.tileId + 1} · {BOARD_TILES[offer.tileId].code} · {BOARD_TILES[offer.tileId].name}</strong><b>{money(offer.price)}</b></div>
                     <p>{bidder?.name} hỏi mua · Giá niêm yết {money(BOARD_TILES[offer.tileId].price!)}</p>
                     <div className="chart-action-row">
                       <button type="button" className="chart-button chart-button-primary" disabled={pending || !canAccept}
@@ -265,7 +391,7 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
             <section className="trade-desk-outgoing">
               <h3>Đề nghị đã gửi</h3>
               <article className="trade-offer-card">
-                <div><strong>{BOARD_TILES[outgoing.tileId].name}</strong><b>{money(outgoing.price)}</b></div>
+                <div><strong>#{outgoing.tileId + 1} · {BOARD_TILES[outgoing.tileId].code} · {BOARD_TILES[outgoing.tileId].name}</strong><b>{money(outgoing.price)}</b></div>
                 <p>Đang chờ {playerName(outgoing.sellerId)} phản hồi.</p>
                 <button type="button" className="chart-button" disabled={pending}
                   onClick={() => send({ type: 'CANCEL_TRADE', offerId: outgoing.id })}>Rút đề nghị</button>

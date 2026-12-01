@@ -45,6 +45,8 @@ interface Props {
   isRolling: boolean;
   activeCard: GameCard | null;
   onCloseCard: () => void;
+  onCardPause?: () => void;
+  cardDismissSeq?: number;
   is3D?: boolean;
   onPawnMovingChange?: (isMoving: boolean) => void;
   onRentReceiptsChange?: (visible: Record<number, RentReceipt>, pending: Record<number, RentReceipt>) => void;
@@ -136,18 +138,23 @@ interface MovingPawnProps {
   stackIndex: number;
   stackSize: number;
   advance: (id: string, frame: TravelFrame) => void;
+  onCardPause?: () => void;
 }
 
-function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, isMe, isActiveTurn, pingSeq, zIndex, stackIndex, stackSize, advance, children }: MovingPawnProps) {
+function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, isMe, isActiveTurn, pingSeq, zIndex, stackIndex, stackSize, advance, onCardPause, children }: MovingPawnProps) {
   useLayoutEffect(() => {
     if (!frame) return;
+    if (frame.pauseForCard) {
+      onCardPause?.();
+      return;
+    }
     if (frame.duration === 0) {
       advance(player.id, frame);
       return;
     }
     const timer = setTimeout(() => advance(player.id, frame), frame.duration);
     return () => clearTimeout(timer);
-  }, [player.id, frame, advance]);
+  }, [player.id, frame, advance, onCardPause]);
 
   const coord = TILE_CENTER_PERCENT[tile];
   return (
@@ -213,6 +220,8 @@ export const Board: React.FC<Props> = ({
   isRolling,
   activeCard,
   onCloseCard,
+  onCardPause,
+  cardDismissSeq = 0,
   is3D = true,
   onPawnMovingChange,
   onRentReceiptsChange,
@@ -282,6 +291,17 @@ export const Board: React.FC<Props> = ({
     if (!isTracking || activeLiveTile === null || visibleAtlas) return;
     focusTile(activeLiveTile, { keepZoom: true });
   }, [isTracking, activeLiveTile, activeCaptain?.id, is3D, visibleAtlas, focusTile]);
+
+  // Resume any ship paused at a Market/Ops card tile once CardModal closes
+  React.useEffect(() => {
+    if (!cardDismissSeq) return;
+    for (const player of gameState.players) {
+      const frame = tracks[player.id]?.frames[0];
+      if (frame?.pauseForCard) {
+        advance(player.id, frame);
+      }
+    }
+  }, [cardDismissSeq]);
 
   // If the user is zoomed in and clicks a captain in Sidebar to locate them, smoothly glide camera there
   React.useEffect(() => {
@@ -432,7 +452,7 @@ export const Board: React.FC<Props> = ({
             '--cast-opacity': sky.shadowOpacity,
             '--model-exposure': sky.exposure,
             transform: is3D
-              ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) rotateX(var(--board-tilt)) rotateZ(var(--board-yaw)) scale(calc(var(--board-scale) * ${zoom}))`
+              ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) rotateX(var(--board-tilt)) rotateZ(var(--board-yaw)) scale3d(calc(var(--board-scale) * ${zoom}), calc(var(--board-scale) * ${zoom}), calc(var(--board-scale) * ${zoom}))`
               : zoom !== 1 || pan.x !== 0 || pan.y !== 0
                 ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) scale(${zoom})`
                 : 'none',
@@ -610,6 +630,7 @@ export const Board: React.FC<Props> = ({
                   stackIndex={Math.max(0, occupants.indexOf(player))}
                   stackSize={occupants.length || 1}
                   advance={advance}
+                  onCardPause={onCardPause}
                 >
                   {player.cargo && transfer?.playerId !== player.id && (
                     <span className="cargo-box cargo-manifest-box" data-cargo-kind={player.cargo.reeferDueRound !== undefined ? 'reefer' : player.cargo.kind}

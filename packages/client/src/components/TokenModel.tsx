@@ -38,24 +38,36 @@ interface Props {
 
 export const TokenModel: React.FC<Props> = ({ token, interactive = false, cameraOrbit, exposure, idle }) => {
   const slot = useRef<HTMLSpanElement>(null);
+  const viewerRef = useRef<HTMLElement | null>(null);
   const [ready, setReady] = useState(false);
+  const [webglUnsupported, setWebglUnsupported] = useState(false);
   const { label, desc } = TOKEN_CONFIG[token];
 
+  // Mount ONE persistent <model-viewer> per TokenModel instance instead of tearing down WebGL on token switch
   useLayoutEffect(() => {
     const mount = slot.current!;
-    let current = true;
-    setReady(false);
+    let alive = true;
+
     void loadVesselRenderer().then((supported) => {
-      if (!current || !supported) return;
-      const viewer = document.createElement('model-viewer');
-      viewer.setAttribute('src', tokenAsset(token, 'glb'));
-      viewer.setAttribute('alt', interactive ? `${label}. ${desc}. Kéo hoặc dùng phím mũi tên để xoay.` : label);
+      if (!alive) return;
+      if (!supported) {
+        setWebglUnsupported(true);
+        return;
+      }
+
+      const viewer = document.createElement('model-viewer') as HTMLElement & {
+        inert: boolean;
+        availableAnimations?: string[];
+        play?: () => void;
+        pause?: () => void;
+        currentTime?: number;
+        jumpCameraToGoal?: () => void;
+      };
       viewer.setAttribute('loading', 'eager');
       viewer.setAttribute('animation-name', 'Idle');
       viewer.setAttribute('camera-orbit', mount.dataset.orbit ?? '30deg 62deg auto');
       if (mount.dataset.orbit) viewer.setAttribute('interpolation-decay', '30');
       viewer.setAttribute('environment-image', 'neutral');
-      // Board models cast onto their tile; the lobby preview retains its studio shadow.
       viewer.setAttribute('shadow-intensity', mount.dataset.orbit ? '0' : '0.6');
       if (mount.dataset.exposure !== undefined) viewer.setAttribute('exposure', mount.dataset.exposure);
       viewer.setAttribute('interaction-prompt', 'none');
@@ -69,52 +81,97 @@ export const TokenModel: React.FC<Props> = ({ token, interactive = false, camera
 
       viewer.inert = true;
       viewer.addEventListener('load', () => {
-        if (!current) return;
+        if (!alive) return;
         viewer.inert = !interactive;
         setReady(true);
       });
       viewer.addEventListener('error', () => {
-        if (!current) return;
+        if (!alive) return;
         viewer.inert = true;
         setReady(false);
       });
+
+      const currentSrc = mount.dataset.src;
+      const currentAlt = mount.dataset.alt;
+      if (currentSrc) viewer.setAttribute('src', currentSrc);
+      if (currentAlt) viewer.setAttribute('alt', currentAlt);
+
+      viewerRef.current = viewer;
       mount.append(viewer);
     });
 
     return () => {
-      current = false;
+      alive = false;
+      viewerRef.current = null;
       mount.replaceChildren();
     };
+  }, [interactive]);
+
+  // Smoothly swap the GLB src on the existing <model-viewer> when switching tokens
+  useLayoutEffect(() => {
+    const src = tokenAsset(token, 'glb');
+    const alt = interactive ? `${label}. ${desc}. Kéo hoặc dùng phím mũi tên để xoay.` : label;
+    const mount = slot.current;
+    if (mount) {
+      mount.dataset.src = src;
+      mount.dataset.alt = alt;
+    }
+    const viewer = viewerRef.current;
+    if (!viewer) return;
+    if (viewer.getAttribute('src') !== src) {
+      setReady(false);
+      viewer.setAttribute('alt', alt);
+      viewer.setAttribute('src', src);
+    }
   }, [token, interactive, label, desc]);
 
   useLayoutEffect(() => {
-    const viewer = slot.current?.querySelector('model-viewer');
-    if (!ready || !viewer?.availableAnimations.includes('Idle')) return;
+    const viewer = viewerRef.current as (HTMLElement & {
+      availableAnimations?: string[];
+      play?: () => void;
+      pause?: () => void;
+      currentTime?: number;
+    }) | null;
+    if (!ready || !viewer?.availableAnimations?.includes('Idle')) return;
     if (idle) {
-      viewer.play();
+      viewer.play?.();
     } else {
-      viewer.pause();
+      viewer.pause?.();
       viewer.currentTime = 0;
     }
   }, [idle, ready, token]);
 
   useLayoutEffect(() => {
     if (!cameraOrbit) return;
-    const viewer = slot.current?.querySelector('model-viewer');
+    const viewer = viewerRef.current as (HTMLElement & { jumpCameraToGoal?: () => void }) | null;
     if (!viewer) return;
     viewer.setAttribute('camera-orbit', cameraOrbit);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) viewer.jumpCameraToGoal();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) viewer.jumpCameraToGoal?.();
   }, [cameraOrbit]);
 
   useLayoutEffect(() => {
-    if (exposure !== undefined) slot.current?.querySelector('model-viewer')?.setAttribute('exposure', String(exposure));
+    if (exposure !== undefined) viewerRef.current?.setAttribute('exposure', String(exposure));
   }, [exposure]);
 
+  // In interactive Lobby preview, stay pure 3D (only render 2D poster if WebGL2 is unsupported)
+  const showPosterFallback = webglUnsupported || !interactive;
+
   return (
-    <span className={interactive ? 'token-model token-model-interactive' : 'token-model'}
-      data-ready={ready ? '' : undefined} aria-hidden={interactive ? undefined : true}>
-      <img src={tokenPosterUrl(token)} alt={interactive ? `${label}. ${desc}.` : ''} draggable={false} />
-      <span ref={slot} data-orbit={cameraOrbit} data-exposure={exposure} />
+    <span
+      className={interactive ? 'token-model token-model-interactive' : 'token-model'}
+      data-ready={ready ? '' : undefined}
+      aria-hidden={interactive ? undefined : true}
+    >
+      {showPosterFallback && (
+        <img src={tokenPosterUrl(token)} alt={interactive ? `${label}. ${desc}.` : ''} draggable={false} />
+      )}
+      <span
+        ref={slot}
+        data-src={tokenAsset(token, 'glb')}
+        data-alt={interactive ? `${label}. ${desc}. Kéo hoặc dùng phím mũi tên để xoay.` : label}
+        data-orbit={cameraOrbit}
+        data-exposure={exposure}
+      />
     </span>
   );
 };
