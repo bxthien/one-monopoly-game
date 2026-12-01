@@ -1,12 +1,14 @@
 import React, { useEffect, useRef } from 'react';
 import type { Player } from '@one-monopoly/shared';
-import type { ReactionEvent } from '../hooks/useSocket.js';
+import { QUICK_CHAT_PRESETS, type QuickChatEvent, type ReactionEvent } from '../hooks/useSocket.js';
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { soundEngine } from '../utils/soundEngine.js';
+import { useI18n } from '../i18n/I18nContext.js';
 import './board-reactions.css';
 
 interface Props {
   reactions: ReactionEvent[];
+  quickChats?: QuickChatEvent[];
   players: Player[];
   myPlayerId: string | null;
 }
@@ -22,7 +24,9 @@ const SPARK_VECTORS: ReadonlyArray<{ dx: number; dy: number; alt?: boolean }> = 
   { dx: 54, dy: 44, alt: true },
 ];
 
-export const BoardReactionOverlay: React.FC<Props> = ({ reactions, players, myPlayerId }) => {
+export const BoardReactionOverlay: React.FC<Props> = ({ reactions, quickChats = [], players, myPlayerId }) => {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const seenIdsRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
@@ -33,40 +37,48 @@ export const BoardReactionOverlay: React.FC<Props> = ({ reactions, players, myPl
         hasNew = true;
       }
     }
+    for (const chat of quickChats) {
+      if (!seenIdsRef.current.has(chat.id)) {
+        seenIdsRef.current.add(chat.id);
+        hasNew = true;
+      }
+    }
     if (seenIdsRef.current.size > 40) {
-      const activeIds = new Set(reactions.map(r => r.id));
+      const activeIds = new Set([...reactions.map(r => r.id), ...quickChats.map(c => c.id)]);
       seenIdsRef.current = activeIds;
     }
     if (hasNew) {
       soundEngine.playReactionPop();
     }
-  }, [reactions]);
+  }, [reactions, quickChats]);
 
-  if (!reactions.length) return null;
-
-  const count = reactions.length;
+  if (!reactions.length && !quickChats.length) return null;
 
   return (
     <div className="board-reaction-layer" aria-hidden="true">
-      {reactions.map((reaction, index) => {
+      {reactions.map((reaction) => {
         const sender = players.find(p => p.id === reaction.playerId);
         const color = sender ? (TOKEN_CONFIG[sender.token]?.color ?? '#E1007A') : '#E1007A';
         const senderName = sender?.name ?? 'Captain';
-        const isMine = reaction.playerId === myPlayerId;
-        // Spread horizontally only if multiple players react simultaneously
-        const spreadOffset = count > 1 ? (index - (count - 1) / 2) * 84 : 0;
-        // Local player's reaction arcs from the right-bottom reaction bar; others arc from left-bottom
-        const startX = isMine ? 130 : -110;
+        // Deterministic pseudo-random scatter across BOTH left & right sides of the board
+        const hash = Math.imul(reaction.id * 2654435761, 1597334677) >>> 0;
+        const onRight = reaction.id % 2 === 0;
+        const xOffset = (hash % 120) / 10; // 0% .. 12%
+        const leftPct = onRight ? 78 + xOffset : 10 + xOffset;
+        const topPct = 18 + (((hash >>> 8) % 58)); // 18% .. 75%
+        const startX = onRight ? 70 + (hash % 50) : -(70 + (hash % 50));
 
         return (
           <div
             key={reaction.id}
             className="board-reaction-item"
             data-testid="board-reaction-drop"
+            data-side={onRight ? 'right' : 'left'}
             style={
               {
+                left: `${leftPct.toFixed(1)}%`,
+                top: `${topPct}%`,
                 '--rx-color': color,
-                '--rx-offset-x': `${spreadOffset}px`,
                 '--rx-start-x': `${startX}px`,
               } as React.CSSProperties
             }
@@ -93,6 +105,29 @@ export const BoardReactionOverlay: React.FC<Props> = ({ reactions, players, myPl
           </div>
         );
       })}
+
+      {quickChats.length > 0 && (
+        <div className="board-quick-chat-stack">
+          {quickChats.map((chat) => {
+            const sender = players.find(p => p.id === chat.playerId);
+            const color = sender ? (TOKEN_CONFIG[sender.token]?.color ?? '#E1007A') : '#E1007A';
+            const senderName = sender?.name ?? 'Captain';
+            const preset = QUICK_CHAT_PRESETS.find(p => p.id === chat.phraseId);
+            if (!preset) return null;
+            return (
+              <div
+                key={chat.id}
+                data-testid="board-quick-chat-toast"
+                className="board-quick-chat-bubble"
+                style={{ '--rx-color': color } as React.CSSProperties}
+              >
+                <span className="board-quick-chat-sender">{senderName}</span>
+                <span className="board-quick-chat-text">{isVi ? preset.vi : preset.en}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 };

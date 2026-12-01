@@ -25,7 +25,7 @@ import type { BoardLighting } from './boardLighting.js';
 import { forwardHeading, type TravelFrame } from './boardTravel.js';
 import { useBoardPlayback, type RentReceipt } from './useBoardPlayback.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
-import type { ReactionEvent, SubscribeBoard } from '../hooks/useSocket.js';
+import type { QuickChatEvent, ReactionEvent, SubscribeBoard } from '../hooks/useSocket.js';
 import { BoardReactionOverlay } from './BoardReactionOverlay.js';
 import './chart-board.css';
 import './tile-rent.css';
@@ -50,6 +50,9 @@ interface Props {
   onRentReceiptsChange?: (visible: Record<number, RentReceipt>, pending: Record<number, RentReceipt>) => void;
   highlightedTileId?: number | null;
   reactions?: ReactionEvent[];
+  quickChats?: QuickChatEvent[];
+  pingedPlayer?: { playerId: string; seq: number } | null;
+  onLocatePlayer?: (playerId: string) => void;
 }
 
 // Original schematic of the Pacific basin. The open ocean is the dice landing area.
@@ -126,13 +129,16 @@ interface MovingPawnProps {
   tile: number;
   heading: number;
   is3D: boolean;
+  isMe: boolean;
+  isActiveTurn: boolean;
+  pingSeq: number;
   zIndex: number;
   stackIndex: number;
   stackSize: number;
   advance: (id: string, frame: TravelFrame) => void;
 }
 
-function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, zIndex, stackIndex, stackSize, advance, children }: MovingPawnProps) {
+function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, isMe, isActiveTurn, pingSeq, zIndex, stackIndex, stackSize, advance, children }: MovingPawnProps) {
   useLayoutEffect(() => {
     if (!frame) return;
     if (frame.duration === 0) {
@@ -153,7 +159,18 @@ function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, z
       transformStyle: is3D ? 'preserve-3d' : undefined,
       zIndex,
     }}>
-      <Pawn3D player={player} idle={allowIdle && !frame} exposure={exposure} is3D={is3D} heading={heading} stackIndex={stackIndex} stackSize={stackSize}>
+      <Pawn3D
+        player={player}
+        idle={allowIdle && !frame}
+        exposure={exposure}
+        is3D={is3D}
+        isMe={isMe}
+        isActiveTurn={isActiveTurn}
+        pingSeq={pingSeq}
+        heading={heading}
+        stackIndex={stackIndex}
+        stackSize={stackSize}
+      >
         {children}
       </Pawn3D>
     </div>
@@ -201,6 +218,9 @@ export const Board: React.FC<Props> = ({
   onRentReceiptsChange,
   highlightedTileId,
   reactions = [],
+  quickChats = [],
+  pingedPlayer = null,
+  onLocatePlayer,
 }) => {
   const idleMotion = useIdleMotion();
   const isLogistics = gameState.mode === 'logistics';
@@ -262,6 +282,17 @@ export const Board: React.FC<Props> = ({
     if (!isTracking || activeLiveTile === null || visibleAtlas) return;
     focusTile(activeLiveTile, { keepZoom: true });
   }, [isTracking, activeLiveTile, activeCaptain?.id, is3D, visibleAtlas, focusTile]);
+
+  // If the user is zoomed in and clicks a captain in Sidebar to locate them, smoothly glide camera there
+  React.useEffect(() => {
+    if (!pingedPlayer || zoom <= 1.05 || visibleAtlas) return;
+    const target = gameState.players.find((p) => p.id === pingedPlayer.playerId);
+    if (!target || target.isBankrupt) return;
+    const track = tracks[target.id];
+    const targetTile = track?.frames[0]?.tile ?? track?.settled?.tile ?? target.position;
+    setIsTracking(false);
+    focusTile(targetTile, { keepZoom: true });
+  }, [pingedPlayer?.seq]);
 
   const toggleTracking = React.useCallback(() => {
     setIsTracking((prev) => {
@@ -564,7 +595,18 @@ export const Board: React.FC<Props> = ({
                   tile={tile}
                   heading={pose?.heading ?? forwardHeading(tile)}
                   is3D={is3D}
-                  zIndex={player.id === gameState.players[gameState.activePlayerIndex]?.id ? 45 : 20 + index}
+                  isMe={player.id === myPlayerId}
+                  isActiveTurn={player.id === gameState.players[gameState.activePlayerIndex]?.id}
+                  pingSeq={pingedPlayer?.playerId === player.id ? pingedPlayer.seq : 0}
+                  zIndex={
+                    pingedPlayer?.playerId === player.id
+                      ? 55
+                      : player.id === myPlayerId
+                      ? 50
+                      : player.id === gameState.players[gameState.activePlayerIndex]?.id
+                      ? 45
+                      : 20 + index
+                  }
                   stackIndex={Math.max(0, occupants.indexOf(player))}
                   stackSize={occupants.length || 1}
                   advance={advance}
@@ -671,6 +713,19 @@ export const Board: React.FC<Props> = ({
         >
           <RotateCcw size={13} aria-hidden="true" />
         </button>
+        {myPlayerId && onLocatePlayer && (
+          <button
+            type="button"
+            data-testid="board-locate-me-btn"
+            className="chart-zoom-focus"
+            onClick={() => onLocatePlayer(myPlayerId)}
+            title={lang === 'vi' ? 'Nháy định vị vị trí tàu của bạn' : 'Ping your vessel on the board'}
+            aria-label={lang === 'vi' ? 'Tìm tàu của tôi' : 'Locate my vessel'}
+          >
+            <span aria-hidden="true">📍</span>
+            <span className="chart-zoom-focus-label">{lang === 'vi' ? 'Tàu tôi' : 'My ship'}</span>
+          </button>
+        )}
         {activeCaptain && (
           <button
             type="button"
@@ -715,8 +770,8 @@ export const Board: React.FC<Props> = ({
         </button>
       )}
 
-      {/* Center Arc Drop Reaction Overlay */}
-      <BoardReactionOverlay reactions={reactions} players={gameState.players} myPlayerId={myPlayerId} />
+      {/* Center Arc Drop Reaction & Quick Chat Overlay */}
+      <BoardReactionOverlay reactions={reactions} quickChats={quickChats} players={gameState.players} myPlayerId={myPlayerId} />
 
       {/* Property Details Modal */}
       <PropertyModal

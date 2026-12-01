@@ -18,6 +18,7 @@ export interface RoomState {
     freightRivalStyle?: FreightRivalStyle;
     isReady: boolean;
     isOnline: boolean;
+    isBot?: boolean;
   }>;
   isGameStarted: boolean;
   hasActiveGame: boolean;
@@ -28,14 +29,34 @@ export const cabinReactions = new Map([
   ['👏', 'tràng pháo tay'], ['🔥', 'ngọn lửa'], ['🛟', 'phao cứu sinh'],
 ]);
 
+export const QUICK_CHAT_PRESETS = [
+  { id: 'charter', vi: 'Hợp tác Slot Charter không?', en: 'Slot Charter deal?' },
+  { id: 'trade', vi: 'Bán cảng này nhé!', en: 'Trade this port?' },
+  { id: 'storm', vi: 'Cẩn thận bão tới!', en: 'Watch out, storm!' },
+  { id: 'hurry', vi: 'Nhanh tay lên nào!', en: 'Your turn, hurry up!' },
+  { id: 'nice', vi: 'Nước đi quá đỉnh!', en: 'Brilliant move!' },
+  { id: 'gg', vi: 'Trận hay quá, GG!', en: 'Great game, GG!' },
+] as const;
+
+export type QuickChatPhraseId = (typeof QUICK_CHAT_PRESETS)[number]['id'];
+const QUICK_CHAT_IDS = new Set<string>(QUICK_CHAT_PRESETS.map((p) => p.id));
+
 const REACTION_LIFETIME_MS = 2400;
-export const REACTION_COOLDOWN_MS = 1500;
+const QUICK_CHAT_LIFETIME_MS = 3200;
+export const REACTION_COOLDOWN_MS = 0;
 
 export interface ReactionEvent {
   id: number;
   expiresAt: number;
   playerId: string;
   emoji: string;
+}
+
+export interface QuickChatEvent {
+  id: number;
+  expiresAt: number;
+  playerId: string;
+  phraseId: QuickChatPhraseId;
 }
 
 export function useSocket() {
@@ -48,6 +69,7 @@ export function useSocket() {
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
   const [turnTimer, setTurnTimer] = useState<{ seconds: number; playerId: string } | null>(null);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
+  const [quickChats, setQuickChats] = useState<QuickChatEvent[]>([]);
   const [reactionCooldownSeconds, setReactionCooldownSeconds] = useState(0);
   const reactionCooldownUntilRef = useRef(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -68,6 +90,15 @@ export function useSocket() {
     }, Math.max(0, Math.ceil(reactions[0].expiresAt - performance.now())));
     return () => window.clearTimeout(expiry);
   }, [reactions]);
+
+  useEffect(() => {
+    if (!quickChats.length) return;
+    const expiry = window.setTimeout(() => {
+      const now = performance.now();
+      setQuickChats(current => current.filter(chat => chat.expiresAt > now));
+    }, Math.max(0, Math.ceil(quickChats[0].expiresAt - performance.now())));
+    return () => window.clearTimeout(expiry);
+  }, [quickChats]);
 
   useEffect(() => {
     if (reactionCooldownSeconds <= 0) return;
@@ -186,8 +217,23 @@ export function useSocket() {
       const now = performance.now();
       const reaction = { id: ++reactionSequence, playerId: data.playerId, emoji: data.emoji, expiresAt: now + REACTION_LIFETIME_MS };
       setReactions(current => [
-        ...current.filter(item => item.playerId !== reaction.playerId && item.expiresAt > now).slice(-3),
+        ...current.filter(item => item.expiresAt > now).slice(-15),
         reaction,
+      ]);
+    });
+
+    socket.on('game:quick-chat', (data: { playerId: string; phraseId: string }) => {
+      if (document.hidden || !data?.playerId || !QUICK_CHAT_IDS.has(data.phraseId)) return;
+      const now = performance.now();
+      const chat: QuickChatEvent = {
+        id: ++reactionSequence,
+        playerId: data.playerId,
+        phraseId: data.phraseId as QuickChatPhraseId,
+        expiresAt: now + QUICK_CHAT_LIFETIME_MS,
+      };
+      setQuickChats(current => [
+        ...current.filter(item => item.playerId !== chat.playerId && item.expiresAt > now).slice(-2),
+        chat,
       ]);
     });
 
@@ -305,10 +351,6 @@ export function useSocket() {
   const sendReaction = useCallback(
     (emoji: string) => {
       if (!socketRef.current?.connected || !room || !myPlayerId || !cabinReactions.has(emoji)) return;
-      const now = performance.now();
-      if (now < reactionCooldownUntilRef.current) return;
-      reactionCooldownUntilRef.current = now + REACTION_COOLDOWN_MS;
-      setReactionCooldownSeconds(Number((REACTION_COOLDOWN_MS / 1000).toFixed(1)));
       socketRef.current.volatile.emit('game:reaction', {
         roomId: room.id,
         playerId: myPlayerId,
@@ -317,6 +359,44 @@ export function useSocket() {
     },
     [room, myPlayerId]
   );
+
+  const sendQuickChat = useCallback(
+    (phraseId: QuickChatPhraseId) => {
+      if (!socketRef.current?.connected || !room || !myPlayerId || !QUICK_CHAT_IDS.has(phraseId)) return;
+      socketRef.current.volatile.emit('game:quick-chat', {
+        roomId: room.id,
+        playerId: myPlayerId,
+        phraseId,
+      });
+    },
+    [room, myPlayerId]
+  );
+
+  const addBot = useCallback(() => {
+    if (!socketRef.current || !room || !myPlayerId) return;
+    socketRef.current.emit(
+      'room:add-bot',
+      { roomId: room.id, playerId: myPlayerId },
+      (res: { success: boolean; error?: string }) => {
+        if (!res?.success && res?.error) {
+          setErrorMsg(res.error);
+        }
+      }
+    );
+  }, [room, myPlayerId]);
+
+  const removeBot = useCallback((botId: string) => {
+    if (!socketRef.current || !room || !myPlayerId) return;
+    socketRef.current.emit(
+      'room:remove-bot',
+      { roomId: room.id, playerId: myPlayerId, botId },
+      (res: { success: boolean; error?: string }) => {
+        if (!res?.success && res?.error) {
+          setErrorMsg(res.error);
+        }
+      }
+    );
+  }, [room, myPlayerId]);
 
   const rematchGame = useCallback(() => {
     if (!socketRef.current || !room || !myPlayerId) return;
@@ -349,6 +429,7 @@ export function useSocket() {
     myPlayerId,
     turnTimer,
     reactions,
+    quickChats,
     reactionCooldownSeconds,
     errorMsg,
     isRolling,
@@ -357,9 +438,12 @@ export function useSocket() {
     joinRoom,
     toggleReady,
     startGame,
+    addBot,
+    removeBot,
     rematchGame,
     sendAction,
     sendReaction,
+    sendQuickChat,
     leaveRoom,
   };
 }

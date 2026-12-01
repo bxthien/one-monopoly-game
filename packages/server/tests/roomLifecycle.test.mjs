@@ -47,3 +47,30 @@ test('rematchRoom resets finished game back to lobby and preserves human players
   assert.equal(room.players.length, 1);
   assert.equal(room.players[0].id, hostId);
 });
+
+test('host can add and remove AI bots in multiplayer lobby up to 4 seats', (t) => {
+  const manager = new RoomManager();
+  t.after(() => manager.dispose());
+
+  const { room, playerId: hostId } = manager.createRoom('Host', 'ONE_APUS', 'host-sock');
+  const { playerId: guestId } = manager.joinRoom(room.id, 'Guest', 'ONE_MAGENTA', 'guest-sock');
+
+  // Non-host cannot add bot
+  assert.equal(manager.addBot(room.id, guestId).success, false);
+
+  // Host adds 2 bots to reach 4 players
+  const bot1 = manager.addBot(room.id, hostId);
+  assert.equal(bot1.success, true);
+  const bot2 = manager.addBot(room.id, hostId);
+  assert.equal(bot2.success, true);
+  assert.equal(room.players.length, 4);
+
+  // Room full -> 5th seat rejected
+  assert.equal(manager.addBot(room.id, hostId).success, false);
+
+  // Host removes bot1
+  assert.equal(manager.removeBot(room.id, hostId, bot1.botId).success, true);
+  assert.equal(room.players.length, 3);
+  // Cannot remove human guest via removeBot
+  assert.equal(manager.removeBot(room.id, hostId, guestId).success, false);
+});

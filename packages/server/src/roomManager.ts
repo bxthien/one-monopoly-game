@@ -332,10 +332,65 @@ export class RoomManager {
     if (!player) return false;
 
     player.isReady = isReady;
+    room.lastActivityAt = Date.now();
     if (this.onLobbyUpdate) {
       this.onLobbyUpdate(room.id);
     }
     return true;
+  }
+
+  public addBot(roomId: string, callerId: string): { success: boolean; error?: string; botId?: string } {
+    const room = this.getRoom(roomId);
+    if (!room) return { success: false, error: 'Phòng không tồn tại!' };
+    if (room.hostId !== callerId) return { success: false, error: 'Chỉ chủ phòng mới có quyền thêm Bot!' };
+    if (room.isGameStarted) return { success: false, error: 'Trò chơi đã bắt đầu!' };
+    if (room.players.length >= 4) return { success: false, error: 'Phòng đã đủ tối đa 4 người chơi!' };
+
+    const usedTokens = new Set(room.players.map((p) => p.token));
+    const preferredTokens: VesselToken[] = [
+      'ONE_MAGENTA', 'GANTRY_CRANE', 'ONE_APUS', 'CONTAINER_TRUCK',
+      'FREIGHT_TRAIN', 'REEFER_TRUCK', 'PILOT_BOAT', 'BUNKER_BARGE',
+    ];
+    const token = preferredTokens.find((t) => !usedTokens.has(t)) ?? 'ONE_MAGENTA';
+
+    const botNames = ['AI Thuyền Phó', 'AI Hải Trình', 'AI Đại Dương'];
+    const existingNames = new Set(room.players.map((p) => p.name));
+    const botIndex = room.players.filter((p) => this.isBot(room, p.id)).length + 1;
+    const name = botNames.find((n) => !existingNames.has(n)) ?? `AI Bot ${botIndex}`;
+    const botId = `ai-bot-${crypto.randomUUID().slice(0, 6)}`;
+
+    room.players.push({
+      id: botId,
+      name,
+      token,
+      isReady: true,
+      isOnline: true,
+      sessionToken: `bot-${botId}`,
+    });
+    room.lastActivityAt = Date.now();
+
+    if (this.onLobbyUpdate) {
+      this.onLobbyUpdate(room.id);
+    }
+    return { success: true, botId };
+  }
+
+  public removeBot(roomId: string, callerId: string, botId: string): { success: boolean; error?: string } {
+    const room = this.getRoom(roomId);
+    if (!room) return { success: false, error: 'Phòng không tồn tại!' };
+    if (room.hostId !== callerId) return { success: false, error: 'Chỉ chủ phòng mới có quyền xóa Bot!' };
+    if (room.isGameStarted) return { success: false, error: 'Trò chơi đã bắt đầu!' };
+    if (!this.isBot(room, botId)) return { success: false, error: 'Chỉ có thể xóa Bot AI!' };
+
+    const before = room.players.length;
+    room.players = room.players.filter((p) => p.id !== botId);
+    if (room.players.length === before) return { success: false, error: 'Không tìm thấy Bot trong phòng!' };
+
+    room.lastActivityAt = Date.now();
+    if (this.onLobbyUpdate) {
+      this.onLobbyUpdate(room.id);
+    }
+    return { success: true };
   }
 
   public startGame(

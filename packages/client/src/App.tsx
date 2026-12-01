@@ -47,6 +47,7 @@ export const App: React.FC = () => {
     myPlayerId,
     turnTimer,
     reactions,
+    quickChats,
     reactionCooldownSeconds,
     errorMsg,
     isRolling,
@@ -55,9 +56,12 @@ export const App: React.FC = () => {
     joinRoom,
     toggleReady,
     startGame,
+    addBot,
+    removeBot,
     rematchGame,
     sendAction,
     sendReaction,
+    sendQuickChat,
     leaveRoom,
   } = useSocket();
 
@@ -87,6 +91,19 @@ export const App: React.FC = () => {
   const [is3D, setIs3D] = useState(true);
   const [highlightedTileId, setHighlightedTileId] = useState<number | null>(null);
   const [showRulesModal, setShowRulesModal] = useState(false);
+  const [pingedPlayer, setPingedPlayer] = useState<{ playerId: string; seq: number } | null>(null);
+  const pingSeqRef = React.useRef(0);
+  const pingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const locatePlayer = React.useCallback((playerId: string) => {
+    const seq = ++pingSeqRef.current;
+    setPingedPlayer({ playerId, seq });
+    soundEngine.playTurnNotify();
+    if (pingTimerRef.current) clearTimeout(pingTimerRef.current);
+    pingTimerRef.current = setTimeout(() => {
+      setPingedPlayer((current) => (current?.seq === seq ? null : current));
+    }, 2200);
+  }, []);
   const [isMuted, setIsMuted] = useState(() => soundEngine.isMuted());
   const toggleSound = () => setIsMuted(soundEngine.toggleMute());
   const prevActiveIdRef = React.useRef<string | null>(null);
@@ -436,6 +453,8 @@ export const App: React.FC = () => {
             onJoinRoom={joinRoom}
             onToggleReady={toggleReady}
             onStartGame={startGame}
+            onAddBot={addBot}
+            onRemoveBot={removeBot}
             onLeaveRoom={leaveRoom}
           />
         </main>
@@ -492,6 +511,9 @@ export const App: React.FC = () => {
                 onRentReceiptsChange={updateRent}
                 highlightedTileId={highlightedTileId}
                 reactions={reactions}
+                quickChats={quickChats}
+                pingedPlayer={pingedPlayer}
+                onLocatePlayer={locatePlayer}
               />
             </div>
             <div className="chart-position" role="status">
@@ -510,7 +532,7 @@ export const App: React.FC = () => {
           </section>
           <aside className="table-controls">
             <PlayerSidebar gameState={gameState} myPlayerId={myPlayerId} turnTimer={turnTimer} isPawnMoving={isPawnMoving}
-              onOfferForTile={openTrades} rentReceipts={rent.visible} pendingRent={rent.pending} reactions={reactions} />
+              onOfferForTile={openTrades} rentReceipts={rent.visible} pendingRent={rent.pending} reactions={reactions} onLocatePlayer={locatePlayer} />
             <div className="table-actions">
               <Suspense fallback={null}>
                 {freightGame && <RivalDispatch state={gameState} myPlayerId={myPlayerId} subscribeBoard={subscribeBoard} onInspectPort={setSelectedTileId} />}
@@ -534,7 +556,11 @@ export const App: React.FC = () => {
                   onInspectTile={setSelectedTileId} />
               )}
             </div>
-            <ReactionFloatingBar onSendReaction={sendReaction} cooldownSeconds={reactionCooldownSeconds} />
+            <ReactionFloatingBar
+              onSendReaction={sendReaction}
+              onSendQuickChat={sendQuickChat}
+              cooldownSeconds={reactionCooldownSeconds}
+            />
           </aside>
           <Suspense fallback={null}>
             {tradeDesk && myPlayerId && canOpenTrades && (

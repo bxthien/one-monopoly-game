@@ -14,6 +14,8 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
     },
   });
 
+  const ALLOWED_QUICK_CHAT_IDS = new Set(['charter', 'trade', 'storm', 'hurry', 'nice', 'gg']);
+
   const serializeRoom = (room: Room) => ({
     id: room.id,
     hostId: room.hostId,
@@ -24,6 +26,7 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       ...(p.freightRivalStyle && { freightRivalStyle: p.freightRivalStyle }),
       isReady: p.isReady,
       isOnline: p.isOnline,
+      isBot: roomManager.isBot(room, p.id),
     })),
     isGameStarted: room.isGameStarted,
     hasActiveGame: !!room.gameState,
@@ -195,6 +198,33 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       }
     );
 
+    // 4c. Add / Remove Bot in Lobby (Host only)
+    socket.on(
+      'room:add-bot',
+      (data: { roomId: string; playerId: string }, callback?: (res: any) => void) => {
+        const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
+        const callerId = room?.socketToPlayer.get(socket.id);
+        if (!room || !callerId || callerId !== data.playerId) {
+          callback?.({ success: false, error: 'Kết nối này không đại diện cho chủ phòng.' });
+          return;
+        }
+        callback?.(roomManager.addBot(room.id, callerId));
+      }
+    );
+
+    socket.on(
+      'room:remove-bot',
+      (data: { roomId: string; playerId: string; botId: string }, callback?: (res: any) => void) => {
+        const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
+        const callerId = room?.socketToPlayer.get(socket.id);
+        if (!room || !callerId || callerId !== data.playerId || typeof data.botId !== 'string') {
+          callback?.({ success: false, error: 'Kết nối này không đại diện cho chủ phòng.' });
+          return;
+        }
+        callback?.(roomManager.removeBot(room.id, callerId, data.botId));
+      }
+    );
+
     // 5. Game Action
     socket.on(
       'game:action',
@@ -207,19 +237,24 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       }
     );
 
-    // 6. Quick Reaction / Emote (with server-side anti-spam cooldown)
-    const REACTION_COOLDOWN_MS = 1500;
-    let lastReactionAt = 0;
+    // 6. Quick Reaction / Emote & Quick Chat
     socket.on(
       'game:reaction',
       (data: { roomId: string; playerId: string; emoji: string }) => {
         const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
         const sender = room?.socketToPlayer.get(socket.id);
         if (!room || !sender || typeof data.emoji !== 'string' || data.emoji.length === 0 || data.emoji.length > 8) return;
-        const now = Date.now();
-        if (now - lastReactionAt < REACTION_COOLDOWN_MS) return;
-        lastReactionAt = now;
         io.to(room.id).emit('game:reaction', { playerId: sender, emoji: data.emoji });
+      }
+    );
+
+    socket.on(
+      'game:quick-chat',
+      (data: { roomId: string; playerId: string; phraseId: string }) => {
+        const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
+        const sender = room?.socketToPlayer.get(socket.id);
+        if (!room || !sender || typeof data.phraseId !== 'string' || !ALLOWED_QUICK_CHAT_IDS.has(data.phraseId)) return;
+        io.to(room.id).emit('game:quick-chat', { playerId: sender, phraseId: data.phraseId });
       }
     );
 
