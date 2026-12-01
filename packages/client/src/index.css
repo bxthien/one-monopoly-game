@@ -244,8 +244,8 @@
 
 .board-viewport {
   container-type: size;
-  /* The perspective plane sits in front of the far tiles during hit testing. */
-  pointer-events: none;
+  pointer-events: auto;
+  overflow: hidden;
   display: grid;
   place-items: center;
   min-width: 0;

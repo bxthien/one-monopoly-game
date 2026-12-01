@@ -56,10 +56,29 @@ async function start() {
     await app.register(fastifyStatic, {
       root: clientDistPath,
       prefix: '/',
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
     });
 
-    app.setNotFoundHandler((_req, reply) => {
-      reply.sendFile('index.html');
+    app.setNotFoundHandler((req, reply) => {
+      const urlPath = req.url.split('?')[0];
+      if (
+        urlPath.startsWith('/assets/') ||
+        urlPath.startsWith('/images/') ||
+        urlPath.startsWith('/models/') ||
+        urlPath.startsWith('/api/') ||
+        /\.(js|mjs|css|map|png|jpg|jpeg|webp|svg|ico|glb|woff2?)$/i.test(urlPath)
+      ) {
+        return reply.code(404).send({ error: 'Not Found' });
+      }
+      return reply
+        .header('Cache-Control', 'no-cache, no-store, must-revalidate')
+        .sendFile('index.html');
     });
   }
 

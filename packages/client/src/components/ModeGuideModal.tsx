@@ -87,8 +87,8 @@ export const ModeGuideModal: React.FC<Props> = ({ mode, onClose }) => {
                   <div>
                     <strong>{isVi ? 'Phím tắt nhanh: ' : 'Keyboard Shortcuts: '}</strong>
                     {isVi
-                      ? 'Space (Lắc xúc xắc / Kết thúc lượt), F (Tua nhanh tàu), 2 / 3 (Chuyển 2D / 3D), M (Tắt/Bật âm thanh), Esc (Đóng hộp thoại).'
-                      : 'Space (Roll / End Turn), F (Fast-forward ship), 2 / 3 (2D / 3D view), M (Mute SFX), Esc (Close modal).'}
+                      ? 'Space (Lắc xúc xắc / Kết thúc lượt), F (Tua nhanh tàu), 2 / 3 (Chuyển 2D / 3D), + / - / 0 (Zoom bàn cờ), M (Tắt/Bật âm thanh), Esc (Đóng hộp thoại).'
+                      : 'Space (Roll / End Turn), F (Fast-forward ship), 2 / 3 (2D / 3D view), + / - / 0 (Zoom board), M (Mute SFX), Esc (Close modal).'}
                   </div>
                 </li>
               </ul>

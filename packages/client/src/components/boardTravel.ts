@@ -74,7 +74,7 @@ export function buildTravelFrames(start: Pose, playerId: string, events: GameEve
           break;
         }
         const direction = Math.sign(steps);
-        const tileDuration = isCanalCruise ? 80 : TILE_MS;
+        const tileDuration = isCanalCruise ? 90 : TILE_MS;
         const turnDuration = isCanalCruise ? 60 : TURN_MS;
         for (let i = 0; i < Math.abs(steps); i++) {
           const next = (pose.tile + direction + tileCount) % tileCount;

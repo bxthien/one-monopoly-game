@@ -423,3 +423,94 @@
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-3px); }
 }
+
+/* Floating Zoom & Pan HUD */
+.board-zoom-stage {
+  touch-action: none;
+}
+.board-zoom-stage.can-pan {
+  cursor: grab;
+}
+.board-zoom-stage.is-panning {
+  cursor: grabbing;
+}
+
+.chart-zoom-hud {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 52;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(16, 46, 58, 0.9);
+  border: 1px solid rgba(255, 250, 240, 0.24);
+  box-shadow: 0 6px 20px rgba(10, 28, 34, 0.28);
+  backdrop-filter: blur(8px);
+  color: #fffaf0;
+  pointer-events: auto;
+}
+
+.chart-zoom-hud button {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-family: var(--chart-sans, system-ui, sans-serif);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fffaf0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.chart-zoom-hud button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.chart-zoom-hud button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.chart-zoom-hud .chart-zoom-readout {
+  min-width: 42px;
+  text-align: center;
+  font-family: var(--chart-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  color: #f9b4d3;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-zoom-hud .chart-zoom-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.2);
+  margin: 0 2px;
+}
+
+.chart-zoom-hud .chart-zoom-focus {
+  color: #fbcfe8;
+}
+.chart-zoom-hud .chart-zoom-focus:hover {
+  color: #ffffff;
+  background: rgba(225, 0, 122, 0.35);
+}
+
+@media (max-width: 640px) {
+  .chart-zoom-hud {
+    bottom: 8px;
+    left: 8px;
+    padding: 2px;
+  }
+  .chart-zoom-hud .chart-zoom-focus-label {
+    display: none;
+  }
+}

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect } from 'react';
-import { FastForward } from 'lucide-react';
+import { Crosshair, FastForward, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
+import { MAX_BOARD_ZOOM, MIN_BOARD_ZOOM, useBoardZoom } from '../hooks/useBoardZoom.js';
 import { BOARD_TILES, GameAction, GameCard, GameState, getCargoOpportunity, getFeederRoutes, getImportTruckReservation, getVoyagePayment, LOOP_GROUPS_CONFIG, OneMonopolyEngine, Player } from '@one-monopoly/shared';
 import { LogisticsTile, TileView } from './TileView.js';
 import { TILE_CENTER_PERCENT } from './boardCoordinates.js';
@@ -241,6 +242,10 @@ export const Board: React.FC<Props> = ({
     },
   } : undefined;
   const boardRoot = React.useRef<HTMLDivElement>(null);
+  const { zoom, pan, isInteracting, canPan, stepZoom, resetZoom, focusTile } = useBoardZoom({
+    containerRef: boardRoot,
+    is3D,
+  });
   const returnToPortTile = () => {
     if (visibleAtlas) boardRoot.current?.querySelector<HTMLButtonElement>(
       `button[data-port-tile="${visibleAtlas.port.code}"]`,
@@ -321,10 +326,13 @@ export const Board: React.FC<Props> = ({
   const livePlayers = gameState.players.filter((player) => !player.isBankrupt);
 
   return (
-    <div ref={boardRoot} className="relative flex items-center justify-center">
+    <div
+      ref={boardRoot}
+      className={`board-zoom-stage relative w-full h-full flex items-center justify-center${canPan ? ' can-pan' : ''}${isInteracting && canPan ? ' is-panning' : ''}`}
+    >
       {/* 3D Perspective Scene Container */}
       <div
-        className="w-full flex items-center justify-center overflow-visible transition-all duration-700"
+        className="w-full h-full flex items-center justify-center overflow-visible pointer-events-none transition-all duration-700"
         style={{
           perspective: is3D ? '2000px' : undefined,
           transformStyle: is3D ? 'preserve-3d' : undefined,
@@ -334,7 +342,9 @@ export const Board: React.FC<Props> = ({
         <div
           className={`chart-slab relative ${
             is3D ? 'board-tilted' : 'board-flat'
-          } aspect-square origin-center border-4 p-2 select-none transition-all duration-700 ease-out`}
+          } aspect-square origin-center border-4 p-2 select-none ${
+            isInteracting ? 'transition-none' : 'transition-all duration-300 ease-out'
+          }`}
           data-mode={gameState.mode ?? 'classic'}
           data-sky-phase={sky.phase}
           data-light={sky.body}
@@ -347,8 +357,10 @@ export const Board: React.FC<Props> = ({
             '--cast-opacity': sky.shadowOpacity,
             '--model-exposure': sky.exposure,
             transform: is3D
-              ? 'rotateX(var(--board-tilt)) rotateZ(var(--board-yaw)) scale(var(--board-scale))'
-              : 'none',
+              ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) rotateX(var(--board-tilt)) rotateZ(var(--board-yaw)) scale(calc(var(--board-scale) * ${zoom}))`
+              : zoom !== 1 || pan.x !== 0 || pan.y !== 0
+                ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) scale(${zoom})`
+                : 'none',
             transformStyle: is3D ? 'preserve-3d' : undefined,
           } as React.CSSProperties}
         >
@@ -567,6 +579,51 @@ export const Board: React.FC<Props> = ({
           </span>
         ))}
       </span>
+
+      {/* Floating Zoom & Pan HUD */}
+      <div className="chart-zoom-hud" role="group" aria-label={lang === 'vi' ? 'Phóng to thu nhỏ bàn cờ' : 'Board Zoom Controls'}>
+        <button
+          type="button"
+          onClick={() => stepZoom(-0.25)}
+          disabled={zoom <= MIN_BOARD_ZOOM + 0.01}
+          title={lang === 'vi' ? 'Thu nhỏ [Phím -]' : 'Zoom Out [-]'}
+          aria-label={lang === 'vi' ? 'Thu nhỏ' : 'Zoom out'}
+        >
+          <Minus size={14} aria-hidden="true" />
+        </button>
+        <span className="chart-zoom-readout" aria-live="polite">{Math.round(zoom * 100)}%</span>
+        <button
+          type="button"
+          onClick={() => stepZoom(0.25)}
+          disabled={zoom >= MAX_BOARD_ZOOM - 0.01}
+          title={lang === 'vi' ? 'Phóng to [Phím +]' : 'Zoom In [+]'}
+          aria-label={lang === 'vi' ? 'Phóng to' : 'Zoom in'}
+        >
+          <Plus size={14} aria-hidden="true" />
+        </button>
+        <span className="chart-zoom-divider" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={resetZoom}
+          disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
+          title={lang === 'vi' ? 'Về mặc định 100% [Phím 0]' : 'Reset 100% [0]'}
+          aria-label={lang === 'vi' ? 'Đặt lại phóng to 100%' : 'Reset zoom to 100%'}
+        >
+          <RotateCcw size={13} aria-hidden="true" />
+        </button>
+        {activeCaptain && (
+          <button
+            type="button"
+            className="chart-zoom-focus"
+            onClick={() => focusTile(activeCaptain.position)}
+            title={lang === 'vi' ? 'Phóng to soi vị trí tàu hiện tại' : 'Focus on active vessel'}
+            aria-label={lang === 'vi' ? 'Soi vị trí tàu' : 'Focus vessel'}
+          >
+            <Crosshair size={13} aria-hidden="true" />
+            <span className="chart-zoom-focus-label">{lang === 'vi' ? 'Soi tàu' : 'Focus'}</span>
+          </button>
+        )}
+      </div>
 
       {/* Fast Forward travel button */}
       {moving && (
