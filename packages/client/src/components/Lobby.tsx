@@ -3,13 +3,13 @@ import {
   FREIGHT_RIVALS, FREIGHT_RIVAL_STYLES, LOGISTICS_DELIVERY_TARGET, LOGISTICS_ROUND_LIMIT, VESSEL_TOKENS,
   type FreightRivalStyle, type VesselToken,
 } from '@one-monopoly/shared';
-import { ArrowRight, Check, Compass, Copy, KeyRound, Plus, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Compass, Copy, KeyRound, Plus, Users } from 'lucide-react';
 import { RoomState } from '../hooks/useSocket.js';
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
 import { TokenModel, tokenPosterUrl } from './TokenModel.js';
 import { useI18n } from '../i18n/I18nContext.js';
-import { LanguageToggle } from './LanguageToggle.js';
+import { ModeGuideModal } from './ModeGuideModal.js';
 import './chart-lobby.css';
 import './lobby-rival-picker.css';
 
@@ -25,8 +25,9 @@ interface Props {
 }
 
 function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' | 'isStarting'> & { room: RoomState }) {
-  const { t, lang } = useI18n();
+  const { lang } = useI18n();
   const [gameMode, setGameMode] = useState<'classic' | 'logistics'>('classic');
+  const [guideMode, setGuideMode] = useState<'classic' | 'logistics' | null>(null);
   const [selected, setSelected] = useState<FreightRivalStyle>('standard');
   const groupId = useId();
   const solo = room.players.length === 1;
@@ -38,37 +39,69 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
           {lang === 'vi' ? 'Chế độ chơi' : 'Game Mode'}
         </span>
         <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            className={`py-2 px-3 rounded-lg border text-xs font-bold text-left transition-all ${
+          <div
+            className={`rounded-lg border transition-all flex flex-col justify-between ${
               gameMode === 'classic'
                 ? 'border-[#E1007A] bg-[#E1007A]/10 text-[#E1007A] shadow-xs'
-                : 'border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+                : 'border-slate-300 hover:bg-slate-50 text-slate-600'
             }`}
-            onClick={() => setGameMode('classic')}
           >
-            <span className="text-sm block">🎲 {lang === 'vi' ? 'Cờ Tỷ Phú Cổ Điển' : 'Classic Monopoly'}</span>
-            <span className="text-[10px] font-normal opacity-80 block mt-0.5">
-              {lang === 'vi' ? 'Thâu tóm cảng, kênh đào, nhiệm vụ' : 'Port buyout, canal transit, missions'}
-            </span>
-          </button>
+            <button
+              type="button"
+              className="py-2 px-3 text-xs font-bold text-left w-full"
+              onClick={() => setGameMode('classic')}
+            >
+              <span className="text-sm block">🎲 {lang === 'vi' ? 'Cờ Tỷ Phú Cổ Điển' : 'Classic Monopoly'}</span>
+              <span className="text-[10px] font-normal opacity-80 block mt-0.5">
+                {lang === 'vi' ? 'Thâu tóm cảng, kênh đào, nhiệm vụ' : 'Port buyout, canal transit, missions'}
+              </span>
+            </button>
+            <div className="px-3 pb-2 pt-1 border-t border-current/10 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setGuideMode('classic')}
+                aria-haspopup="dialog"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 opacity-85 hover:opacity-100"
+              >
+                <BookOpen size={12} aria-hidden="true" />
+                {lang === 'vi' ? 'Hướng dẫn & Luật chơi' : 'Guide & Rules'}
+              </button>
+            </div>
+          </div>
 
-          <button
-            type="button"
-            className={`py-2 px-3 rounded-lg border text-xs font-bold text-left transition-all ${
+          <div
+            className={`rounded-lg border transition-all flex flex-col justify-between ${
               gameMode === 'logistics'
                 ? 'border-[#E1007A] bg-[#E1007A]/10 text-[#E1007A] shadow-xs'
-                : 'border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+                : 'border-slate-300 hover:bg-slate-50 text-slate-600'
             }`}
-            onClick={() => setGameMode('logistics')}
           >
-            <span className="text-sm block">🚢 {lang === 'vi' ? 'Vận Tải Toàn Cầu' : 'Global Logistics'}</span>
-            <span className="text-[10px] font-normal opacity-80 block mt-0.5">
-              {lang === 'vi' ? 'Vận chuyển container, tuyến gom feeder' : 'Container cargo, feeder routes'}
-            </span>
-          </button>
+            <button
+              type="button"
+              className="py-2 px-3 text-xs font-bold text-left w-full"
+              onClick={() => setGameMode('logistics')}
+            >
+              <span className="text-sm block">🚢 {lang === 'vi' ? 'Vận Tải Toàn Cầu' : 'Global Logistics'}</span>
+              <span className="text-[10px] font-normal opacity-80 block mt-0.5">
+                {lang === 'vi' ? 'Vận chuyển container, tuyến gom feeder' : 'Container cargo, feeder routes'}
+              </span>
+            </button>
+            <div className="px-3 pb-2 pt-1 border-t border-current/10 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setGuideMode('logistics')}
+                aria-haspopup="dialog"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 opacity-85 hover:opacity-100"
+              >
+                <BookOpen size={12} aria-hidden="true" />
+                {lang === 'vi' ? 'Hướng dẫn & Luật chơi' : 'Guide & Rules'}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
+
+      {guideMode && <ModeGuideModal mode={guideMode} onClose={() => setGuideMode(null)} />}
 
       {gameMode === 'logistics' && solo && !room.isGameStarted && (
         <fieldset className="lobby-rival-picker" data-rival-picker disabled={isStarting}>
@@ -175,10 +208,6 @@ export const Lobby: React.FC<Props> = ({
         </div>
 
         <section className="chart-lobby-panel" aria-labelledby="lobby-panel-title">
-          <div className="flex justify-end mb-2">
-            <LanguageToggle />
-          </div>
-
           <h2 id="lobby-panel-title">{room ? t('lobby.roomTitle') : (lang === 'vi' ? 'Phòng chơi' : 'Game Lobby')}</h2>
 
           {room ? (

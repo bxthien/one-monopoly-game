@@ -2,9 +2,9 @@ import { BOARD_TILES, HOLD_TILE_INDEX, STORM_DRIFT_STEPS } from '@one-monopoly/s
 import type { GameEvent } from '@one-monopoly/shared';
 import { TILE_CENTER_PERCENT } from './boardCoordinates.js';
 
-export const DICE_ROLL_MS = 800;
-const TILE_MS = 240;
-const TURN_MS = 210;
+export const DICE_ROLL_MS = 550;
+const TILE_MS = 160;
+const TURN_MS = 130;
 const tileCount = BOARD_TILES.length;
 
 export interface Pose {
@@ -74,8 +74,8 @@ export function buildTravelFrames(start: Pose, playerId: string, events: GameEve
           break;
         }
         const direction = Math.sign(steps);
-        const tileDuration = isCanalCruise ? 90 : TILE_MS;
-        const turnDuration = isCanalCruise ? 70 : TURN_MS;
+        const tileDuration = isCanalCruise ? 80 : TILE_MS;
+        const turnDuration = isCanalCruise ? 60 : TURN_MS;
         for (let i = 0; i < Math.abs(steps); i++) {
           const next = (pose.tile + direction + tileCount) % tileCount;
           const heading = direction > 0 ? forwardHeading(pose.tile) : (forwardHeading(next) + 180) % 360;

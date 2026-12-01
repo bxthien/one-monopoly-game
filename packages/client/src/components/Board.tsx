@@ -1,4 +1,6 @@
 import React, { useLayoutEffect } from 'react';
+import { FastForward } from 'lucide-react';
+import { useI18n } from '../i18n/I18nContext.js';
 import { BOARD_TILES, GameAction, GameCard, GameState, getCargoOpportunity, getFeederRoutes, getImportTruckReservation, getVoyagePayment, LOOP_GROUPS_CONFIG, OneMonopolyEngine, Player } from '@one-monopoly/shared';
 import { LogisticsTile, TileView } from './TileView.js';
 import { TILE_CENTER_PERCENT } from './boardCoordinates.js';
@@ -7,6 +9,7 @@ import { DiceView } from './DiceView.js';
 import { PropertyModal } from './PropertyModal.js';
 import { CardModal } from './CardModal.js';
 import { Pawn3D } from './Pawn3D.js';
+import { ContainerStack3D } from './ContainerStack3D.js';
 import { StormTugRescue } from './StormTugRescue.js';
 import { CargoTransfer, useCargoTransfer } from './CargoTransfer.js';
 import { useStormTugRescue } from './stormTugPlayback.js';
@@ -205,8 +208,9 @@ export const Board: React.FC<Props> = ({
     }
     return counts;
   }, [gameState]);
+  const { lang } = useI18n();
   const allowIdle = idleMotion && selectedTileId === null && !activeCard && !gameState.winnerId;
-  const { tracks, claims, rentReceipts, pendingRentReceipts, advance, atlas, showPort, closeAtlas, portDischarge, portLoad } = useBoardPlayback(gameState, subscribeBoard);
+  const { tracks, claims, rentReceipts, pendingRentReceipts, advance, skipTravel, atlas, showPort, closeAtlas, portDischarge, portLoad } = useBoardPlayback(gameState, subscribeBoard);
   const { rescue, finishRescue } = useStormTugRescue(subscribeBoard);
   const { transfer, finishTransfer } = useCargoTransfer(subscribeBoard);
   const moving = gameState.players.some((player) => !player.isBankrupt && tracks[player.id]?.frames.length);
@@ -247,6 +251,22 @@ export const Board: React.FC<Props> = ({
   useLayoutEffect(() => {
     onRentReceiptsChange?.(rentReceipts, pendingRentReceipts);
   }, [rentReceipts, pendingRentReceipts, onRentReceiptsChange]);
+
+  React.useEffect(() => {
+    if (!moving) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      if (document.querySelector('dialog[open]')) return;
+      if (event.key === 'f' || event.key === 'F' || event.code === 'Space') {
+        event.preventDefault();
+        skipTravel();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [moving, skipTravel]);
 
   // Helper to determine orientation cho bàn cờ 32 ô (9 ô mỗi cạnh)
   const getTileOrientation = (
@@ -431,6 +451,22 @@ export const Board: React.FC<Props> = ({
             </div>
           </div>
 
+          {/* True 6-Face 3D Stacked Container Towers for upgraded ports */}
+          {is3D && !isLogistics && (
+            <div className="board-containers-layer">
+              {Object.entries(gameState.properties).map(([tileIdStr, prop]) =>
+                prop.containerLevel > 0 ? (
+                  <ContainerStack3D
+                    key={`stack-${tileIdStr}`}
+                    tileId={Number(tileIdStr)}
+                    level={prop.containerLevel}
+                    hasGreenFleet={prop.hasGreenFleet}
+                  />
+                ) : null
+              )}
+            </div>
+          )}
+
           {/* Keep each player's pawn mounted as it travels between tiles. */}
           <div
             className="absolute inset-2 pointer-events-none z-30"
@@ -479,9 +515,9 @@ export const Board: React.FC<Props> = ({
             })}
           </div>
 
-          {/* Floating Rent Receipts in 3D Scene */}
+          {/* Floating Rent Receipts in 3D/2D Scene */}
           <div
-            className="absolute inset-2 pointer-events-none z-50"
+            className="absolute inset-2 pointer-events-none tile-rent-layer"
             style={{ transformStyle: is3D ? 'preserve-3d' : undefined }}
           >
             {Object.values(rentReceipts).map((receipt) => {
@@ -531,6 +567,21 @@ export const Board: React.FC<Props> = ({
           </span>
         ))}
       </span>
+
+      {/* Fast Forward travel button */}
+      {moving && (
+        <button
+          type="button"
+          onClick={() => skipTravel()}
+          className="chart-fast-forward pointer-events-auto"
+          title={lang === 'vi' ? 'Bấm hoặc nhấn [F] để tua nhanh đến đích' : 'Click or press [F] to fast-forward'}
+          aria-label={lang === 'vi' ? 'Tua nhanh di chuyển' : 'Fast-forward'}
+        >
+          <FastForward size={14} aria-hidden="true" />
+          <span>{lang === 'vi' ? 'Tua nhanh di chuyển' : 'Fast-forward'}</span>
+          <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/20 border border-white/30">F</kbd>
+        </button>
+      )}
 
       {/* Property Details Modal */}
       <PropertyModal

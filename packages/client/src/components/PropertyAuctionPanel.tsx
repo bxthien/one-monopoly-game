@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { Gavel } from 'lucide-react';
 import { AUCTION_BID_SECONDS, AUCTION_INCREMENT, BOARD_TILES, type GameAction, type Player, type PropertyAuction } from '@one-monopoly/shared';
+import { useI18n } from '../i18n/I18nContext.js';
 import './property-auction.css';
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
 }
 
 export function PropertyAuctionPanel({ auction, players, myPlayerId, onAction }: Props) {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const titleId = useId();
   const amountId = useId();
   const hintId = useId();
@@ -41,42 +44,42 @@ export function PropertyAuctionPanel({ auction, players, myPlayerId, onAction }:
   return (
     <section className="chart-action-panel chart-auction-panel" aria-labelledby={titleId}>
       <header className="chart-auction-header">
-        <div className="chart-auction-label"><Gavel size={16} aria-hidden="true" /> Đấu giá</div>
+        <div className="chart-auction-label"><Gavel size={16} aria-hidden="true" /> {isVi ? 'Đấu giá' : 'Public Auction'}</div>
         <h3 id={titleId}>{tile.name}</h3>
-        <p>Giá niêm yết <strong>${tile.price}M</strong></p>
+        <p>{isVi ? 'Giá niêm yết' : 'Listed price'} <strong>${tile.price}M</strong></p>
       </header>
       <div className="chart-auction-state" role="status">
         {leader ? (
-          <p><strong>${auction.highestBid}M</strong> <span>· {leader.name} dẫn đầu</span></p>
-        ) : <p>Chưa có người trả giá.</p>}
-        <p>{canAct ? 'Đến lượt bạn trả giá.' : <>Đến lượt <b>{bidder?.name}</b> trả giá.</>}</p>
+          <p><strong>${auction.highestBid}M</strong> <span>· {isVi ? `${leader.name} dẫn đầu` : `${leader.name} leading`}</span></p>
+        ) : <p>{isVi ? 'Chưa có người trả giá.' : 'No bids placed yet.'}</p>}
+        <p>{canAct ? (isVi ? 'Đến lượt bạn trả giá.' : 'Your turn to bid.') : (isVi ? <>Đến lượt <b>{bidder?.name}</b> trả giá.</> : <>Waiting for <b>{bidder?.name}</b> to bid.</>)}</p>
       </div>
       {canAct && (
         <>
           <div className="chart-action-row">
             <button type="button" className="chart-button chart-button-primary" disabled={pending || !validBid(nextBid)}
-              onClick={() => submit(nextBid)}>Trả ${nextBid}M</button>
+              onClick={() => submit(nextBid)}>{isVi ? `Trả $${nextBid}M` : `Bid $${nextBid}M`}</button>
             <button type="button" className="chart-button" disabled={pending}
-              onClick={() => submit()}>Rút khỏi phiên</button>
+              onClick={() => submit()}>{isVi ? 'Rút khỏi phiên' : 'Pass'}</button>
           </div>
           {balance >= nextBid ? (
             <details className="chart-auction-custom">
-              <summary>Nhập giá khác</summary>
+              <summary>{isVi ? 'Nhập giá khác' : 'Custom bid'}</summary>
               <form onSubmit={(event) => { event.preventDefault(); submit(customBid); }}>
-                <label htmlFor={amountId}>Giá của bạn (triệu USD)</label>
+                <label htmlFor={amountId}>{isVi ? 'Giá của bạn (triệu USD)' : 'Your bid ($M)'}</label>
                 <div className="chart-auction-entry">
                   <input id={amountId} type="number" inputMode="numeric" required min={nextBid} max={balance}
                     step={AUCTION_INCREMENT} value={amount} onChange={(event) => setAmount(event.target.value)}
                     aria-describedby={hintId} disabled={pending} />
-                  <button type="submit" className="chart-button chart-button-navy" disabled={pending || !validBid(customBid)}>Gửi giá</button>
+                  <button type="submit" className="chart-button chart-button-navy" disabled={pending || !validBid(customBid)}>{isVi ? 'Gửi giá' : 'Submit'}</button>
                 </div>
-                <small id={hintId}>Giá tối thiểu ${nextBid}M · Số dư ${balance}M</small>
+                <small id={hintId}>{isVi ? `Giá tối thiểu $${nextBid}M · Số dư $${balance}M` : `Min bid $${nextBid}M · Balance $${balance}M`}</small>
               </form>
             </details>
-          ) : <p className="chart-action-copy">Số dư ${balance}M chưa đủ để trả ${nextBid}M.</p>}
+          ) : <p className="chart-action-copy">{isVi ? `Số dư $${balance}M chưa đủ để trả $${nextBid}M.` : `Balance $${balance}M is insufficient for $${nextBid}M.`}</p>}
         </>
       )}
-      <p className="chart-auction-rules">Bước giá ${AUCTION_INCREMENT}M. Hết {AUCTION_BID_SECONDS} giây, người đến lượt tự động rút khỏi phiên.</p>
+      <p className="chart-auction-rules">{isVi ? `Bước giá $${AUCTION_INCREMENT}M. Hết ${AUCTION_BID_SECONDS} giây, người đến lượt tự động rút khỏi phiên.` : `Increment $${AUCTION_INCREMENT}M. Auto-passes after ${AUCTION_BID_SECONDS}s.`}</p>
     </section>
   );
 }

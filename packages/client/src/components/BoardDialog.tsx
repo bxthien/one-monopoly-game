@@ -24,6 +24,17 @@ export const BoardDialog: React.FC<Props> = ({ labelledBy, onClose, children }) 
         event.preventDefault();
         onClose?.();
       }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          onClose?.();
+        }
+      }}
+      onClick={(event) => {
+        if (event.target === dialogRef.current) {
+          onClose?.();
+        }
+      }}
       className="chart-dialog"
     >
       {children}

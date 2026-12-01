@@ -1,13 +1,7 @@
-/* Floating Rent Receipt Popup at tiles when demurrage / charter split is paid */
+/* Floating Rent Receipt Popup at tiles when demurrage / charter split / purchase is paid */
 
-.board-tile[data-has-rent="true"] {
-  overflow: visible !important;
-  z-index: 50 !important;
-}
-
-.board-grid > div:has(> [data-has-rent="true"]) {
-  z-index: 60 !important;
-  overflow: visible !important;
+.tile-rent-layer {
+  z-index: 90;
 }
 
 .tile-rent-container {

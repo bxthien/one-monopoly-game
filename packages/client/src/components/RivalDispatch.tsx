@@ -4,6 +4,7 @@ import {
   type CargoBooking, type DeliveryReceipt, type FreightRivalStyle, type GameEvent, type GameState, type Player,
 } from '@one-monopoly/shared';
 import type { SubscribeBoard } from '../hooks/useSocket.js';
+import { useI18n } from '../i18n/I18nContext.js';
 import { portGuide } from './ports/portGuide.js';
 import './rival-dispatch.css';
 
@@ -109,12 +110,14 @@ function DispatchCard({ rival, style, subscribeBoard, onInspectPort }: {
     : { operation: 'berthed', action: profile.description, to: rival.position });
   const destination = <button type="button" className="rival-port" data-rival-port={report.to}
     aria-label={`Xem cảng ${port(report.to)}`} aria-haspopup="dialog" onClick={() => onInspectPort(report.to)}>{port(report.to)}</button>;
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   return <section className="rival-dispatch" data-rival-dispatch data-style={style} data-operation={report.operation}
-    data-animate={live?.animate ?? false} aria-label={`Điều vận của đối thủ ${rival.name}`}>
+    data-animate={live?.animate ?? false} aria-label={isVi ? `Điều vận của đối thủ ${rival.name}` : `Dispatch of rival ${rival.name}`}>
     <div className="rival-dispatch-info" aria-live="polite" aria-atomic="true">
-      <h2 title={rival.name}><span aria-hidden="true">{profile.emoji}</span> Đối thủ · {profile.shortName}</h2>
+      <h2 title={rival.name}><span aria-hidden="true">{profile.emoji}</span> {isVi ? 'Đối thủ' : 'Rival'} · {profile.shortName}</h2>
       <p><strong>{report.action}</strong>{report.payment !== undefined && <b className="rival-payment">+${report.payment}M</b>}</p>
-      <small>{report.from !== undefined ? <>{port(report.from)} <span aria-hidden="true">→</span><span className="sr-only"> đến </span></> : 'Đang neo tại'} {destination}</small>
+      <small>{report.from !== undefined ? <>{port(report.from)} <span aria-hidden="true">→</span><span className="sr-only"> {isVi ? 'đến ' : 'to '}</span></> : (isVi ? 'Đang neo tại ' : 'Anchored at ')} {destination}</small>
     </div>
     <RivalVoyage key={live?.revision ?? 'snapshot'} report={report} />
   </section>;

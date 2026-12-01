@@ -18,19 +18,21 @@ import { SecretMissionCardView } from './components/SecretMissionCardView.js';
 import { ReactionFloatingBar } from './components/ReactionFloatingBar.js';
 import type { RentReceipt } from './components/useBoardPlayback.js';
 import { GameOverModal } from './components/GameOverModal.js';
+import { ModeGuideModal } from './components/ModeGuideModal.js';
 import { useI18n } from './i18n/I18nContext.js';
 import { LanguageToggle } from './components/LanguageToggle.js';
-import { AlertCircle, BookOpen, Box, CloudLightning, CloudRain, Compass, Gavel, Handshake, LifeBuoy, LogOut, Map, MapPin, Moon, Radio, Route, Store, Sun, Truck, X } from 'lucide-react';
+import { soundEngine } from './utils/soundEngine.js';
+import { AlertCircle, BookOpen, Box, CloudLightning, CloudRain, Compass, Gavel, Handshake, HelpCircle, LifeBuoy, LogOut, Map, MapPin, Moon, Radio, Route, Store, Sun, Truck, Volume2, VolumeX, X } from 'lucide-react';
 
 const noticeIcons = { auction: Gavel, trade: Handshake, debt: LifeBuoy, freight: Truck };
 type BoardNotice = { type: keyof typeof noticeIcons; text: string }
   | { type: 'truckCall'; call: TruckCallEvent; captain: string; stock: PortStock; revision: number }
   | { type: 'diversion'; change: DiversionEvent; captain: string; revision: number };
 const weatherReadouts = {
-  sun: { Icon: Sun, label: 'Nắng' },
-  moon: { Icon: Moon, label: 'Trời quang' },
-  showers: { Icon: CloudRain, label: 'Mưa rào' },
-  storm: { Icon: CloudLightning, label: 'Bão' },
+  sun: { Icon: Sun, labelVi: 'Nắng', labelEn: 'Sunny' },
+  moon: { Icon: Moon, labelVi: 'Trời quang', labelEn: 'Clear Sky' },
+  showers: { Icon: CloudRain, labelVi: 'Mưa rào', labelEn: 'Showers' },
+  storm: { Icon: CloudLightning, labelVi: 'Bão', labelEn: 'Storm' },
 };
 
 export const App: React.FC = () => {
@@ -81,6 +83,60 @@ export const App: React.FC = () => {
   const openTrades = (tileId: number | null = null) => setTradeDesk({ tileId });
   const [is3D, setIs3D] = useState(true);
   const [highlightedTileId, setHighlightedTileId] = useState<number | null>(null);
+  const [showRulesModal, setShowRulesModal] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => soundEngine.isMuted());
+  const toggleSound = () => setIsMuted(soundEngine.toggleMute());
+  const prevActiveIdRef = React.useRef<string | null>(null);
+
+  useEffect(() => {
+    const activeId = gameState?.players[gameState.activePlayerIndex]?.id ?? null;
+    if (activeId && activeId === myPlayerId && prevActiveIdRef.current && prevActiveIdRef.current !== activeId && !gameState?.winnerId) {
+      soundEngine.playTurnNotify();
+    }
+    prevActiveIdRef.current = activeId;
+  }, [gameState?.activePlayerIndex, gameState?.players, gameState?.winnerId, myPlayerId]);
+
+  // Global keyboard shortcuts: 2/3 (view mode), M (mute SFX), Space (Roll Dice / End Turn)
+  useEffect(() => {
+    if (!gameState || gameState.winnerId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) return;
+      if (document.querySelector('dialog[open]') || activeCard || selectedTileId !== null || tradeDesk || freightTool) return;
+
+      if (event.key === '2') {
+        event.preventDefault();
+        setIs3D(false);
+        return;
+      }
+      if (event.key === '3') {
+        event.preventDefault();
+        setIs3D(true);
+        return;
+      }
+      if (event.key === 'm' || event.key === 'M') {
+        event.preventDefault();
+        setIsMuted(soundEngine.toggleMute());
+        return;
+      }
+      if (event.code === 'Space' && !isRolling && !isPawnMoving && gameState.mode !== 'logistics') {
+        const active = gameState.players[gameState.activePlayerIndex];
+        if (!active || active.id !== myPlayerId) return;
+        // Avoid triggering Space twice if a button already has focus
+        if (target?.tagName === 'BUTTON') return;
+        if (gameState.phase === 'WAIT_FOR_ROLL' && !active.inHold) {
+          event.preventDefault();
+          sendAction({ type: 'ROLL_DICE' });
+        } else if (gameState.phase === 'END_OF_TURN') {
+          event.preventDefault();
+          sendAction({ type: 'END_TURN' });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [gameState, myPlayerId, isRolling, isPawnMoving, activeCard, selectedTileId, tradeDesk, freightTool, sendAction]);
 
   // Tự động đóng thẻ bài của đối thủ/bot sau 2.5s để bàn cờ tự tiếp tục
   useEffect(() => {
@@ -118,6 +174,23 @@ export const App: React.FC = () => {
     const sale = events.find(event => event.type === 'AUCTION_ENDED');
     const tradeSettled = events.some(event => event.type === 'TRADE_CLOSED' && event.result === 'ACCEPTED');
     for (const evt of events) {
+      // Trigger tactile Web Audio SFX
+      if (evt.type === 'DICE_ROLLED') soundEngine.playDiceRoll();
+      else if (evt.type === 'CONTAINER_BUILT' || evt.type === 'GREEN_FLEET_UPGRADED' || evt.type === 'CARGO_LOADED') soundEngine.playContainerDrop();
+      else if (evt.type === 'CARGO_UNLOADED') { soundEngine.playContainerDrop(); soundEngine.playCashCredit(); }
+      else if (evt.type === 'PASSED_GO') soundEngine.playCashCredit();
+      else if (evt.type === 'TILE_PURCHASED' || evt.type === 'TAX_PAID' || evt.type === 'PROPERTY_TAKEOVER') soundEngine.playCashDeduct();
+      else if (evt.type === 'DEMURRAGE_PAID') {
+        if (evt.creditorId === myPlayerId) soundEngine.playCashCredit();
+        else soundEngine.playCashDeduct();
+      } else if (evt.type === 'SLOT_CHARTER_RENT_SPLIT') {
+        if (evt.ownerId === myPlayerId || evt.partnerId === myPlayerId) soundEngine.playCashCredit();
+        else soundEngine.playCashDeduct();
+      } else if (evt.type === 'CANAL_TRANSITED' && evt.choice === 'TRANSIT') soundEngine.playShipHorn();
+      else if (evt.type === 'CARD_DRAWN') soundEngine.playCardDraw();
+      else if (evt.type === 'AUCTION_STARTED' || evt.type === 'AUCTION_ENDED') soundEngine.playAuctionGavel();
+      else if (evt.type === 'GAME_OVER') soundEngine.playVictory();
+
       if (evt.type === 'AUCTION_STARTED') {
         pendingCardRef.current = null;
         setActiveCard(null);
@@ -299,24 +372,46 @@ export const App: React.FC = () => {
           <div><strong>ONE</strong> <span>Monopoly</span></div>
         </div>
         <nav className="chart-nav" aria-label="Thông tin phòng">
+          <button
+            type="button"
+            className="chart-nav-icon"
+            onClick={toggleSound}
+            aria-pressed={!isMuted}
+            title={isMuted ? (lang === 'vi' ? 'Bật âm thanh SFX' : 'Unmute SFX') : (lang === 'vi' ? 'Tắt âm thanh SFX' : 'Mute SFX')}
+            aria-label={isMuted ? (lang === 'vi' ? 'Bật âm thanh' : 'Unmute sound') : (lang === 'vi' ? 'Tắt âm thanh' : 'Mute sound')}
+          >
+            {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
+          </button>
           <LanguageToggle />
-          {room && <span className="chart-room">Phòng <b>{room.id}</b></span>}
-          <span className={`chart-connection ${isConnected ? 'online' : ''}`} title={isConnected ? 'Đã kết nối' : 'Đang kết nối...'}>
+          {room && <span className="chart-room">{lang === 'vi' ? 'Phòng' : 'Room'} <b>{room.id}</b></span>}
+          <span className={`chart-connection ${isConnected ? 'online' : ''}`} title={isConnected ? (lang === 'vi' ? 'Đã kết nối' : 'Connected') : (lang === 'vi' ? 'Đang kết nối...' : 'Connecting...')}>
             <Radio size={16} aria-hidden="true" />
-            <span>{isConnected ? 'Đã kết nối' : 'Đang kết nối...'}</span>
+            <span>{isConnected ? (lang === 'vi' ? 'Đã kết nối' : 'Connected') : (lang === 'vi' ? 'Đang kết nối...' : 'Connecting...')}</span>
           </span>
           {gameState && (
+            <button
+              type="button"
+              className="chart-nav-icon"
+              onClick={() => setShowRulesModal(true)}
+              aria-haspopup="dialog"
+              title={lang === 'vi' ? 'Hướng dẫn & Luật chơi' : 'Guide & Rules'}
+              aria-label={lang === 'vi' ? 'Hướng dẫn & Luật chơi' : 'Guide & Rules'}
+            >
+              <HelpCircle size={17} />
+            </button>
+          )}
+          {gameState && (
             <details className="chart-log">
-              <summary aria-label="Nhật ký vận hành"><BookOpen size={17} /> <span>Nhật ký</span></summary>
+              <summary aria-label={lang === 'vi' ? 'Nhật ký vận hành' : 'Operations Log'}><BookOpen size={17} /> <span>{lang === 'vi' ? 'Nhật ký' : 'Log'}</span></summary>
               <div className="chart-log-popover">
-                <h2>Nhật ký vận hành</h2>
+                <h2>{lang === 'vi' ? 'Nhật ký vận hành' : 'Operations Log'}</h2>
                 {eventLogs.length === 0
-                  ? <p>Ván chơi mới bắt đầu.</p>
+                  ? <p>{lang === 'vi' ? 'Ván chơi mới bắt đầu.' : 'A new voyage has started.'}</p>
                   : <ol>{eventLogs.map((log, idx) => <li key={idx}>{log}</li>)}</ol>}
               </div>
             </details>
           )}
-          {room && <button className="chart-nav-icon" onClick={leaveRoom} title="Rời phòng" aria-label="Rời phòng"><LogOut size={17} /></button>}
+          {room && <button className="chart-nav-icon" onClick={leaveRoom} title={lang === 'vi' ? 'Rời phòng' : 'Leave Room'} aria-label={lang === 'vi' ? 'Rời phòng' : 'Leave Room'}><LogOut size={17} /></button>}
         </nav>
       </header>
 
@@ -324,7 +419,7 @@ export const App: React.FC = () => {
         <div className="chart-error" role="alert">
           <AlertCircle size={17} />
           <span>{errorMsg}</span>
-          <button onClick={clearError} aria-label="Đóng thông báo"><X size={16} /></button>
+          <button onClick={clearError} aria-label={lang === 'vi' ? 'Đóng thông báo' : 'Dismiss'}><X size={16} /></button>
         </div>
       )}
 
@@ -343,33 +438,33 @@ export const App: React.FC = () => {
         </main>
       ) : (
         <main className="game-table">
-          <section className="chart-sheet" aria-label="Hải đồ hành trình">
+          <section className="chart-sheet" aria-label={lang === 'vi' ? 'Hải đồ hành trình' : 'Voyage Chart'}>
             <header className="chart-sheet-header">
               <div className="chart-sheet-heading">
-                <h1>Hải đồ</h1>
+                <h1>{lang === 'vi' ? 'Hải đồ' : 'Chart'}</h1>
                 <div className="chart-voyage-meta">
-                  <span>Vòng {gameState.turnCount}</span>
-                  <span className="chart-weather-readout" role="status"><conditions.Icon size={13} aria-hidden="true" />{sky.label} · {conditions.label}</span>
+                  <span>{lang === 'vi' ? `Vòng ${gameState.turnCount}` : `Round ${gameState.turnCount}`}</span>
+                  <span className="chart-weather-readout" role="status"><conditions.Icon size={13} aria-hidden="true" />{lang === 'vi' ? sky.label : sky.labelEn} · {lang === 'vi' ? conditions.labelVi : conditions.labelEn}</span>
                 </div>
               </div>
-              {freightGame && <div className="freight-chart-tools" role="group" aria-label="Công cụ vận tải">
+              {freightGame && <div className="freight-chart-tools" role="group" aria-label={lang === 'vi' ? 'Công cụ vận tải' : 'Logistics Tools'}>
                 <button type="button" data-freight-tool="market" aria-haspopup="dialog" onClick={() => setFreightTool('market')}>
-                  <Store size={15} aria-hidden="true" />Thị trường cảng
+                  <Store size={15} aria-hidden="true" />{lang === 'vi' ? 'Thị trường cảng' : 'Port Market'}
                 </button>
                 <button type="button" data-freight-tool="voyages" aria-haspopup="dialog" onClick={() => setFreightTool('voyages')}>
-                  <Route size={15} aria-hidden="true" />Sổ chuyến
+                  <Route size={15} aria-hidden="true" />{lang === 'vi' ? 'Sổ chuyến' : 'Voyage Log'}
                 </button>
               </div>}
               {canOpenTrades && (
                 <button type="button" className="chart-trade-open" onClick={() => openTrades()} aria-haspopup="dialog"
-                  aria-label={incoming ? `Giao dịch, ${incoming} đề nghị đang chờ` : 'Giao dịch'} aria-expanded={!!tradeDesk}>
-                  <Handshake size={16} aria-hidden="true" /> Giao dịch
+                  aria-label={incoming ? (lang === 'vi' ? `Giao dịch, ${incoming} đề nghị đang chờ` : `Trades, ${incoming} pending offers`) : (lang === 'vi' ? 'Giao dịch' : 'Trade')} aria-expanded={!!tradeDesk}>
+                  <Handshake size={16} aria-hidden="true" /> {lang === 'vi' ? 'Giao dịch' : 'Trade'}
                   {incoming > 0 && <strong className="chart-trade-count">{incoming}</strong>}
                 </button>
               )}
-              <div className="chart-view-picker" role="group" aria-label="Góc nhìn bàn cờ">
-                <button type="button" aria-pressed={!is3D} onClick={() => setIs3D(false)}><Map size={15} />2D</button>
-                <button type="button" aria-pressed={is3D} onClick={() => setIs3D(true)}><Box size={15} />3D</button>
+              <div className="chart-view-picker" role="group" aria-label={lang === 'vi' ? 'Góc nhìn bàn cờ' : 'Board View'}>
+                <button type="button" aria-pressed={!is3D} onClick={() => setIs3D(false)} title={lang === 'vi' ? 'Chế độ 2D [Phím 2]' : '2D View [Key 2]'}><Map size={15} />2D</button>
+                <button type="button" aria-pressed={is3D} onClick={() => setIs3D(true)} title={lang === 'vi' ? 'Chế độ 3D [Phím 3]' : '3D View [Key 3]'}><Box size={15} />3D</button>
               </div>
             </header>
             <div className="board-viewport">
@@ -402,18 +497,21 @@ export const App: React.FC = () => {
                 <DiversionReceipt key={boardNotice.revision} change={boardNotice.change} captain={boardNotice.captain} />
               ) : boardNotice ? (
                 <><NoticeIcon size={14} aria-hidden="true" /><strong>{boardNotice.text}</strong></>
+              ) : (isRolling || isPawnMoving) ? (
+                <><Compass size={14} className="animate-spin text-[#be165e]" aria-hidden="true" /><span className="text-slate-500">{lang === 'vi' ? 'Hành trình' : 'Underway'}</span><strong>{lang === 'vi' ? '🌊 Đang di chuyển trên biển…' : '🌊 Sailing to destination…'}</strong></>
               ) : (
-                <><MapPin size={14} aria-hidden="true" /><span>Vị trí tàu</span><strong>{BOARD_TILES[activePlayer.position].name}</strong></>
+                <><MapPin size={14} aria-hidden="true" /><span>{lang === 'vi' ? 'Vị trí tàu' : 'Position'}</span><strong>{BOARD_TILES[activePlayer.position].name}</strong></>
               )}
             </div>
           </section>
           <aside className="table-controls">
-            <PlayerSidebar gameState={gameState} myPlayerId={myPlayerId} turnTimer={turnTimer}
+            <PlayerSidebar gameState={gameState} myPlayerId={myPlayerId} turnTimer={turnTimer} isPawnMoving={isPawnMoving}
               onOfferForTile={openTrades} rentReceipts={rent.visible} pendingRent={rent.pending} reactions={reactions} />
             <div className="table-actions">
               {freightGame && <RivalDispatch state={gameState} myPlayerId={myPlayerId} subscribeBoard={subscribeBoard} onInspectPort={setSelectedTileId} />}
               {freightGame ? <FreightDesk key={`${gameState.roomId}/${myPlayerId}`} gameState={gameState} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}
                 remainingSeconds={turnTimer?.playerId === activePlayer.id ? turnTimer.seconds : undefined}
+                isPawnMoving={isPawnMoving}
                 onOpenFeederChart={openFeederChart} marketOpen={freightTool === 'market'} onOpenMarket={() => setFreightTool('market')}
                 onCloseMarket={() => setFreightTool(null)} onInspectPort={setSelectedTileId} /> : <ActionControls
                 gameState={gameState}
@@ -444,6 +542,7 @@ export const App: React.FC = () => {
                 if (keyboard) setFeederFocus({ room: gameState.roomId, round: gameState.turnCount, captainId: freightTool.captainId, tileId });
                 setFreightTool(null);
               }} />}
+          {showRulesModal && <ModeGuideModal mode={freightGame ? 'logistics' : 'classic'} onClose={() => setShowRulesModal(false)} />}
           <GameOverModal gameState={gameState} myPlayerId={myPlayerId} onRestart={leaveRoom} />
         </main>
       )}

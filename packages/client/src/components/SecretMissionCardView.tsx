@@ -1,5 +1,6 @@
 import { Check, CheckCircle2, ChevronDown, ChevronRight, MapPin, Target } from 'lucide-react';
 import { BOARD_TILES, GREEN_FLEET_COST, type GameState, type MissionProgress, type Player } from '@one-monopoly/shared';
+import { useI18n } from '../i18n/I18nContext.js';
 import './secret-mission.css';
 
 interface Props {
@@ -32,6 +33,8 @@ function objectiveHint(objective: MissionProgress['objectives'][number], state: 
 }
 
 export function SecretMissionCardView({ gameState, player, progress, onInspectTile, showTargets, onToggleTargets }: Props) {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const mission = player.secretMission;
   if (!mission) return null;
 
@@ -41,20 +44,20 @@ export function SecretMissionCardView({ gameState, player, progress, onInspectTi
   const hasMapTargets = progress.objectives.some(objective => !objective.achieved && objective.tileId !== undefined);
 
   return (
-    <section className="mission-tracker" aria-label="Hợp đồng bí mật" data-completed={completed}>
+    <section className="mission-tracker" aria-label={isVi ? 'Hợp đồng bí mật' : 'Secret Mission'} data-completed={completed}>
       <details>
         <summary>
           <span className="mission-tracker-heading">
             <span className="mission-tracker-label">
               {completed ? <CheckCircle2 size={15} aria-hidden="true" /> : <Target size={15} aria-hidden="true" />}
-              {completed ? 'Đã nhận thưởng' : 'Hợp đồng bí mật'}
+              {completed ? (isVi ? 'Đã nhận thưởng' : 'Claimed') : (isVi ? 'Hợp đồng bí mật' : 'Secret Mission')}
             </span>
             <span className="mission-tracker-reward" aria-label={`Thưởng ${mission.reward} triệu USD`}>+${mission.reward}M</span>
           </span>
           <span className="mission-tracker-title">{title}<ChevronDown size={16} aria-hidden="true" /></span>
           <span className="mission-tracker-progress">
             <progress aria-label="Tiến độ hợp đồng" value={current} max={progress.target} />
-            <span>{current}/{progress.target} mục tiêu</span>
+            <span>{current}/{progress.target} {isVi ? 'mục tiêu' : 'objectives'}</span>
           </span>
         </summary>
         <div className="mission-tracker-details">
@@ -88,10 +91,10 @@ export function SecretMissionCardView({ gameState, player, progress, onInspectTi
               </ul>
               {(hasMapTargets || showTargets) && (
                 <button type="button" className="mission-map-toggle" aria-pressed={showTargets} onClick={onToggleTargets}>
-                  <MapPin size={15} aria-hidden="true" /> Đánh dấu trên bàn cờ
+                  <MapPin size={15} aria-hidden="true" /> {isVi ? 'Đánh dấu trên bàn cờ' : 'Highlight on Board'}
                 </button>
               )}
-              <p className="mission-tracker-payout">Thưởng tự động khi hoàn thành.</p>
+              <p className="mission-tracker-payout">{isVi ? 'Thưởng tự động khi hoàn thành.' : 'Reward automatically credited upon completion.'}</p>
             </>
           )}
         </div>

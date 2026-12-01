@@ -42,9 +42,9 @@ const Die3D: React.FC<DieProps> = ({ value, isRolling, theme }) => {
   const topBg = isMagenta
     ? 'bg-gradient-to-br from-[#FF1A8C] via-[#E1007A] to-[#B80063]'
     : 'bg-gradient-to-br from-[#1E293B] via-[#0F172A] to-[#020617]';
-  const frontBg = isMagenta ? 'bg-[#A8005A]' : 'bg-[#0B1120]';
-  const rightBg = isMagenta ? 'bg-[#8F004D]' : 'bg-[#030712]';
-  const leftBg = isMagenta ? 'bg-[#C20068]' : 'bg-[#1E293B]';
+  const frontBg = isMagenta ? 'bg-[#7A0042]' : 'bg-[#060b14]';
+  const rightBg = isMagenta ? 'bg-[#5C0032]' : 'bg-[#02040a]';
+  const leftBg = isMagenta ? 'bg-[#8F004D]' : 'bg-[#0e1726]';
 
   // Số hiển thị trên các mặt lân cận
   const frontValue = value === 6 ? 2 : value + 1;
@@ -68,7 +68,7 @@ const Die3D: React.FC<DieProps> = ({ value, isRolling, theme }) => {
                 scale: [1, 1.15, 1, 1.05, 1],
               }
             : {
-                rotateX: -24,
+                rotateX: -26,
                 rotateY: 28,
                 rotateZ: 0,
                 y: 0,
@@ -82,41 +82,42 @@ const Die3D: React.FC<DieProps> = ({ value, isRolling, theme }) => {
             : { duration: 0.15, ease: 'easeOut' }
         }
       >
-        {/* MẶT TRÊN (TOP FACE - Hiển thị giá trị xúc xắc chính xác) */}
+        {/* MẶT TRÊN (TOP FACE - Hiển thị giá trị xúc xắc chính xác của lượt gieo) */}
         <div
-          className={`absolute inset-0 rounded-xl border border-white/40 shadow-inner flex items-center justify-center ${topBg}`}
+          className={`absolute inset-0 rounded-[4px] flex items-center justify-center ${topBg} ${
+            !isRolling ? 'border-2 border-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.5)]' : 'border border-white/40'
+          }`}
           style={{
             transform: 'rotateX(90deg) translateZ(24px)',
-            boxShadow: 'inset 0 1px 3px rgba(255,255,255,0.6)',
           }}
         >
-          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/30 pointer-events-none rounded-xl" />
-          {renderPips(value)}
+          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/10 to-white/30 pointer-events-none rounded-[3px]" />
+          {renderPips(value, '#FFFFFF')}
         </div>
 
-        {/* MẶT TRƯỚC (FRONT FACE - Tạo độ dày khối nhìn từ góc người chơi) */}
+        {/* MẶT TRƯỚC (FRONT FACE - Nhìn xiên từ dưới lên, làm mờ pips để không nhầm với mặt trên) */}
         <div
-          className={`absolute inset-0 rounded-xl border border-black/20 flex items-center justify-center ${frontBg}`}
+          className={`absolute inset-0 rounded-[4px] border border-black/40 flex items-center justify-center ${frontBg}`}
           style={{
             transform: 'rotateX(0deg) translateZ(24px)',
           }}
         >
-          {renderPips(frontValue, 'rgba(255,255,255,0.75)')}
+          {renderPips(frontValue, 'rgba(255,255,255,0.4)')}
         </div>
 
-        {/* MẶT PHẢI (RIGHT FACE - Tạo góc nhìn 3D Isometric chuẩn) */}
+        {/* MẶT PHẢI (RIGHT FACE - Nhìn xiên từ cạnh, làm mờ pips) */}
         <div
-          className={`absolute inset-0 rounded-xl border border-black/30 flex items-center justify-center ${rightBg}`}
+          className={`absolute inset-0 rounded-[4px] border border-black/50 flex items-center justify-center ${rightBg}`}
           style={{
             transform: 'rotateY(90deg) translateZ(24px)',
           }}
         >
-          {renderPips(rightValue, 'rgba(255,255,255,0.6)')}
+          {renderPips(rightValue, 'rgba(255,255,255,0.3)')}
         </div>
 
         {/* MẶT TRÁI (LEFT FACE) */}
         <div
-          className={`absolute inset-0 rounded-xl border border-black/20 ${leftBg}`}
+          className={`absolute inset-0 rounded-[4px] border border-black/40 ${leftBg}`}
           style={{
             transform: 'rotateY(-90deg) translateZ(24px)',
           }}
@@ -124,7 +125,7 @@ const Die3D: React.FC<DieProps> = ({ value, isRolling, theme }) => {
 
         {/* MẶT ĐÁY (BOTTOM FACE) */}
         <div
-          className="absolute inset-0 rounded-xl bg-black/60"
+          className="absolute inset-0 rounded-[4px] bg-black/80"
           style={{
             transform: 'rotateX(-90deg) translateZ(24px)',
           }}
@@ -149,7 +150,7 @@ export const DiceView: React.FC<Props> = ({ dice, isRolling = false, hasRolled =
 
   return (
     <div
-      className="flex flex-col items-center gap-3 select-none"
+      className="flex flex-col items-center gap-2 select-none"
       style={{ transformStyle: 'preserve-3d' }}
     >
       <div
@@ -161,6 +162,16 @@ export const DiceView: React.FC<Props> = ({ dice, isRolling = false, hasRolled =
         <Die value={d1} isRolling={isRolling} theme="magenta" />
         <Die value={d2} isRolling={isRolling} theme="navy" />
       </div>
+
+      {/* Hiển thị số nút rõ ràng khi đã gieo xong */}
+      {!isRolling && hasRolled && (
+        <span
+          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100/90 text-amber-950 border border-amber-400/80 shadow-xs tracking-wider"
+          style={{ transform: is3D ? 'translateZ(15px)' : undefined }}
+        >
+          🎲 {d1} + {d2} = <strong>{d1 + d2}</strong>
+        </span>
+      )}
 
       {/* Thông báo đổ đôi */}
       {isDouble && !isRolling && hasRolled && (

@@ -138,14 +138,14 @@ export const TileView: React.FC<Props> = ({
   const isFreshClaim = owner && claim?.tileId === tile.id && claim.playerId === owner.id;
   const TileSymbol = tileSymbols[tile.type] ?? Waves;
 
-  // Format Container & ONE Innovation badge
+  // Format Container & ONE Innovation badge (in 3D mode, true 6-face ContainerStack3D renders on the board)
   const renderContainers = () => {
     if (!property || property.containerLevel <= 0) return null;
+    if (is3D) return null;
 
     if (property.containerLevel === 5) {
       return (
-        <span className="flex items-center gap-0.5 bg-gradient-to-r from-pink-600 to-[#E1007A] text-white px-1 py-0.2 rounded text-[7px] font-black shadow-xs whitespace-nowrap">
-          <span>🛳️</span>
+        <span className="flex items-center gap-0.5 bg-gradient-to-r from-[#ff47ab] to-[#E1007A] text-white px-1 py-0.2 rounded-[2px] border border-[#870048] text-[7px] font-black shadow-xs whitespace-nowrap">
           <span>24K</span>
           {property.hasGreenFleet && <span className="text-emerald-300">🌱</span>}
         </span>
@@ -157,7 +157,10 @@ export const TileView: React.FC<Props> = ({
         {Array.from({ length: property.containerLevel }).map((_, i) => (
           <span
             key={i}
-            className="w-2.5 h-1.5 rounded-[1px] bg-[#E1007A] border border-white"
+            className="w-3 h-2 rounded-[1px] bg-[#E1007A] border border-[#870048] shadow-[0_1px_1px_rgba(0,0,0,0.3)]"
+            style={{
+              backgroundImage: 'repeating-linear-gradient(90deg, rgba(60,0,30,0.35) 0 1px, transparent 1px 2.5px)',
+            }}
             title={`Lô Container ${i + 1}`}
           />
         ))}

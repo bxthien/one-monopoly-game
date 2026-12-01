@@ -5,6 +5,7 @@ import {
   type GameAction, type GameState, type TradeOffer,
 } from '@one-monopoly/shared';
 import { BoardDialog } from './BoardDialog.js';
+import { useI18n } from '../i18n/I18nContext.js';
 import './trade-desk.css';
 
 interface Props {
@@ -161,36 +162,38 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
     }, finish);
   }
 
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const settlementOpen = canSettleTrade(gameState);
   const playerName = (id: string) => gameState.players.find(player => player.id === id)?.name;
   return (
     <BoardDialog labelledBy={titleId} onClose={onClose}>
       <div className="chart-dialog-sheet trade-desk">
-        <button type="button" className="chart-dialog-close" aria-label="Đóng giao dịch tài sản" onClick={onClose}><X aria-hidden="true" /></button>
+        <button type="button" className="chart-dialog-close" aria-label={isVi ? 'Đóng giao dịch tài sản' : 'Close Asset Trading'} onClick={onClose}><X aria-hidden="true" /></button>
         <header className="trade-desk-heading">
           <ArrowLeftRight size={22} aria-hidden="true" />
-          <h2 id={titleId} className="chart-dialog-title">Giao dịch tài sản</h2>
+          <h2 id={titleId} className="chart-dialog-title">{isVi ? 'Giao dịch tài sản' : 'Asset Trading'}</h2>
         </header>
-        <div className="trade-desk-nav" role="group" aria-label="Nội dung giao dịch">
-          <button type="button" aria-pressed={mode === 'browse'} onClick={() => setMode('browse')}>Tìm mua</button>
-          <button type="button" aria-pressed={mode === 'offers'} onClick={() => setMode('offers')}>Đề nghị <span>{offerCount}</span></button>
+        <div className="trade-desk-nav" role="group" aria-label={isVi ? 'Nội dung giao dịch' : 'Trading tabs'}>
+          <button type="button" aria-pressed={mode === 'browse'} onClick={() => setMode('browse')}>{isVi ? 'Tìm mua' : 'Browse Assets'}</button>
+          <button type="button" aria-pressed={mode === 'offers'} onClick={() => setMode('offers')}>{isVi ? 'Đề nghị' : 'Offers'} <span>{offerCount}</span></button>
         </div>
         {decisionChanged && decision && (
           <div className="trade-board-prompt">
             <p role="status">{boardPrompts[decision]}</p>
-            <button type="button" className="chart-button chart-button-navy" onClick={onClose}>Về bàn cờ</button>
+            <button type="button" className="chart-button chart-button-navy" onClick={onClose}>{isVi ? 'Về bàn cờ' : 'Back to Board'}</button>
           </div>
         )}
         <div className="trade-desk-notice" role="status">{notice}</div>
         {!settlementOpen && (mode === 'browse' || incoming.length > 0) && (
-          <p className="trade-desk-guidance">Đề nghị có thể được chấp nhận sau khi đấu giá hoặc quyết định đang chờ trên bàn cờ kết thúc.</p>
+          <p className="trade-desk-guidance">{isVi ? 'Đề nghị có thể được chấp nhận sau khi đấu giá hoặc quyết định đang chờ trên bàn cờ kết thúc.' : 'Offers can be accepted once the pending auction or board decision completes.'}</p>
         )}
         <section className="trade-desk-browse" hidden={mode !== 'browse'}>
           {options.length === 0 ? (
-            <p className="chart-dialog-copy">Chưa có tài sản nào của người chơi khác để hỏi mua.</p>
+            <p className="chart-dialog-copy">{isVi ? 'Chưa có tài sản nào của người chơi khác để hỏi mua.' : 'No rival properties available to bid on yet.'}</p>
           ) : (
             <>
-              <label htmlFor={selectId}>Tài sản muốn mua</label>
+              <label htmlFor={selectId}>{isVi ? 'Tài sản muốn mua' : 'Select Asset to Buy'}</label>
               <select id={selectId} value={selected?.tile.id ?? ''} onChange={event => setChoice(Number(event.target.value))}>
                 {!selected && <option value="" disabled>Chọn tài sản khác</option>}
                 {options.map(option => (

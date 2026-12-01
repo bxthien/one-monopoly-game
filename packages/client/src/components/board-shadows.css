@@ -24,11 +24,13 @@
   box-shadow: calc(var(--ground-x) * .7) calc(var(--ground-y) * .7) var(--penumbra) var(--cast-ink);
 }
 
-.chart-slab .chart-model-pawn { --pawn-reach: 1.15; }
-.chart-slab .chart-model-pawn[data-tall] { --pawn-reach: 1.65; }
+.chart-slab .chart-model-pawn { --pawn-reach: 1.55; }
+.chart-slab .chart-model-pawn[data-tall] { --pawn-reach: 2.1; }
 .chart-slab .chart-model-pawn::before {
-  box-shadow: calc(var(--screen-cast-x) * var(--pawn-reach)) calc(var(--screen-cast-y) * var(--pawn-reach))
-    var(--penumbra) 1px var(--cast-ink);
+  box-shadow:
+    0 2px 4px 1px rgba(10, 24, 28, 0.55),
+    calc(var(--screen-cast-x) * var(--pawn-reach)) calc(var(--screen-cast-y) * var(--pawn-reach))
+    calc(var(--penumbra) + 2px) 2px var(--cast-ink);
 }
 .chart-slab .chart-model-pawn .token-model > img { filter: brightness(var(--model-exposure, 1)); }
 

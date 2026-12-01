@@ -247,7 +247,7 @@
   letter-spacing: .06em;
   text-transform: uppercase;
 }
-.chart-rent-schedule th, .chart-rent-schedule td { padding: 7px 9px; border-bottom: 1px solid #ccd1be; }
+.chart-rent-schedule th, .chart-rent-schedule td { padding: 5px 9px; border-bottom: 1px solid #ccd1be; }
 .chart-rent-schedule th { text-align: left; font-weight: 550; }
 .chart-rent-schedule td {
   font-family: var(--action-number);
@@ -256,7 +256,22 @@
   text-align: right;
 }
 .chart-rent-schedule tr:nth-child(even) { background: #f1f1e2; }
-.chart-manifest-actions { display: grid; gap: 7px; }
+.chart-manifest-actions {
+  display: grid;
+  gap: 7px;
+  position: sticky;
+  bottom: 0;
+  background: var(--action-paper);
+  padding: 8px 0 2px;
+  margin-bottom: -4px;
+  border-top: 1px solid #d5d7c4;
+}
+@media (max-height: 860px) {
+  .chart-dialog-sheet.chart-manifest { gap: 10px; padding: 16px 20px; }
+  .chart-manifest-heading { gap: 4px; padding: 0 24px 8px 0; }
+  .chart-rent-schedule caption { padding: 5px 8px; font-size: 11px; }
+  .chart-rent-schedule th, .chart-rent-schedule td { padding: 4px 8px; font-size: 12px; }
+}
 
 .chart-event-sheet, .chart-winner-sheet { padding-top: 27px; }
 .chart-event-sheet .chart-dialog-kicker, .chart-winner-sheet .chart-dialog-kicker { color: var(--action-muted); }

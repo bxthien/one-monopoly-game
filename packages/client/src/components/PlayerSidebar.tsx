@@ -14,6 +14,7 @@ interface Props {
   gameState: GameState;
   myPlayerId: string | null;
   turnTimer: { seconds: number; playerId: string } | null;
+  isPawnMoving?: boolean;
   reactions: ReactionEvent[];
   rentReceipts: Record<number, RentReceipt>;
   pendingRent: Record<number, RentReceipt>;
@@ -35,7 +36,7 @@ function playerRent(receipts: Record<number, RentReceipt>, playerId: string): nu
   return total;
 }
 
-export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTimer, onOfferForTile, rentReceipts, pendingRent, reactions }) => {
+export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTimer, isPawnMoving = false, onOfferForTile, rentReceipts, pendingRent, reactions }) => {
   const { t, lang } = useI18n();
   const active = gameState.players[gameState.activePlayerIndex];
   const [portfolioId, setPortfolioId] = useState<string | null>(null);
@@ -46,19 +47,23 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
   const bidder = gameState.auction && gameState.players.find(player => player.id === gameState.auction?.bidderId);
   const acting = bidder ?? active;
   const isMyTurn = myPlayerId === acting.id;
+  const isVi = lang === 'vi';
   return (
-    <section className="table-scoreboard" aria-label="Đội tàu">
+    <section className="table-scoreboard" aria-label={isVi ? 'Đội tàu' : 'Fleet Scoreboard'}>
       <div className="chart-turn">
         <div className="chart-turn-line">
-          <span>{bidder ? <Gavel size={14} /> : <Anchor size={14} />}{bidder ? 'Lượt trả giá' : finalRound ? 'Vòng cuối' : 'Đang đến lượt'}</span>
-          {turnTimer?.playerId === acting.id && (
-            <time aria-label={`Còn ${turnTimer.seconds} giây`}><Timer size={14} />{turnTimer.seconds}s</time>
+          <span>{bidder ? <Gavel size={14} /> : <Anchor size={14} />}{bidder ? (isVi ? 'Lượt trả giá' : 'Auction Turn') : finalRound ? (isVi ? 'Vòng cuối' : 'Final Round') : (isVi ? 'Đang đến lượt' : 'Active Turn')}</span>
+          {turnTimer && turnTimer.playerId === acting.id && turnTimer.seconds > 0 && (
+            <time aria-label={isVi ? `Còn ${turnTimer.seconds} giây` : `${turnTimer.seconds}s remaining`}><Timer size={14} />{turnTimer.seconds}s</time>
           )}
         </div>
-        <h2>{isMyTurn ? 'Lượt của bạn' : acting.name}</h2>
+        <h2>{isMyTurn ? (isVi ? 'Lượt của bạn' : 'Your Turn') : acting.name}</h2>
       </div>
       <div className="chart-fleet">
-        <div className="chart-fleet-title"><h2>Đội tàu</h2><span>{freight ? 'Chuyến giao · Tiền cước' : 'Số dư · Tài sản'}</span></div>
+        <div className="chart-fleet-title">
+          <h2>{isVi ? 'Đội tàu' : 'Fleet'}</h2>
+          <span>{freight ? (isVi ? 'Chuyến giao · Tiền cước' : 'Deliveries · Earnings') : (isVi ? 'Số dư · Tài sản' : 'Balance · Assets')}</span>
+        </div>
         <ul className="table-players">
           {gameState.players.map(player => {
             const token = TOKEN_CONFIG[player.token];
@@ -67,7 +72,7 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
               <span className="chart-player-name fleet-captain">
                 <span className="fleet-captain-label">
                   {player.name}
-                  {player.id === myPlayerId && <small>{lang === 'vi' ? 'Bạn' : 'You'}</small>}
+                  {player.id === myPlayerId && <small>{isVi ? 'Bạn' : 'You'}</small>}
                   {player.customsClearancePasses > 0 && (
                     <span
                       className="inline-flex items-center gap-0.5 px-1 py-0.2 ml-1 rounded text-[10px] font-extrabold bg-amber-400 text-slate-950 shadow-xs border border-amber-500/50"
@@ -91,19 +96,24 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
                     <summary>
                       <span className="chart-token" style={{ borderColor: token.color }} aria-hidden="true">{token.emoji}</span>
                       {captainLabel}
-                      <strong className="freight-progress"><span className="sr-only">Đã giao </span>{delivered}/{LOGISTICS_DELIVERY_TARGET}<span className="sr-only"> chuyến</span></strong>
-                      <span className="freight-location"><Anchor size={12} aria-hidden="true" />{harborName(player.position)}</span>
-                      <span className="freight-earnings"><span className="sr-only">Tiền cước </span>${earnings.toLocaleString('en-US')}M</span>
+                      <strong className="freight-progress"><span className="sr-only">{isVi ? 'Đã giao ' : 'Delivered '}</span>{delivered}/{LOGISTICS_DELIVERY_TARGET}<span className="sr-only">{isVi ? ' chuyến' : ' voyages'}</span></strong>
+                      <span className="freight-location">
+                        <Anchor size={12} aria-hidden="true" />
+                        {isPawnMoving && player.id === active.id
+                          ? (isVi ? 'Đang hành trình…' : 'Underway…')
+                          : harborName(player.position)}
+                      </span>
+                      <span className="freight-earnings"><span className="sr-only">{isVi ? 'Tiền cước ' : 'Earnings '}</span>${earnings.toLocaleString('en-US')}M</span>
                       <ChevronRight className="freight-disclose" aria-hidden="true" />
                     </summary>
                     <div className="freight-manifest">
                       {cargo ? (
                         <>
-                          <strong>{cargo.reeferDueRound !== undefined ? '❄ Container lạnh' : cargo.kind === 'laden' ? 'Container hàng' : 'Điều chuyển vỏ rỗng'}</strong>
-                          <p>{harborName(cargo.originTileId)} <span aria-hidden="true">→</span><span className="sr-only">đến </span> {harborName(cargo.destinationTileId)}</p>
-                          <small>Mã đặt chỗ {cargo.bookingId}</small>
+                          <strong>{cargo.reeferDueRound !== undefined ? (isVi ? '❄ Container lạnh' : '❄ Reefer Container') : cargo.kind === 'laden' ? (isVi ? 'Container hàng' : 'Laden Cargo') : (isVi ? 'Điều chuyển vỏ rỗng' : 'Empty Repositioning')}</strong>
+                          <p>{harborName(cargo.originTileId)} <span aria-hidden="true">→</span><span className="sr-only">{isVi ? 'đến ' : 'to '}</span> {harborName(cargo.destinationTileId)}</p>
+                          <small>{isVi ? 'Mã đặt chỗ' : 'Booking ID'} {cargo.bookingId}</small>
                         </>
-                      ) : <p>Chưa nhận chuyến hàng.</p>}
+                      ) : <p>{isVi ? 'Chưa nhận chuyến hàng.' : 'No cargo booked yet.'}</p>}
                     </div>
                   </details>
                 </li>
@@ -116,26 +126,26 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
             return (
               <li key={player.id} className={`table-player${rentClass}`} aria-current={player.id === acting.id ? 'step' : undefined}>
                 <button type="button" className="fleet-portfolio-open" onClick={() => setPortfolioId(player.id)}
-                  aria-haspopup="dialog" aria-label={`Xem tài sản của ${player.name}, ${count} tài sản, ${player.isBankrupt ? 'phá sản' : `số dư $${balance}M`}`}>
+                  aria-haspopup="dialog" aria-label={isVi ? `Xem tài sản của ${player.name}, ${count} tài sản, ${player.isBankrupt ? 'phá sản' : `số dư $${balance}M`}` : `View assets of ${player.name}, ${count} properties, ${player.isBankrupt ? 'bankrupt' : `balance $${balance}M`}`}>
                   <span className="chart-token" style={{ borderColor: token.color }} title={token.label} aria-hidden="true">{token.emoji}</span>
                   {captainLabel}
                   <span className="fleet-balance">
-                    <strong className="chart-balance">{player.isBankrupt ? 'Phá sản' : `$${balance.toLocaleString('en-US')}M`}</strong>
+                    <strong className="chart-balance">{player.isBankrupt ? (isVi ? 'Phá sản' : 'Bankrupt') : `$${balance.toLocaleString('en-US')}M`}</strong>
                     {delta !== 0 && <span key={delta} className={`chart-delta-tag ${delta > 0 ? 'chart-delta-positive' : 'chart-delta-negative'}`}>
                       {delta > 0 ? '+' : '−'}${Math.abs(delta)}M
                     </span>}
                   </span>
-                  <span className="fleet-asset-count" title={`${count} tài sản`}><BriefcaseBusiness aria-hidden="true" />{count}</span>
+                  <span className="fleet-asset-count" title={`${count} ${isVi ? 'tài sản' : 'properties'}`}><BriefcaseBusiness aria-hidden="true" />{count}</span>
                   <ChevronRight className="fleet-open-arrow" aria-hidden="true" />
                 </button>
               </li>
             );
           })}
         </ul>
-        <div className="sr-only" role="log" aria-label="Biểu cảm của đội tàu" aria-relevant="additions">
+        <div className="sr-only" role="log" aria-label={isVi ? 'Biểu cảm của đội tàu' : 'Fleet reactions'} aria-relevant="additions">
           {reactions.map(reaction => {
             const sender = gameState.players.find(player => player.id === reaction.playerId);
-            return sender && <p key={reaction.id}>{sender.name} gửi {cabinReactions.get(reaction.emoji)}.</p>;
+            return sender && <p key={reaction.id}>{sender.name} {isVi ? 'gửi' : 'sent'} {cabinReactions.get(reaction.emoji)}.</p>;
           })}
         </div>
       </div>

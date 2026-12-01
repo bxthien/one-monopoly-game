@@ -1,7 +1,7 @@
 .world-port-atlas {
   position: absolute;
   inset: 0;
-  z-index: 12;
+  z-index: 48;
   display: grid;
   place-items: center;
   transform-style: preserve-3d;

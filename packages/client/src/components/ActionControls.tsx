@@ -28,6 +28,7 @@ export const ActionControls: React.FC<Props> = ({
   onHighlightTile,
 }) => {
   const { t, lang } = useI18n();
+  const isVi = lang === 'vi';
   const activePlayer = gameState.players[gameState.activePlayerIndex];
   const isMyTurn = activePlayer.id === myPlayerId;
   const currentTile = BOARD_TILES[activePlayer.position];
@@ -157,14 +158,14 @@ export const ActionControls: React.FC<Props> = ({
     const canShop = myPlayerId && BOARD_TILES.some(tile => !getTradeRestriction(gameState, myPlayerId, tile.id));
     const shopButton = (hasOffers || canShop) && (
       <button className="chart-button chart-button-navy" type="button" onClick={onOpenTrades}>
-        <Handshake aria-hidden="true" />{hasOffers ? 'Xem đề nghị giao dịch' : 'Tìm tài sản để mua'}
+        <Handshake aria-hidden="true" />{hasOffers ? (isVi ? 'Xem đề nghị giao dịch' : 'View Trade Offers') : (isVi ? 'Tìm tài sản để mua' : 'Browse Properties')}
       </button>
     );
     if (debtPanel) return <>{debtPanel}{shopButton}</>;
     return (
       <div className="chart-action-panel">
         <p role="status" className="chart-waiting-turn"><Flag size={18} aria-hidden="true" />
-          <span>Đang chờ <strong>{activePlayer.name}</strong> thực hiện lượt...</span></p>
+          <span>{isVi ? <>Đang chờ <strong>{activePlayer.name}</strong> thực hiện lượt...</> : <>Waiting for <strong>{activePlayer.name}</strong> to take their turn...</>}</span></p>
         {shopButton}
       </div>
     );
@@ -224,7 +225,7 @@ export const ActionControls: React.FC<Props> = ({
       <section className="chart-action-panel">
         <div className="chart-action-offer">
           <div>
-            <p className="chart-action-copy">CƠ HỘI ĐẦU TƯ</p>
+            <p className="chart-action-copy">{isVi ? 'CƠ HỘI ĐẦU TƯ' : 'INVESTMENT OPPORTUNITY'}</p>
             <h3 className="chart-action-title">
               {currentTile.name} ({currentTile.code})
             </h3>
@@ -232,7 +233,7 @@ export const ActionControls: React.FC<Props> = ({
           <div className="chart-action-price">${price}M</div>
         </div>
 
-        <p className="chart-action-copy">Nếu bạn không mua, tài sản sẽ được đưa ra đấu giá.</p>
+        <p className="chart-action-copy">{isVi ? 'Nếu bạn không mua, tài sản sẽ được đưa ra đấu giá.' : 'If you pass, the property will go to public auction.'}</p>
         <div className="chart-action-row">
           <button
             type="button"
@@ -240,14 +241,14 @@ export const ActionControls: React.FC<Props> = ({
             disabled={!canAfford}
             className="chart-button chart-button-primary"
           >
-            <Check size={18} aria-hidden="true" /> Mua ngay
+            <Check size={18} aria-hidden="true" /> {isVi ? 'Mua ngay' : 'Buy Now'}
           </button>
           <button
             type="button"
             onClick={() => onAction({ type: 'SKIP_BUY' })}
             className="chart-button"
           >
-            <Gavel size={18} aria-hidden="true" /> Mở đấu giá
+            <Gavel size={18} aria-hidden="true" /> {isVi ? 'Mở đấu giá' : 'Pass to Auction'}
           </button>
         </div>
       </section>
@@ -359,10 +360,12 @@ export const ActionControls: React.FC<Props> = ({
         <button
           onClick={() => onAction({ type: 'ROLL_DICE' })}
           disabled={isRolling}
+          title={isVi ? 'Lắc xúc xắc [Phím Space]' : 'Roll Dice [Space]'}
           className="chart-button chart-button-primary chart-button-wide"
         >
           <Dices size={18} aria-hidden="true" />
-          {isRolling ? 'ĐANG LẮC XÚC XẮC...' : 'LẮC XÚC XẮC!'}
+          <span>{isRolling ? (isVi ? 'ĐANG LẮC XÚC XẮC...' : 'ROLLING DICE...') : (isVi ? 'LẮC XÚC XẮC!' : 'ROLL DICE!')}</span>
+          {!isRolling && <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/20 border border-white/30 leading-none">Space</kbd>}
         </button>
       </>
     );
@@ -373,9 +376,12 @@ export const ActionControls: React.FC<Props> = ({
       {dockedUpgradeControls}
       <button
         onClick={() => onAction({ type: 'END_TURN' })}
+        title={isVi ? 'Kết thúc lượt [Phím Space]' : 'End Turn [Space]'}
         className="chart-button chart-button-navy chart-button-wide"
       >
-        <Flag size={18} aria-hidden="true" /> KẾT THÚC LƯỢT
+        <Flag size={18} aria-hidden="true" />
+        <span>{isVi ? 'KẾT THÚC LƯỢT' : 'END TURN'}</span>
+        <kbd className="hidden sm:inline-block ml-1 px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/15 border border-white/25 leading-none">Space</kbd>
       </button>
     </>
   );

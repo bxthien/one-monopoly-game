@@ -1,11 +1,11 @@
 // Bearings are measured on the printed chart, clockwise from east.
 const watches = [
-  { phase: 'dawn',     body: 'sun',  label: 'Bình minh', bearing: -20,  length: 10 },
-  { phase: 'day',      body: 'sun',  label: 'Giữa trưa', bearing: -90,  length: 3 },
-  { phase: 'dusk',     body: 'sun',  label: 'Hoàng hôn', bearing: -160, length: 10 },
-  { phase: 'moonrise', body: 'moon', label: 'Trăng mọc', bearing: -24,  length: 7 },
-  { phase: 'midnight', body: 'moon', label: 'Nửa đêm',   bearing: -90,  length: 2.5 },
-  { phase: 'moonset',  body: 'moon', label: 'Trăng lặn', bearing: -156, length: 7 },
+  { phase: 'dawn',     body: 'sun',  label: 'Bình minh', labelEn: 'Dawn', bearing: -20,  length: 10 },
+  { phase: 'day',      body: 'sun',  label: 'Giữa trưa', labelEn: 'Midday', bearing: -90,  length: 3 },
+  { phase: 'dusk',     body: 'sun',  label: 'Hoàng hôn', labelEn: 'Dusk', bearing: -160, length: 10 },
+  { phase: 'moonrise', body: 'moon', label: 'Trăng mọc', labelEn: 'Moonrise', bearing: -24,  length: 7 },
+  { phase: 'midnight', body: 'moon', label: 'Nửa đêm',   labelEn: 'Midnight', bearing: -90,  length: 2.5 },
+  { phase: 'moonset',  body: 'moon', label: 'Trăng lặn', labelEn: 'Moonset', bearing: -156, length: 7 },
 ] as const;
 
 // A separate eleven-turn weather cycle lets showers pass under every sun and moon phase.
@@ -39,6 +39,7 @@ export function getBoardLighting({ turnCount, activePlayerIndex, playerCount, st
     phase: watch.phase,
     body: watch.body,
     label: watch.label,
+    labelEn: watch.labelEn,
     weather,
     sourceX, sourceY,
     shadowX: -sourceX * length,

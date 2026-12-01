@@ -300,5 +300,20 @@ export function useBoardPlayback(initialState: GameState, subscribe: SubscribeBo
     });
   }, []);
 
-  return { tracks, claims, rentReceipts, pendingRentReceipts, advance, atlas, showPort, closeAtlas, portDischarge, portLoad };
+  const skipTravel = useCallback((playerId?: string) => {
+    setTracks((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [id, track] of Object.entries(prev)) {
+        if ((!playerId || id === playerId) && track.frames.length > 0) {
+          const finalFrame = track.frames[track.frames.length - 1];
+          next[id] = { settled: finalFrame, frames: [] };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  return { tracks, claims, rentReceipts, pendingRentReceipts, advance, skipTravel, atlas, showPort, closeAtlas, portDischarge, portLoad };
 }

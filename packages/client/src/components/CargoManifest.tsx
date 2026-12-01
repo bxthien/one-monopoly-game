@@ -24,6 +24,7 @@ import { StreetTurnOption } from './StreetTurnOption.js';
 import { WaybillAmendment } from './WaybillAmendment.js';
 import { WatchPlanCard } from './WatchPlanCard.js';
 import { useWatchPlan } from '../hooks/useWatchPlan.js';
+import { useI18n } from '../i18n/I18nContext.js';
 
 interface DeskProps {
   gameState: GameState;
@@ -31,6 +32,7 @@ interface DeskProps {
   is3D: boolean;
   onOpenFeederChart: (captainId: string, originTileId: number) => void;
   remainingSeconds?: number;
+  isPawnMoving?: boolean;
   onAction: (action: GameAction, onFailure?: () => void, onSuccess?: () => void) => void;
 }
 
@@ -140,7 +142,9 @@ function CargoTicket({ state, player }: { state: GameState; player: Player }) {
   </div>;
 }
 
-function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, onAction, onOpenFeederChart, player, ...planning }: DeskProps & DraftControls & { player: Player }) {
+function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMoving, onAction, onOpenFeederChart, player, ...planning }: DeskProps & DraftControls & { player: Player }) {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const [busy, setBusy] = useState(false);
   const [receiptBooking, setReceiptBooking] = useState<number | null>(null);
   const settlementRef = useRef<HTMLDivElement>(null);
@@ -148,7 +152,7 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, onAction, 
   const inFlight = useRef(false);
   const logistics = gameState.logistics!;
   const mine = player.id === myPlayerId;
-  const canAct = mine && !gameState.winnerId && !player.isBankrupt;
+  const canAct = mine && !gameState.winnerId && !player.isBankrupt && !isPawnMoving;
   const location = port(player.position);
   const stock = logistics.ports[player.position];
   const cargo = player.cargo;
@@ -182,33 +186,42 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, onAction, 
     if (action.type !== 'END_TURN' && cargo && !document.hidden) setReceiptBooking(cargo.bookingId);
     after?.();
   });
-  return <section className="freight-desk" aria-label="Điều độ vận tải" data-captain={player.id} data-berth={player.position}>
+  return <section className="freight-desk" aria-label={isVi ? 'Điều độ vận tải' : 'Logistics Dispatch'} data-captain={player.id} data-berth={player.position}>
     <header className="freight-desk-header">
-      <div><h2>Điều độ vận tải</h2><p>{finalRound
-        ? 'Vòng cuối · Nếu bằng số lô đã giao, cước cao hơn thắng.'
-        : `Giao ${LOGISTICS_DELIVERY_TARGET} container để mở vòng cuối.`}</p></div>
-      <span className="freight-progress"><Container aria-hidden="true" /><span className="sr-only">Đã giao </span>
-        {delivered > LOGISTICS_DELIVERY_TARGET ? `${delivered} lô` : `${delivered}/${LOGISTICS_DELIVERY_TARGET}`}</span>
+      <div><h2>{isVi ? 'Điều độ vận tải' : 'Logistics Dispatch'}</h2><p>{finalRound
+        ? (isVi ? 'Vòng cuối · Nếu bằng số lô đã giao, cước cao hơn thắng.' : 'Final Round · If deliveries are tied, highest earnings win.')
+        : (isVi ? `Giao ${LOGISTICS_DELIVERY_TARGET} container để mở vòng cuối.` : `Deliver ${LOGISTICS_DELIVERY_TARGET} containers to trigger final round.`)}</p></div>
+      <span className="freight-progress"><Container aria-hidden="true" /><span className="sr-only">{isVi ? 'Đã giao ' : 'Delivered '}</span>
+        {delivered > LOGISTICS_DELIVERY_TARGET ? (isVi ? `${delivered} lô` : `${delivered} shipments`) : `${delivered}/${LOGISTICS_DELIVERY_TARGET}`}</span>
     </header>
     <TenderDesk state={gameState} viewerId={myPlayerId} canAct={canAct} busy={busy} is3D={is3D} submit={submit} />
-    <div className="freight-berth"><MapPin aria-hidden="true" /><span>Bến hiện tại <strong>{location.name}</strong></span>
-      <span className="freight-port-code">{location.code}</span></div>
-    {stock && <Stock stock={stock} />}
+    <div className="freight-berth">
+      <MapPin aria-hidden="true" />
+      {isPawnMoving ? (
+        <span>{isVi ? 'Hành trình ' : 'Status '}<strong>{isVi ? 'Đang cập bến…' : 'Underway to berth…'}</strong></span>
+      ) : (
+        <>
+          <span>{isVi ? 'Bến hiện tại ' : 'Current Berth '}<strong>{location.name}</strong></span>
+          <span className="freight-port-code">{location.code}</span>
+        </>
+      )}
+    </div>
+    {!isPawnMoving && stock && <Stock stock={stock} />}
     <EarlyTruckDesk state={gameState} player={player} canAct={canAct} busy={busy} submit={submit} />
-    {cargo ? <CargoTicket state={gameState} player={player} /> : <p className="freight-empty"><Container aria-hidden="true" />Khoang tàu trống</p>}
+    {cargo ? <CargoTicket state={gameState} player={player} /> : <p className="freight-empty"><Container aria-hidden="true" />{isVi ? 'Khoang tàu trống' : 'Empty Cargo Hold'}</p>}
     {cargo && <ImportTruckDesk state={gameState} playerId={player.id} myPlayerId={myPlayerId} onAction={onAction} />}
     {canAct && (cargo ? <>
       {unload && <button ref={unloadRef} type="button" className="chart-button freight-handling" data-cargo-action="UNLOAD_CARGO" disabled={busy}
-        onClick={() => submit(unload.action)}><Truck aria-hidden="true" />Dỡ {cargo.kind === 'empty' ? 'container rỗng' : 'hàng lên xe'}{payable != null && <strong>+${payable}M</strong>}</button>}
+        onClick={() => submit(unload.action)}><Truck aria-hidden="true" />{isVi ? `Dỡ ${cargo.kind === 'empty' ? 'container rỗng' : 'hàng lên xe'}` : `Discharge ${cargo.kind === 'empty' ? 'Empty Container' : 'Laden Cargo'}`}{payable != null && <strong>+${payable}M</strong>}</button>}
       {dischargeBonus > 0 && (
-        <p className="freight-note freight-discharge-bonus">{tenderReceiver && 'Chủ hàng có chỗ nhận riêng. '}Tổng thu đã gồm ${dischargeBonus}M phụ phí hợp đồng.</p>
+        <p className="freight-note freight-discharge-bonus">{tenderReceiver && (isVi ? 'Chủ hàng có chỗ nhận riêng. ' : 'Shipper has designated private facility. ')}{isVi ? `Tổng thu đã gồm $${dischargeBonus}M phụ phí hợp đồng.` : `Total includes $${dischargeBonus}M contract bonus.`}</p>
       )}
       {unload && <StreetTurnOption state={gameState} playerId={player.id} placement="desk" busy={busy} onChoose={submitWithReceipt} />}
-      {target && !unload && <p className="freight-note">{cargo.kind === 'empty' ? 'Bến đã đủ vỏ rỗng.' : 'Bến đã hết xe chờ nhận hàng.'} Bạn có thể đổi cảng đích.</p>}
+      {target && !unload && <p className="freight-note">{isVi ? (cargo.kind === 'empty' ? 'Bến đã đủ vỏ rỗng.' : 'Bến đã hết xe chờ nhận hàng.') : (cargo.kind === 'empty' ? 'Berth has sufficient empty equipment.' : 'No appointment trucks available.')} {isVi ? 'Bạn có thể đổi cảng đích.' : 'You may change destination.'}</p>}
       <ChangeDestination key={cargo.bookingId} choices={getCargoRedirections(gameState, player.id)} booked={cargo}
         state={gameState} busy={busy} submit={submit} {...planning} />
     </> : <CargoBooking state={gameState} player={player} busy={busy} submit={submit} {...planning} />)}
-    {!!routes.length && <Sailing key={cargo?.destinationTileId ?? 'empty'} state={gameState} player={player}
+    {canAct && gameState.phase === 'AWAITING_SAIL' && !!routes.length && <Sailing key={cargo?.destinationTileId ?? 'empty'} state={gameState} player={player}
       routes={routes} busy={busy} submit={submit} />}
     {canAct && <FeederSailing key={player.position} state={gameState} captain={player} busy={busy} submit={submit}
       onOpenChart={() => onOpenFeederChart(player.id, player.position)} />}
@@ -217,7 +230,8 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, onAction, 
     </div>}
     {canAct && (gameState.phase === 'AWAITING_SAIL' || gameState.phase === 'END_OF_TURN') &&
       <FinalPortCallEnd state={gameState} playerId={player.id} remainingSeconds={remainingSeconds} busy={busy} submit={submitWithReceipt} />}
-    {!mine && !gameState.winnerId && <p className="freight-wait" role="status">Đang chờ {player.name} điều độ tàu.</p>}
+    {mine && isPawnMoving && <p className="freight-wait" role="status">{isVi ? 'Tàu đang di chuyển cập bến cảng…' : 'Vessel is underway to berth…'}</p>}
+    {!mine && !gameState.winnerId && <p className="freight-wait" role="status">{isVi ? `Đang chờ ${player.name} điều độ tàu.` : `Waiting for ${player.name} to dispatch vessel.`}</p>}
     <BackhaulDesk state={gameState} viewerId={myPlayerId} busy={busy} submit={submit} />
     {receipt && !showSettlement && <div className="freight-receipt-wrap"><p className="freight-receipt"><Check aria-hidden="true" /><span>Đã giao {receipt.reeferDueRound !== undefined ? 'hàng lạnh' : typeName(receipt.kind).toLocaleLowerCase('vi')} · {port(receipt.originTileId).name} → {port(receipt.tileId).name}</span><strong>Tổng +${getVoyagePayment(receipt)}M</strong></p>
       {receipt.streetTurn && <p className="freight-note" data-street-turn-summary>Đã chuyển thẳng vỏ để đóng thêm 1 lô hàng xuất tại {port(receipt.tileId).name}.</p>}
