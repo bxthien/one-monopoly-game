@@ -15,7 +15,7 @@ import type { RentReceipt } from './components/useBoardPlayback.js';
 import { useI18n } from './i18n/I18nContext.js';
 import { LanguageToggle } from './components/LanguageToggle.js';
 import { soundEngine } from './utils/soundEngine.js';
-import { AlertCircle, BookOpen, Box, CloudLightning, CloudRain, Compass, Gavel, Handshake, HelpCircle, LifeBuoy, LogOut, Map, MapPin, Moon, Radio, Route, Store, Sun, Truck, Volume2, VolumeX, X } from 'lucide-react';
+import { AlertCircle, BookOpen, Box, CloudLightning, CloudRain, Compass, Gavel, Handshake, HelpCircle, LifeBuoy, LogOut, Map, MapPin, MessageSquarePlus, Moon, Radio, Route, Store, Sun, Truck, Volume2, VolumeX, X } from 'lucide-react';
 
 const TradeDesk = lazy(() => import('./components/TradeDesk.js').then((m) => ({ default: m.TradeDesk })));
 const FreightDesk = lazy(() => import('./components/CargoManifest.js').then((m) => ({ default: m.FreightDesk })));
@@ -24,6 +24,8 @@ const VoyageLog = lazy(() => import('./components/VoyageLog.js').then((m) => ({ 
 const FeederChartDialog = lazy(() => import('./components/FeederChartDialog.js').then((m) => ({ default: m.FeederChartDialog })));
 const GameOverModal = lazy(() => import('./components/GameOverModal.js').then((m) => ({ default: m.GameOverModal })));
 const ModeGuideModal = lazy(() => import('./components/ModeGuideModal.js').then((m) => ({ default: m.ModeGuideModal })));
+
+const FEEDBACK_FORM_URL = 'https://docs.google.com/spreadsheets/d/1CvtYPhEX1A_rxVMK0k8vZ8sJh2dPFj9mtp7vxGrLQgo/edit?usp=sharing';
 
 const noticeIcons = { auction: Gavel, trade: Handshake, debt: LifeBuoy, freight: Truck };
 type BoardNotice = { type: keyof typeof noticeIcons; text: string }
@@ -528,6 +530,16 @@ export const App: React.FC = () => {
             {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
           </button>
           <LanguageToggle />
+          <a
+            href={FEEDBACK_FORM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="chart-nav-icon hover:text-[#f5a3c5] transition-colors"
+            title={lang === 'vi' ? 'Gửi góp ý cải thiện game' : 'Send Game Feedback'}
+            aria-label={lang === 'vi' ? 'Gửi góp ý cải thiện game' : 'Send Game Feedback'}
+          >
+            <MessageSquarePlus size={17} aria-hidden="true" />
+          </a>
           {room && <span className="chart-room">{lang === 'vi' ? 'Phòng' : 'Room'} <b>{room.id}</b></span>}
           <span className={`chart-connection ${isConnected ? 'online' : ''}`} title={isConnected ? (lang === 'vi' ? 'Đã kết nối' : 'Connected') : (lang === 'vi' ? 'Đang kết nối...' : 'Connecting...')}>
             <Radio size={16} aria-hidden="true" />
