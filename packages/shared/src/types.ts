@@ -9,6 +9,7 @@ export const VESSEL_TOKENS = [
   'REEFER_TRUCK',
   'PILOT_BOAT',
   'BUNKER_BARGE',
+  'WOODLAND_SPRITE', // Temporary custom character preview (per-user custom avatar later)
 ] as const;
 
 export type VesselToken = (typeof VESSEL_TOKENS)[number];
@@ -322,12 +323,18 @@ export interface GameSettings {
   enableTakeover?: boolean;
   enableCanalTransit?: boolean;
   enableSecretMissions?: boolean;
+  enableMonopolyWin?: boolean; // Instant win on owning 1 full board side or 3 complete color sets
   // Global Logistics
   deliveryTarget?: number; // 2 | 3 | 5
   roundLimit?: number; // 6 | 8 | 12
   enableTenders?: boolean;
   enableFeeder?: boolean;
 }
+
+export type WinReason =
+  | { type: 'BANKRUPTCY' }
+  | { type: 'MONOPOLY_LINE'; sideIndex: number; tileIds: number[] }
+  | { type: 'MONOPOLY_TRIPLE_COLOR'; groups: LoopGroup[] };
 
 export interface GameState {
   mode?: GameMode; // Snapshots without a mode use the original board rules.
@@ -355,6 +362,7 @@ export interface GameState {
   pendingTakeover?: PendingTakeover | null;
   awaitingCanalChoice?: boolean;
   winnerId: string | null;
+  winReason?: WinReason | null;
   turnCount: number;
   gameStarted: boolean;
 }
@@ -446,7 +454,7 @@ export type GameEvent =
   | { type: 'DEBT_SETTLED'; debtorId: string; creditorId: string | 'BANK'; amount: number }
   | { type: 'BALANCE_CHANGED'; playerId: string; newBalance: number; delta: number; reason: string }
   | { type: 'PLAYER_BANKRUPT'; debtorId: string; creditorId: string | 'BANK' }
-  | { type: 'GAME_OVER'; winnerId: string };
+  | { type: 'GAME_OVER'; winnerId: string; reason?: WinReason };
 
 export interface EngineResult {
   state: GameState;

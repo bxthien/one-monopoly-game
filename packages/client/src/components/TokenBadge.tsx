@@ -22,8 +22,8 @@ export const TOKEN_CONFIG: Record<
     shortNameVi: 'APUS',
     emoji: '🚢',
     color: '#1E3A8A',
-    desc: 'Ultra Large Container Vessel (Deep Navy)',
-    descVi: 'Siêu tàu container tải trọng lớn (Deep Navy)',
+    desc: 'Ultra Large Container Vessel (ONE Magenta)',
+    descVi: 'Siêu tàu container tải trọng lớn (Hồng cánh sen ONE)',
   },
   ONE_MAGENTA: {
     label: 'ONE Magenta Vessel',
@@ -94,6 +94,16 @@ export const TOKEN_CONFIG: Record<
     color: '#7C3AED',
     desc: 'Green LNG maritime refueling barge (Violet)',
     descVi: 'Xà lan tiếp nhiên liệu xanh LNG (Tím thạch anh)',
+  },
+  WOODLAND_SPRITE: {
+    label: 'Woodland Sprite',
+    labelVi: 'Tinh Linh Rừng',
+    shortName: 'SPRITE',
+    shortNameVi: 'TINH LINH',
+    emoji: '🧚',
+    color: '#2E9E5B',
+    desc: 'Custom Forest Spirit character (Preview)',
+    descVi: 'Nhân vật Tinh Linh Rừng xanh (Hằng Nguyễn)',
   },
 };
 

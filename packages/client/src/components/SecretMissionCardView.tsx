@@ -12,24 +12,26 @@ interface Props {
   onToggleTargets: () => void;
 }
 
-function objectiveHint(objective: MissionProgress['objectives'][number], state: GameState) {
+function objectiveHint(objective: MissionProgress['objectives'][number], state: GameState, isVi: boolean) {
   const tile = objective.tileId === undefined ? undefined : BOARD_TILES[objective.tileId];
   const property = tile && state.properties[tile.id];
   if (objective.key === 'innovation' || objective.key === 'green-fleet') {
-    if (objective.achieved) return tile ? `Đã đạt tại ${tile.name}` : 'Đã đạt';
+    if (objective.achieved) return tile ? (isVi ? `Đã đạt tại ${tile.name}` : `Achieved at ${tile.name}`) : (isVi ? 'Đã đạt' : 'Achieved');
     if (!tile || !property) return objective.key === 'innovation'
-      ? 'Mua hoặc giải chấp một cảng, rồi nâng một cấp mỗi lần ghé lại cho đến cấp 5.'
-      : `Mua hoặc giải chấp một cảng, xây đến cấp 5 rồi quay lại để gắn huy hiệu với giá $${GREEN_FLEET_COST}M.`;
+      ? (isVi ? 'Mua hoặc giải chấp một cảng, rồi nâng một cấp mỗi lần ghé lại cho đến cấp 5.' : 'Own an unmortgaged port and upgrade it one level per visit up to Level 5.')
+      : (isVi ? `Mua hoặc giải chấp một cảng, xây đến cấp 5 rồi quay lại để gắn huy hiệu với giá $${GREEN_FLEET_COST}M.` : `Own an unmortgaged port, upgrade to Level 5, then revisit to equip Green Fleet ($${GREEN_FLEET_COST}M).`);
     if (objective.key === 'green-fleet' && property.containerLevel === 5) {
-      return `${tile.name} · Ghé lại cảng để gắn huy hiệu với giá $${GREEN_FLEET_COST}M.`;
+      return isVi
+        ? `${tile.name} · Ghé lại cảng để gắn huy hiệu với giá $${GREEN_FLEET_COST}M.`
+        : `${tile.name} · Revisit port to equip Green Fleet ($${GREEN_FLEET_COST}M).`;
     }
     return objective.key === 'innovation'
-      ? `${tile.name} · Cấp ${property.containerLevel}/5. Mỗi lần ghé lại, bạn có thể nâng một cấp.`
-      : `${tile.name} · Cấp ${property.containerLevel}/5. Nâng lên cấp 5 rồi quay lại để gắn huy hiệu ($${GREEN_FLEET_COST}M).`;
+      ? (isVi ? `${tile.name} · Cấp ${property.containerLevel}/5. Mỗi lần ghé lại, bạn có thể nâng một cấp.` : `${tile.name} · Level ${property.containerLevel}/5. Upgrade one level per visit.`)
+      : (isVi ? `${tile.name} · Cấp ${property.containerLevel}/5. Nâng lên cấp 5 rồi quay lại để gắn huy hiệu ($${GREEN_FLEET_COST}M).` : `${tile.name} · Level ${property.containerLevel}/5. Reach Level 5 then revisit for Green Fleet ($${GREEN_FLEET_COST}M).`);
   }
-  if (objective.achieved) return 'Bạn đang sở hữu';
+  if (objective.achieved) return isVi ? 'Bạn đang sở hữu' : 'Owned by you';
   const owner = state.players.find(player => player.id === property?.ownerId);
-  return owner ? `Chủ sở hữu: ${owner.name}` : 'Chưa có chủ sở hữu';
+  return owner ? (isVi ? `Chủ sở hữu: ${owner.name}` : `Owner: ${owner.name}`) : (isVi ? 'Chưa có chủ sở hữu' : 'Unowned');
 }
 
 export function SecretMissionCardView({ gameState, player, progress, onInspectTile, showTargets, onToggleTargets }: Props) {
@@ -52,11 +54,11 @@ export function SecretMissionCardView({ gameState, player, progress, onInspectTi
               {completed ? <CheckCircle2 size={15} aria-hidden="true" /> : <Target size={15} aria-hidden="true" />}
               {completed ? (isVi ? 'Đã nhận thưởng' : 'Claimed') : (isVi ? 'Hợp đồng bí mật' : 'Secret Mission')}
             </span>
-            <span className="mission-tracker-reward" aria-label={`Thưởng ${mission.reward} triệu USD`}>+${mission.reward}M</span>
+            <span className="mission-tracker-reward" aria-label={isVi ? `Thưởng ${mission.reward} triệu USD` : `Reward $${mission.reward}M`}>+${mission.reward}M</span>
           </span>
           <span className="mission-tracker-title">{title}<ChevronDown size={16} aria-hidden="true" /></span>
           <span className="mission-tracker-progress">
-            <progress aria-label="Tiến độ hợp đồng" value={current} max={progress.target} />
+            <progress aria-label={isVi ? 'Tiến độ hợp đồng' : 'Contract progress'} value={current} max={progress.target} />
             <span>{current}/{progress.target} {isVi ? 'mục tiêu' : 'objectives'}</span>
           </span>
         </summary>
@@ -64,15 +66,15 @@ export function SecretMissionCardView({ gameState, player, progress, onInspectTi
           {completed ? (
             <>
               <p>{mission.description}</p>
-              <p className="mission-tracker-payout">Phần thưởng đã được cộng vào số dư khi bạn hoàn thành hợp đồng.</p>
+              <p className="mission-tracker-payout">{isVi ? 'Phần thưởng đã được cộng vào số dư khi bạn hoàn thành hợp đồng.' : 'Reward was credited to your balance upon completion.'}</p>
             </>
           ) : (
             <>
-              {progress.objectives.length > progress.target && <p>Chọn {progress.target} trong {progress.objectives.length} tuyến dịch vụ bất kỳ.</p>}
+              {progress.objectives.length > progress.target && <p>{isVi ? `Chọn ${progress.target} trong ${progress.objectives.length} tuyến dịch vụ bất kỳ.` : `Complete any ${progress.target} of ${progress.objectives.length} objectives.`}</p>}
               <ul className="mission-objectives">
                 {progress.objectives.map(objective => {
                   const { tileId, key, label, achieved } = objective;
-                  const hint = objectiveHint(objective, gameState);
+                  const hint = objectiveHint(objective, gameState, isVi);
                   const row = (
                     <>
                       <span className="mission-check" aria-hidden="true">{achieved && <Check size={12} strokeWidth={3} />}</span>

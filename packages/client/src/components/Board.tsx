@@ -184,25 +184,46 @@ function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, i
   );
 }
 
-function arrivalStatus(call: NonNullable<ReturnType<typeof getPortCallCargo>>, loadedHere: boolean) {
+function arrivalStatus(call: NonNullable<ReturnType<typeof getPortCallCargo>>, loadedHere: boolean, isVi: boolean) {
   if (call.receipt) {
-    const type = call.receipt.kind === 'empty' ? 'vỏ rỗng' : call.receipt.reeferDueRound !== undefined ? 'hàng lạnh' : 'hàng xuất';
-    return `Đã giao ${type} · +$${getVoyagePayment(call.receipt)}M${call.receipt.streetTurn ? ' · thêm 1 lô xuất' : ''}`;
+    const type = isVi
+      ? (call.receipt.kind === 'empty' ? 'vỏ rỗng' : call.receipt.reeferDueRound !== undefined ? 'hàng lạnh' : 'hàng xuất')
+      : (call.receipt.kind === 'empty' ? 'empty container' : call.receipt.reeferDueRound !== undefined ? 'reefer cargo' : 'export cargo');
+    return isVi
+      ? `Đã giao ${type} · +$${getVoyagePayment(call.receipt)}M${call.receipt.streetTurn ? ' · thêm 1 lô xuất' : ''}`
+      : `Delivered ${type} · +$${getVoyagePayment(call.receipt)}M${call.receipt.streetTurn ? ' · +1 export lot' : ''}`;
   }
   if (!call.booking) {
     const excess = Math.max(0, call.stock.empties - call.stock.emptyTarget);
-    return `Khoang trống · ${call.stock.supply} lô xuất · ${excess} vỏ dư`;
+    return isVi
+      ? `Khoang trống · ${call.stock.supply} lô xuất · ${excess} vỏ dư`
+      : `Empty hold · ${call.stock.supply} export · ${excess} surplus empty`;
   }
-  const service = call.cargoType === 'reefer' ? 'Hàng lạnh' : call.cargoType === 'empty' ? 'Vỏ rỗng' : 'Hàng xuất';
+  const service = isVi
+    ? (call.cargoType === 'reefer' ? 'Hàng lạnh' : call.cargoType === 'empty' ? 'Vỏ rỗng' : 'Hàng xuất')
+    : (call.cargoType === 'reefer' ? 'Reefer' : call.cargoType === 'empty' ? 'Empty' : 'Export');
   if (!call.bookedHere) {
-    const destination = portGuide[BOARD_TILES[call.booking.destinationTileId].code].name;
-    return loadedHere ? `Đã xếp ${service.toLocaleLowerCase('vi')} → ${destination}` : `${service} còn trên tàu → ${destination}`;
+    const destGuide = portGuide[BOARD_TILES[call.booking.destinationTileId].code];
+    const destination = isVi ? destGuide.name : destGuide.nameEn;
+    return isVi
+      ? (loadedHere ? `Đã xếp ${service.toLocaleLowerCase('vi')} → ${destination}` : `${service} còn trên tàu → ${destination}`)
+      : (loadedHere ? `Loaded ${service.toLowerCase()} → ${destination}` : `${service} onboard → ${destination}`);
   }
-  if (!call.active) return `${service} · chờ lượt dỡ`;
-  if (call.receiver === 'unavailable') return call.cargoType === 'empty' ? 'Bến đã đủ vỏ rỗng' : 'Chưa có xe trống nhận hàng';
+  if (!call.active) return isVi ? `${service} · chờ lượt dỡ` : `${service} · awaiting discharge`;
+  if (call.receiver === 'unavailable') {
+    return isVi
+      ? (call.cargoType === 'empty' ? 'Bến đã đủ vỏ rỗng' : 'Chưa có xe trống nhận hàng')
+      : (call.cargoType === 'empty' ? 'Yard full of empties' : 'No import trucks available');
+  }
   const total = call.estimate?.total;
-  if (call.receiver === 'appointment') return `${service} · xe đã giữ${total != null ? ` · $${total}M` : ''}`;
-  return `${service} · có thể dỡ tại bến${total != null ? ` · $${total}M` : ''}`;
+  if (call.receiver === 'appointment') {
+    return isVi
+      ? `${service} · xe đã giữ${total != null ? ` · $${total}M` : ''}`
+      : `${service} · truck reserved${total != null ? ` · $${total}M` : ''}`;
+  }
+  return isVi
+    ? `${service} · có thể dỡ tại bến${total != null ? ` · $${total}M` : ''}`
+    : `${service} · ready to discharge${total != null ? ` · $${total}M` : ''}`;
 }
 
 export const Board: React.FC<Props> = ({
@@ -261,9 +282,16 @@ export const Board: React.FC<Props> = ({
   [gameState, activeCaptain, visibleAtlas?.playerId, atlasTile]);
   const canPickUp = React.useMemo(() => arrivalCargo?.active && !arrivalCargo.booking && arrivalCargo.playerId === myPlayerId
     && getCargoOpportunity(gameState, arrivalCargo.playerId)?.action.type === 'LOAD_CARGO', [gameState, arrivalCargo, myPlayerId]);
+  const isVi = lang === 'vi';
   const atlasFreight = atlasTile && arrivalCargo ? {
-    status: arrivalStatus(arrivalCargo, loadedHere),
-    actionLabel: canPickUp ? 'Chọn lô để xếp' : loadedHere ? 'Xem vận đơn' : arrivalCargo.receipt ? 'Xem biên nhận' : 'Xem cầu cảng',
+    status: arrivalStatus(arrivalCargo, loadedHere, isVi),
+    actionLabel: canPickUp
+      ? (isVi ? 'Chọn lô để xếp' : 'Select cargo')
+      : loadedHere
+        ? (isVi ? 'Xem vận đơn' : 'View manifest')
+        : arrivalCargo.receipt
+          ? (isVi ? 'Xem biên nhận' : 'View receipt')
+          : (isVi ? 'Xem cầu cảng' : 'View berth'),
     feeder: feederRoutes.length ? {
       stops: feederRoutes.map(route => ({ tileId: route.tileId, code: BOARD_TILES[route.tileId].code, distanceNm: route.distanceNm })),
       open: (tileId?: number) => onOpenFeederChart(arrivalCargo.playerId, atlasTile.id, tileId),
@@ -315,17 +343,16 @@ export const Board: React.FC<Props> = ({
   }, [pingedPlayer?.seq]);
 
   const toggleTracking = React.useCallback(() => {
-    setIsTracking((prev) => {
-      if (prev) {
-        resetZoom();
-        return false;
-      }
-      if (activeLiveTile !== null) {
-        focusTile(activeLiveTile, { keepZoom: true });
-      }
-      return true;
-    });
-  }, [activeLiveTile, focusTile, resetZoom]);
+    if (isTracking) {
+      setIsTracking(false);
+      resetZoom();
+      return;
+    }
+    setIsTracking(true);
+    if (activeLiveTile !== null) {
+      focusTile(activeLiveTile, { keepZoom: true });
+    }
+  }, [isTracking, activeLiveTile, focusTile, resetZoom]);
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -526,51 +553,43 @@ export const Board: React.FC<Props> = ({
               }}
               className="chart-water pointer-events-none relative flex items-center justify-center p-3"
             >
-              {visibleAtlas ? (
-                <React.Suspense fallback={null}>
-                  <WorldPortAtlas arrival={visibleAtlas} is3D={is3D} onClose={returnToPortTile} freight={atlasFreight}
-                    focusTerminalOnArrival={focusFeederTileId !== undefined && focusFeederTileId === atlasTile?.id && visibleAtlas.playerId === myPlayerId}
-                    dice={!isLogistics && gameState.hasRolled ? gameState.dice : undefined} />
-                </React.Suspense>
-              ) : (
-                <>
-                  <PacificChart is3D={is3D} />
-                  {is3D && <TerrainRelief sky={sky} />}
-                  <BoardSky sky={sky} />
-                  {isLogistics ? (
-                    <div className="logistics-chart-key" aria-label="Chú giải hoạt động cảng">
-                      <span className="stock-out">↑ Hàng xuất</span>
-                      <span className="stock-in">↓ Xe chờ nhập</span>
-                      <span className="stock-empty">□ Vỏ rỗng</span>
-                      {gameState.logistics?.market?.tender && <span className="stock-tender">⚑ Mời thầu</span>}
-                      {gameState.logistics?.market?.contract?.status === 'active' && <span className="stock-award">✓ Bến hợp đồng</span>}
-                    </div>
-                  ) : <div
-                    className="w-full h-full flex items-center justify-center select-none z-10"
-                    style={{
-                      transform: is3D ? 'var(--board-billboard) translateZ(38px) scale(var(--model-scale))' : undefined,
-                      transformStyle: is3D ? 'preserve-3d' : undefined,
-                      transformOrigin: 'center center',
-                    }}
-                  >
-                    <DiceView
-                      is3D={is3D}
-                      dice={gameState.dice}
-                      isRolling={isRolling}
-                      hasRolled={gameState.hasRolled}
-                      canRoll={
-                        !isLogistics &&
-                        !gameState.winnerId &&
-                        gameState.phase === 'WAIT_FOR_ROLL' &&
-                        gameState.players[gameState.activePlayerIndex]?.id === myPlayerId &&
-                        !isRolling &&
-                        !moving
-                      }
-                      onRoll={() => onAction({ type: 'ROLL_DICE' })}
-                    />
-                  </div>}
-                </>
-              )}
+              <>
+                <PacificChart is3D={is3D} />
+                {is3D && <TerrainRelief sky={sky} />}
+                <BoardSky sky={sky} />
+                {isLogistics ? (
+                  <div className="logistics-chart-key" aria-label={isVi ? 'Chú giải hoạt động cảng' : 'Port activity legend'}>
+                    <span className="stock-out">{isVi ? '↑ Hàng xuất' : '↑ Export'}</span>
+                    <span className="stock-in">{isVi ? '↓ Xe chờ nhập' : '↓ Import Trucks'}</span>
+                    <span className="stock-empty">{isVi ? '□ Vỏ rỗng' : '□ Empties'}</span>
+                    {gameState.logistics?.market?.tender && <span className="stock-tender">{isVi ? '⚑ Mời thầu' : '⚑ Tender'}</span>}
+                    {gameState.logistics?.market?.contract?.status === 'active' && <span className="stock-award">{isVi ? '✓ Bến hợp đồng' : '✓ Contract'}</span>}
+                  </div>
+                ) : <div
+                  className="w-full h-full flex items-center justify-center select-none z-10"
+                  style={{
+                    transform: is3D ? 'var(--board-billboard) translateZ(38px) scale(var(--model-scale))' : undefined,
+                    transformStyle: is3D ? 'preserve-3d' : undefined,
+                    transformOrigin: 'center center',
+                  }}
+                >
+                  <DiceView
+                    is3D={is3D}
+                    dice={gameState.dice}
+                    isRolling={isRolling}
+                    hasRolled={gameState.hasRolled}
+                    canRoll={
+                      !isLogistics &&
+                      !gameState.winnerId &&
+                      gameState.phase === 'WAIT_FOR_ROLL' &&
+                      gameState.players[gameState.activePlayerIndex]?.id === myPlayerId &&
+                      !isRolling &&
+                      !moving
+                    }
+                    onRoll={() => onAction({ type: 'ROLL_DICE' })}
+                  />
+                </div>}
+              </>
             </div>
           </div>
 
@@ -702,6 +721,20 @@ export const Board: React.FC<Props> = ({
           </span>
         ))}
       </span>
+
+      {/* Top-Left PiP Port Arrival Mini-Card (non-blocking, auto-hides after 4.5s) */}
+      {visibleAtlas && (
+        <React.Suspense fallback={null}>
+          <WorldPortAtlas
+            arrival={visibleAtlas}
+            is3D={false}
+            onClose={returnToPortTile}
+            freight={atlasFreight}
+            focusTerminalOnArrival={focusFeederTileId !== undefined && focusFeederTileId === atlasTile?.id && visibleAtlas.playerId === myPlayerId}
+            dice={!isLogistics && gameState.hasRolled ? gameState.dice : undefined}
+          />
+        </React.Suspense>
+      )}
 
       {/* Floating Zoom & Pan HUD */}
       <div className="chart-zoom-hud" role="group" aria-label={lang === 'vi' ? 'Phóng to thu nhỏ bàn cờ' : 'Board Zoom Controls'}>

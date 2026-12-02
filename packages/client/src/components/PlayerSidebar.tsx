@@ -22,9 +22,19 @@ interface Props {
   onLocatePlayer?: (playerId: string) => void;
 }
 
-function harborName(tileId: number) {
+function harborName(tileId: number, isVi: boolean) {
   const tile = BOARD_TILES[tileId];
-  return portGuide[tile.code]?.name ?? tile.name;
+  const guide = portGuide[tile.code];
+  if (guide) return isVi ? guide.name : guide.nameEn;
+  return (isVi && tile.nameVi) ? tile.nameVi : tile.name;
+}
+
+export function localizePlayerName(name: string, isVi: boolean): string {
+  if (isVi) return name;
+  return name
+    .replace('AI Thuyền Phó', 'AI First Mate')
+    .replace('AI Hải Trình', 'AI Navigator')
+    .replace('AI Đại Dương', 'AI Commodore');
 }
 
 function playerRent(receipts: Record<number, RentReceipt>, playerId: string): number {
@@ -54,11 +64,11 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
       <div className="chart-turn">
         <div className="chart-turn-line">
           <span>{bidder ? <Gavel size={14} /> : <Anchor size={14} />}{bidder ? (isVi ? 'Lượt trả giá' : 'Auction Turn') : finalRound ? (isVi ? 'Vòng cuối' : 'Final Round') : (isVi ? 'Đang đến lượt' : 'Active Turn')}</span>
-          {turnTimer && turnTimer.playerId === acting.id && turnTimer.seconds > 0 && (
+          {turnTimer && turnTimer.playerId === acting.id && turnTimer.seconds > 0 && !isPawnMoving && (
             <time aria-label={isVi ? `Còn ${turnTimer.seconds} giây` : `${turnTimer.seconds}s remaining`}><Timer size={14} />{turnTimer.seconds}s</time>
           )}
         </div>
-        <h2>{isMyTurn ? (isVi ? 'Lượt của bạn' : 'Your Turn') : acting.name}</h2>
+        <h2>{isMyTurn ? (isVi ? 'Lượt của bạn' : 'Your Turn') : localizePlayerName(acting.name, isVi)}</h2>
       </div>
       <div className="chart-fleet">
         <div className="chart-fleet-title">
@@ -72,7 +82,7 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
             const captainLabel = (
               <span className="chart-player-name fleet-captain">
                 <span className="fleet-captain-label">
-                  {player.name}
+                  {localizePlayerName(player.name, isVi)}
                   {player.id === myPlayerId && <small>{isVi ? 'Bạn' : 'You'}</small>}
                   {player.customsClearancePasses > 0 && (
                     <span
@@ -102,7 +112,7 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
                         <Anchor size={12} aria-hidden="true" />
                         {isPawnMoving && player.id === active.id
                           ? (isVi ? 'Đang hành trình…' : 'Underway…')
-                          : harborName(player.position)}
+                          : harborName(player.position, isVi)}
                       </span>
                       <span className="freight-earnings"><span className="sr-only">{isVi ? 'Tiền cước ' : 'Earnings '}</span>${earnings.toLocaleString('en-US')}M</span>
                       <ChevronRight className="freight-disclose" aria-hidden="true" />
@@ -111,7 +121,7 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
                       {cargo ? (
                         <>
                           <strong>{cargo.reeferDueRound !== undefined ? (isVi ? '❄ Container lạnh' : '❄ Reefer Container') : cargo.kind === 'laden' ? (isVi ? 'Container hàng' : 'Laden Cargo') : (isVi ? 'Điều chuyển vỏ rỗng' : 'Empty Repositioning')}</strong>
-                          <p>{harborName(cargo.originTileId)} <span aria-hidden="true">→</span><span className="sr-only">{isVi ? 'đến ' : 'to '}</span> {harborName(cargo.destinationTileId)}</p>
+                          <p>{harborName(cargo.originTileId, isVi)} <span aria-hidden="true">→</span><span className="sr-only">{isVi ? 'đến ' : 'to '}</span> {harborName(cargo.destinationTileId, isVi)}</p>
                           <small>{isVi ? 'Mã đặt chỗ' : 'Booking ID'} {cargo.bookingId}</small>
                         </>
                       ) : <p>{isVi ? 'Chưa nhận chuyến hàng.' : 'No cargo booked yet.'}</p>}
