@@ -94,10 +94,13 @@
 }
 
 .chart-sheet {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   border: 1px solid #bcc3b5;
   background-color: #f9f7eb;
   background-image: linear-gradient(#607c7110 1px, transparent 1px), linear-gradient(90deg, #607c7110 1px, transparent 1px);
@@ -167,7 +170,7 @@
   min-width: 0;
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 45;
   background: var(--chart-paper);
 }
 .chart-turn {
@@ -295,7 +298,7 @@
 @media (max-width: 900px) and (orientation: portrait) {
   .game-table {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(220px, 1fr) auto auto;
+    grid-template-rows: auto minmax(min(82vw, 440px), 1fr) auto auto;
     grid-template-areas: "players" "board" "actions" "reactions";
     gap: 7px;
     padding: 8px;

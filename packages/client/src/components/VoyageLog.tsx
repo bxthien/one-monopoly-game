@@ -5,13 +5,17 @@ import { BOARD_TILES, getVoyagePayment, type GameState, type VoyageLogEntry } fr
 import { BoardDialog } from './BoardDialog.js';
 import { portGuide } from './ports/portGuide.js';
 import { voyageRoute } from './ports/voyageRoute.js';
+import { useI18n } from '../i18n/I18nContext.js';
+import { localizePlayerName } from './PlayerSidebar.js';
 import './voyage-log.css';
 
 const number = new Intl.NumberFormat('vi-VN');
 const money = (amount: number) => `$${number.format(amount)}M`;
 const guide = (id: number) => portGuide[BOARD_TILES[id].code];
-const cargoName = (entry: VoyageLogEntry) =>
-  entry.kind === 'empty' ? 'Container rỗng' : entry.reeferBonus !== undefined ? 'Hàng lạnh' : 'Hàng khô';
+const cargoName = (entry: VoyageLogEntry, isVi: boolean) =>
+  isVi
+    ? (entry.kind === 'empty' ? 'Container rỗng' : entry.reeferBonus !== undefined ? 'Hàng lạnh' : 'Hàng khô')
+    : (entry.kind === 'empty' ? 'Empty Container' : entry.reeferBonus !== undefined ? 'Reefer Cargo' : 'Dry Cargo');
 
 type ChartRoute = 'delivered' | 'original';
 
@@ -124,36 +128,41 @@ function AmendmentSummary({ entry, view, onView }: {
   </div>;
 }
 
-function Fare({ entry }: { entry: VoyageLogEntry }) {
+function Fare({ entry, isVi }: { entry: VoyageLogEntry; isVi: boolean }) {
   return <dl className="voyage-fare">
-    <div data-voyage-fare="base"><dt>Cước cơ bản</dt><dd>{money(entry.baseFreight)}</dd></div>
-    {entry.reeferBonus !== undefined && <div data-voyage-fare="reefer"><dt>{entry.reeferBonus ? 'Phụ phí lạnh' : 'Phụ phí lạnh · trễ hạn'}</dt>
+    <div data-voyage-fare="base"><dt>{isVi ? 'Cước cơ bản' : 'Base Freight'}</dt><dd>{money(entry.baseFreight)}</dd></div>
+    {entry.reeferBonus !== undefined && <div data-voyage-fare="reefer"><dt>{isVi ? (entry.reeferBonus ? 'Phụ phí lạnh' : 'Phụ phí lạnh · trễ hạn') : (entry.reeferBonus ? 'Reefer Bonus' : 'Reefer · Missed')}</dt>
       <dd>{money(entry.reeferBonus)}</dd></div>}
-    {entry.tenderBonus !== undefined && <div data-voyage-fare="tender"><dt>Thưởng hợp đồng</dt><dd>{money(entry.tenderBonus)}</dd></div>}
-    {entry.backhaulBonus !== undefined && <div data-voyage-fare="backhaul"><dt>Thưởng chiều về</dt><dd>{money(entry.backhaulBonus)}</dd></div>}
-    <div data-voyage-fare="total"><dt>Tổng đã nhận</dt><dd>{money(getVoyagePayment(entry))}</dd></div>
+    {entry.tenderBonus !== undefined && <div data-voyage-fare="tender"><dt>{isVi ? 'Thưởng hợp đồng' : 'Contract Bonus'}</dt><dd>{money(entry.tenderBonus)}</dd></div>}
+    {entry.backhaulBonus !== undefined && <div data-voyage-fare="backhaul"><dt>{isVi ? 'Thưởng chiều về' : 'Backhaul Bonus'}</dt><dd>{money(entry.backhaulBonus)}</dd></div>}
+    <div data-voyage-fare="total"><dt>{isVi ? 'Tổng đã nhận' : 'Total Earned'}</dt><dd>{money(getVoyagePayment(entry))}</dd></div>
   </dl>;
 }
 
-function VoyageDetail({ entry }: { entry: VoyageLogEntry }) {
+function VoyageDetail({ entry, isVi }: { entry: VoyageLogEntry; isVi: boolean }) {
   const [view, setView] = useState<ChartRoute>('delivered');
   const original = view === 'original' ? entry.destinationAmendment : undefined;
   const destination = guide(original?.firstDestinationTileId ?? entry.destinationTileId);
-  return <article className="voyage-selected" aria-label="Chuyến đang xem">
-    <div className="voyage-log-meta">Vòng {entry.round} <span>·</span> {cargoName(entry)}</div>
-    <h3>{guide(entry.originTileId).name} <ArrowRight aria-label="đến" /> {destination.name}</h3>
+  const originGuide = guide(entry.originTileId);
+  return <article className="voyage-selected" aria-label={isVi ? 'Chuyến đang xem' : 'Selected Voyage'}>
+    <div className="voyage-log-meta">{isVi ? `Vòng ${entry.round}` : `Round ${entry.round}`} <span>·</span> {cargoName(entry, isVi)}</div>
+    <h3>{isVi ? originGuide.name : originGuide.nameEn} <ArrowRight aria-label={isVi ? 'đến' : 'to'} /> {isVi ? destination.name : destination.nameEn}</h3>
     {entry.destinationAmendment ? <AmendmentSummary entry={entry} view={view} onView={setView} />
-      : <p className="voyage-distance">{number.format(entry.distanceNm)} hải lý</p>}
+      : <p className="voyage-distance">{isVi ? `${number.format(entry.distanceNm)} hải lý` : `${entry.distanceNm.toLocaleString('en-US')} nm`}</p>}
     <VoyageMap key={view} entry={entry} view={view} />
-    {entry.streetTurn && <p className="voyage-distance" data-voyage-street-turn>Vỏ nhập được chuyển thẳng đến nhà xuất khẩu, tạo 1 lô hàng tại {guide(entry.destinationTileId).name}.</p>}
-    {entry.destinationAmendment && <h4 className="voyage-payment-heading">Đã thanh toán tại {guide(entry.destinationTileId).name}</h4>}
-    <Fare entry={entry} />
+    {entry.streetTurn && <p className="voyage-distance" data-voyage-street-turn>{isVi
+      ? `Vỏ nhập được chuyển thẳng đến nhà xuất khẩu, tạo 1 lô hàng tại ${guide(entry.destinationTileId).name}.`
+      : `Street-turn created +1 export lot at ${guide(entry.destinationTileId).nameEn}.`}</p>}
+    {entry.destinationAmendment && <h4 className="voyage-payment-heading">{isVi ? `Đã thanh toán tại ${guide(entry.destinationTileId).name}` : `Settled at ${guide(entry.destinationTileId).nameEn}`}</h4>}
+    <Fare entry={entry} isVi={isVi} />
   </article>;
 }
 
 interface Props { gameState: GameState; myPlayerId: string | null; onClose: () => void }
 
 export function VoyageLog({ gameState, myPlayerId, onClose }: Props) {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const titleId = useId();
   const [captain, setCaptain] = useState(myPlayerId ?? gameState.players[0]?.id ?? '');
   const [selected, setSelected] = useState<number | null>(null);
@@ -166,34 +175,34 @@ export function VoyageLog({ gameState, myPlayerId, onClose }: Props) {
   return <BoardDialog labelledBy={titleId} onClose={onClose}>
     <section className="chart-dialog-sheet voyage-log">
       <header className="voyage-log-heading">
-        <h2 className="chart-dialog-title" id={titleId}>Nhật ký hành trình</h2>
-        <button type="button" onClick={onClose} aria-label="Đóng nhật ký hành trình" className="chart-dialog-close"><X /></button>
+        <h2 className="chart-dialog-title" id={titleId}>{isVi ? 'Nhật ký hành trình' : 'Voyage Log'}</h2>
+        <button type="button" onClick={onClose} aria-label={isVi ? 'Đóng nhật ký hành trình' : 'Close Voyage Log'} className="chart-dialog-close"><X /></button>
       </header>
       <div className="voyage-log-toolbar">
-        <label>Thuyền trưởng <select value={captain} data-voyage-captain
+        <label>{isVi ? 'Thuyền trưởng' : 'Captain'} <select value={captain} data-voyage-captain
           onChange={e => { setCaptain(e.target.value); setSelected(null); }}>
-          {gameState.players.map(p => <option key={p.id} value={p.id}>{p.name}{p.id === myPlayerId ? ' (bạn)' : ''}</option>)}
+          {gameState.players.map(p => <option key={p.id} value={p.id}>{localizePlayerName(p.name, isVi)}{p.id === myPlayerId ? (isVi ? ' (bạn)' : ' (you)') : ''}</option>)}
         </select></label>
         <dl className="voyage-summary">
-          <div><dt>Chuyến đã ghi</dt><dd>{entries.length}</dd></div>
-          <div><dt>Hải lý</dt><dd>{number.format(miles)}</dd></div>
-          <div><dt>Tổng đã ghi</dt><dd>{money(total)}</dd></div>
+          <div><dt>{isVi ? 'Chuyến đã ghi' : 'Logged Voyages'}</dt><dd>{entries.length}</dd></div>
+          <div><dt>{isVi ? 'Hải lý' : 'Nautical Miles'}</dt><dd>{isVi ? number.format(miles) : miles.toLocaleString('en-US')}</dd></div>
+          <div><dt>{isVi ? 'Tổng đã ghi' : 'Total Earned'}</dt><dd>{money(total)}</dd></div>
         </dl>
       </div>
       {active ? <div className="voyage-log-content">
-        <VoyageDetail key={`${active.playerId}:${active.bookingId}`} entry={active} />
-        <section className="voyage-entries" aria-label="Các chuyến đã giao">
-          <h3>Các chuyến đã giao</h3>
+        <VoyageDetail key={`${active.playerId}:${active.bookingId}`} entry={active} isVi={isVi} />
+        <section className="voyage-entries" aria-label={isVi ? 'Các chuyến đã giao' : 'Completed Voyages'}>
+          <h3>{isVi ? 'Các chuyến đã giao' : 'Completed Voyages'}</h3>
           <ol>{entries.map(entry => <li key={entry.bookingId}><button type="button" data-voyage-booking={entry.bookingId}
             aria-pressed={active.bookingId === entry.bookingId} onClick={() => setSelected(entry.bookingId)}>
-            <span>Vòng {entry.round} · {cargoName(entry)}</span>
+            <span>{isVi ? `Vòng ${entry.round}` : `Round ${entry.round}`} · {cargoName(entry, isVi)}</span>
             <strong>{guide(entry.originTileId).code} → {guide(entry.destinationTileId).code}</strong>
             <small>{money(getVoyagePayment(entry))}</small>
           </button></li>)}</ol>
         </section>
       </div> : <div className="voyage-empty"><BookOpen aria-hidden="true" />
-        <p>Chưa có chuyến giao nào được ghi cho thuyền trưởng này.</p></div>}
-      {incomplete && <p className="voyage-partial">Các chuyến giao trước khi có nhật ký chưa có biên nhận chi tiết.</p>}
+        <p>{isVi ? 'Chưa có chuyến giao nào được ghi cho thuyền trưởng này.' : 'No completed voyages recorded for this captain yet.'}</p></div>}
+      {incomplete && <p className="voyage-partial">{isVi ? 'Các chuyến giao trước khi có nhật ký chưa có biên nhận chi tiết.' : 'Earlier deliveries do not have detailed receipts.'}</p>}
     </section>
   </BoardDialog>;
 }

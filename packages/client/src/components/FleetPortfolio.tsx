@@ -3,13 +3,9 @@ import { Handshake, X } from 'lucide-react';
 import { BOARD_TILES, getTradeRestriction, INFRA_TILES, LOOP_GROUPS_CONFIG, OneMonopolyEngine, SERVICE_LINES } from '@one-monopoly/shared';
 import type { GameState, Player } from '@one-monopoly/shared';
 import { BoardDialog } from './BoardDialog.js';
+import { useI18n } from '../i18n/I18nContext.js';
+import { localizePlayerName } from './PlayerSidebar.js';
 import './fleet-portfolio.css';
-
-const groups = [
-  ...Object.values(LOOP_GROUPS_CONFIG),
-  { name: 'Tuyến dịch vụ', color: '#346765', tileIds: SERVICE_LINES },
-  { name: 'Hạ tầng số', color: '#6f7888', tileIds: INFRA_TILES },
-];
 
 interface Props {
   gameState: GameState;
@@ -20,7 +16,14 @@ interface Props {
 }
 
 export function FleetPortfolio({ gameState, captain, myPlayerId, onClose, onOfferForTile }: Props) {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const titleId = useId();
+  const groups = [
+    ...Object.values(LOOP_GROUPS_CONFIG).map(g => ({ ...g, label: isVi ? g.name : g.name })),
+    { name: 'SERVICE_LINES', label: isVi ? 'Tuyến dịch vụ' : 'Service Lines', color: '#346765', tileIds: SERVICE_LINES },
+    { name: 'INFRA_TILES', label: isVi ? 'Hạ tầng số' : 'Digital Infrastructure', color: '#6f7888', tileIds: INFRA_TILES },
+  ];
   const holdings = groups.map(group => ({
     ...group,
     owned: group.tileIds.filter(id => gameState.properties[id]?.ownerId === captain.id),
@@ -31,24 +34,24 @@ export function FleetPortfolio({ gameState, captain, myPlayerId, onClose, onOffe
   return (
     <BoardDialog labelledBy={titleId} onClose={onClose}>
       <div className="chart-dialog-sheet fleet-portfolio">
-        <button type="button" className="chart-dialog-close" aria-label="Đóng danh mục tài sản" onClick={onClose}>
+        <button type="button" className="chart-dialog-close" aria-label={isVi ? 'Đóng danh mục tài sản' : 'Close fleet assets'} onClick={onClose}>
           <X aria-hidden="true" />
         </button>
         <header className="chart-manifest-heading">
-          <p className="chart-dialog-kicker">Danh mục tài sản</p>
-          <h2 className="chart-dialog-title" id={titleId}>{captain.name}</h2>
+          <p className="chart-dialog-kicker">{isVi ? 'Danh mục tài sản' : 'Fleet Portfolio'}</p>
+          <h2 className="chart-dialog-title" id={titleId}>{localizePlayerName(captain.name, isVi)}</h2>
         </header>
         <dl className="fleet-portfolio-summary">
-          <div><dt>Số dư</dt><dd>${captain.balance.toLocaleString('en-US')}M</dd></div>
-          <div><dt>Tài sản</dt><dd>{count}</dd></div>
+          <div><dt>{isVi ? 'Số dư' : 'Balance'}</dt><dd>${captain.balance.toLocaleString('en-US')}M</dd></div>
+          <div><dt>{isVi ? 'Tài sản' : 'Assets'}</dt><dd>{count}</dd></div>
         </dl>
-        {count === 0 && <p className="chart-dialog-copy">Chưa sở hữu cảng, tuyến dịch vụ hoặc hạ tầng.</p>}
+        {count === 0 && <p className="chart-dialog-copy">{isVi ? 'Chưa sở hữu cảng, tuyến dịch vụ hoặc hạ tầng.' : 'No ports, service lines, or infrastructure owned yet.'}</p>}
         {holdings.map(group => (
           <section key={group.name} className="fleet-portfolio-group">
             <div className="fleet-group-heading">
-              <h3><i aria-hidden="true" style={{ backgroundColor: group.color }} />{group.name}</h3>
-              <span aria-label={`Sở hữu ${group.owned.length} trên ${group.tileIds.length}`}>
-                {group.owned.length === group.tileIds.length && BOARD_TILES[group.owned[0]].type === 'PORT' ? 'Trọn tuyến · ' : ''}
+              <h3><i aria-hidden="true" style={{ backgroundColor: group.color }} />{group.label}</h3>
+              <span aria-label={isVi ? `Sở hữu ${group.owned.length} trên ${group.tileIds.length}` : `Owns ${group.owned.length} of ${group.tileIds.length}`}>
+                {group.owned.length === group.tileIds.length && BOARD_TILES[group.owned[0]].type === 'PORT' ? (isVi ? 'Trọn tuyến · ' : 'Full loop · ') : ''}
                 {group.owned.length}/{group.tileIds.length}
               </span>
             </div>
@@ -61,18 +64,18 @@ export function FleetPortfolio({ gameState, captain, myPlayerId, onClose, onOffe
                 const awaitingDice = tile.type === 'INFRA' && !mortgaged && !gameState.hasRolled;
                 return (
                   <li key={id} className="fleet-property" data-tile-id={id}>
-                    <span>{tile.name}{mortgaged && <small>Đã thế chấp</small>}</span>
+                    <span>{tile.name}{mortgaged && <small>{isVi ? 'Đã thế chấp' : 'Mortgaged'}</small>}</span>
                     <span className="fleet-rent">
-                      <span>Cước </span>
-                      {awaitingDice ? `${rent / (d1 + d2)} × tổng xúc xắc` : `$${rent}M`}
+                      <span>{isVi ? 'Cước ' : 'Rent '}</span>
+                      {awaitingDice ? `${rent / (d1 + d2)} × ${isVi ? 'tổng xúc xắc' : 'dice sum'}` : `$${rent}M`}
                     </span>
                     {myPlayerId && !hasOutgoingOffer && !getTradeRestriction(gameState, myPlayerId, id) && (
                       <button type="button" className="fleet-offer-button" aria-haspopup="dialog"
-                        aria-label={`Đề nghị mua ${tile.name}`} onClick={() => {
+                        aria-label={isVi ? `Đề nghị mua ${tile.name}` : `Make offer for ${tile.name}`} onClick={() => {
                           onClose();
                           onOfferForTile(id);
                         }}>
-                        <Handshake size={15} aria-hidden="true" /> Đề nghị mua
+                        <Handshake size={15} aria-hidden="true" /> {isVi ? 'Đề nghị mua' : 'Make Offer'}
                       </button>
                     )}
                   </li>

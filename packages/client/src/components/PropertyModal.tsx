@@ -30,12 +30,14 @@ import { BoardDialog } from './BoardDialog.js';
 import { PortMiniature } from './ports/PortMiniature.js';
 import { portGuide, type PortGuide } from './ports/portGuide.js';
 import { getPortTender, type PortTenderNotice } from './ports/portTender.js';
+import { useI18n } from '../i18n/I18nContext.js';
+import { localizePlayerName } from './PlayerSidebar.js';
 import { X, Building2, TrendingDown, DollarSign, ShieldAlert, Leaf, Handshake, Truck, Container } from 'lucide-react';
 
-function getRentSchedule(tile: BoardTile): [string, string][] {
+function getRentSchedule(tile: BoardTile, isVi: boolean): [string, string][] {
   if (tile.type === 'PORT' && tile.rentTiers) {
     const [base, one, two, three, four, terminal] = tile.rentTiers;
-    return [
+    return isVi ? [
       ['Phí cước cơ bản', `$${base}M`],
       ['Trọn bộ tuyến, chưa xây', `$${base * 2}M`],
       ['1 lô Container Magenta', `$${one}M`],
@@ -43,27 +45,45 @@ function getRentSchedule(tile: BoardTile): [string, string][] {
       ['3 lô Container Magenta', `$${three}M`],
       ['4 lô Container Magenta', `$${four}M`],
       ['Siêu tàu ONE Innovation (24K TEU)', `$${terminal}M`],
+    ] : [
+      ['Base port fee', `$${base}M`],
+      ['Full loop set (unimproved)', `$${base * 2}M`],
+      ['1 Magenta Container Lot', `$${one}M`],
+      ['2 Magenta Container Lots', `$${two}M`],
+      ['3 Magenta Container Lots', `$${three}M`],
+      ['4 Magenta Container Lots', `$${four}M`],
+      ['ONE Innovation (24K TEU)', `$${terminal}M`],
     ];
   }
   if (tile.type === 'SERVICE_LINE') {
-    return [
+    return isVi ? [
       ['Sở hữu 1 tuyến', '$25M'],
       ['Sở hữu 2 tuyến', '$50M'],
       ['Sở hữu 3 tuyến', '$100M'],
       ['Trọn bộ 4 tuyến toàn cầu', '$200M'],
+    ] : [
+      ['1 Service Line owned', '$25M'],
+      ['2 Service Lines owned', '$50M'],
+      ['3 Service Lines owned', '$100M'],
+      ['All 4 Global Lines owned', '$200M'],
     ];
   }
   if (tile.type === 'INFRA') {
-    return [
+    return isVi ? [
       ['Sở hữu 1 nền tảng', '4 × tổng xúc xắc'],
       ['Sở hữu cả 2 nền tảng', '10 × tổng xúc xắc'],
+    ] : [
+      ['1 Platform owned', '4 × dice sum'],
+      ['Both Platforms owned', '10 × dice sum'],
     ];
   }
   return [];
 }
 
-function TerminalQueue({ quantity, direction }: { quantity: number; direction: 'export' | 'import' }) {
-  const label = direction === 'export' ? 'Xe chở hàng xuất' : 'Xe nhận hàng còn trống';
+function TerminalQueue({ quantity, direction, isVi }: { quantity: number; direction: 'export' | 'import'; isVi: boolean }) {
+  const label = direction === 'export'
+    ? (isVi ? 'Xe chở hàng xuất' : 'Export Trucks')
+    : (isVi ? 'Xe nhận hàng còn trống' : 'Available Import Trucks');
   return (
     <div className="terminal-queue" data-direction={direction}>
       <dt>{label}</dt>
@@ -71,7 +91,7 @@ function TerminalQueue({ quantity, direction }: { quantity: number; direction: '
         <span className="terminal-trucks" aria-hidden="true">
           {Array.from({ length: Math.min(quantity, 5) }, (_, index) => <Truck key={index} />)}
         </span>
-        <strong>{quantity} xe</strong>
+        <strong>{quantity} {isVi ? 'xe' : (quantity === 1 ? 'truck' : 'trucks')}</strong>
       </dd>
     </div>
   );
@@ -93,6 +113,8 @@ function TerminalDetails({ guide, stock, tender, schedule, titleId, onClose, onS
   onClose: () => void;
   onShowPort: (port: PortGuide) => void;
 }) {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const handlingOnOpen = useRef(handling);
   const animate = handling?.type !== handlingOnOpen.current?.type || handling?.bookingId !== handlingOnOpen.current?.bookingId;
   const column = useRef<HTMLDivElement>(null);
@@ -105,16 +127,21 @@ function TerminalDetails({ guide, stock, tender, schedule, titleId, onClose, onS
   }, [handling]);
   const shortage = stock ? getEmptyNeed(stock) : 0;
   const surplus = stock ? Math.max(0, stock.empties - stock.emptyTarget) : 0;
-  const equipmentStatus = shortage ? `Cần thêm ${shortage} vỏ` : surplus ? `Dư ${surplus} vỏ` : 'Đủ vỏ dự trữ';
+  const equipmentStatus = isVi
+    ? (shortage ? `Cần thêm ${shortage} vỏ` : surplus ? `Dư ${surplus} vỏ` : 'Đủ vỏ dự trữ')
+    : (shortage ? `Needs ${shortage} more` : surplus ? `${surplus} surplus` : 'Balanced stock');
+  const portName = isVi ? guide.name : guide.nameEn;
+  const portCountry = isVi ? guide.country : guide.countryEn;
+  const portFact = isVi ? guide.fact : guide.factEn;
   return (
     <BoardDialog labelledBy={titleId} onClose={onClose}>
       <div className="chart-dialog-sheet chart-manifest terminal-detail" data-working-berth={cargo || handling ? true : undefined}>
-        <button type="button" aria-label="Đóng thông tin cảng" onClick={onClose} className="chart-dialog-close">
+        <button type="button" aria-label={isVi ? 'Đóng thông tin cảng' : 'Close port details'} onClick={onClose} className="chart-dialog-close">
           <X aria-hidden="true" />
         </button>
         <header className="chart-manifest-heading">
-          <div className="chart-dialog-kicker"><span>{guide.code}</span><span>{guide.country}</span></div>
-          <h3 id={titleId} className="chart-dialog-title">Cảng {guide.name}</h3>
+          <div className="chart-dialog-kicker"><span>{guide.code}</span><span>{portCountry}</span></div>
+          <h3 id={titleId} className="chart-dialog-title">{isVi ? `Cảng ${portName}` : `${portName} Port`}</h3>
         </header>
         {(cargo || handling) && <div className="terminal-quay-column" ref={column}
           onClickCapture={event => {
@@ -134,14 +161,14 @@ function TerminalDetails({ guide, stock, tender, schedule, titleId, onClose, onS
             <strong>{tender.label}</strong><p>{tender.detail}</p>
           </section>}
           {stock && (
-            <section className="terminal-activity" aria-label="Điều độ tại bến">
-              <h4>Điều độ tại bến</h4>
+            <section className="terminal-activity" aria-label={isVi ? 'Điều độ tại bến' : 'Berth Operations'}>
+              <h4>{isVi ? 'Điều độ tại bến' : 'Berth Operations'}</h4>
               <dl>
-                <TerminalQueue quantity={stock.supply} direction="export" />
-                <TerminalQueue quantity={stock.demand} direction="import" />
+                <TerminalQueue quantity={stock.supply} direction="export" isVi={isVi} />
+                <TerminalQueue quantity={stock.demand} direction="import" isVi={isVi} />
                 <div className="terminal-equipment">
-                  <dt><Container aria-hidden="true" /> Vỏ rỗng tại bãi</dt>
-                  <dd><strong>{stock.empties} vỏ</strong>
+                  <dt><Container aria-hidden="true" /> {isVi ? 'Vỏ rỗng tại bãi' : 'Empty Yard Stock'}</dt>
+                  <dd><strong>{stock.empties} {isVi ? 'vỏ' : 'units'}</strong>
                     <span>{equipmentStatus}</span>
                   </dd>
                 </div>
@@ -149,13 +176,13 @@ function TerminalDetails({ guide, stock, tender, schedule, titleId, onClose, onS
             </section>
           )}
           {truckNotice}
-          {schedule && (schedule.operations.length > 0 || !!schedule.returningImportTrucks) && <section className="terminal-truck-schedule" aria-label="Lịch xe tại bến">
-            <h4>Lịch xe vòng {schedule.scheduledRound}</h4>
+          {schedule && (schedule.operations.length > 0 || !!schedule.returningImportTrucks) && <section className="terminal-truck-schedule" aria-label={isVi ? 'Lịch xe tại bến' : 'Berth Truck Schedule'}>
+            <h4>{isVi ? `Lịch xe vòng ${schedule.scheduledRound}` : `Round ${schedule.scheduledRound} Truck Schedule`}</h4>
             <ScheduledOperations schedule={schedule} />
           </section>}
           <div className="port-deed-geography terminal-geography">
-            <p>{guide.fact}</p>
-            <button type="button" onClick={() => onShowPort(guide)}>Xem trên bản đồ</button>
+            <p>{portFact}</p>
+            <button type="button" onClick={() => onShowPort(guide)}>{isVi ? 'Xem trên bản đồ' : 'View on World Map'}</button>
           </div>
         </div>
       </div>
@@ -192,6 +219,8 @@ export const PropertyModal: React.FC<Props> = ({
   onOfferForTile,
   onShowPort,
 }) => {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const titleId = useId();
 
   if (tileId === null) return null;
@@ -227,7 +256,7 @@ export const PropertyModal: React.FC<Props> = ({
       handling={load ?? (call?.receipt ? portDischarge : null)} cargo={cargo} /> : null;
   }
   const onAction = (action: GameAction) => { dispatch(action); onClose(); };
-  const rentSchedule = getRentSchedule(tile);
+  const rentSchedule = getRentSchedule(tile, isVi);
   const prop = gameState.properties[tileId];
   const owner = prop?.ownerId
     ? gameState.players.find((p) => p.id === prop.ownerId)
@@ -281,7 +310,7 @@ export const PropertyModal: React.FC<Props> = ({
   return (
     <BoardDialog key={tileId} labelledBy={titleId} onClose={onClose}>
       <div className="chart-dialog-sheet chart-manifest">
-        <button type="button" aria-label="Đóng chi tiết ô" onClick={onClose} className="chart-dialog-close">
+        <button type="button" aria-label={isVi ? 'Đóng chi tiết ô' : 'Close tile details'} onClick={onClose} className="chart-dialog-close">
           <X aria-hidden="true" />
         </button>
 
@@ -295,16 +324,16 @@ export const PropertyModal: React.FC<Props> = ({
               </span>
             )}
           </div>
-          <h3 id={titleId} className="chart-dialog-title">{tile.name}</h3>
+          <h3 id={titleId} className="chart-dialog-title">{(isVi && tile.nameVi) ? tile.nameVi : tile.name}</h3>
         </header>
 
         {guide && (
           <div className="port-deed">
             <PortMiniature code={tile.code} variant="detail" />
             <div className="port-deed-geography">
-              <strong>{guide.country}</strong>
-              <p>{guide.fact}</p>
-              <button type="button" onClick={() => onShowPort(guide)}>Xem trên bản đồ</button>
+              <strong>{isVi ? guide.country : guide.countryEn}</strong>
+              <p>{isVi ? guide.fact : guide.factEn}</p>
+              <button type="button" onClick={() => onShowPort(guide)}>{isVi ? 'Xem trên bản đồ' : 'View on World Map'}</button>
             </div>
           </div>
         )}
@@ -312,19 +341,19 @@ export const PropertyModal: React.FC<Props> = ({
         {prop && (
           <dl className="chart-manifest-facts">
             <div>
-              <dt>Chủ sở hữu</dt>
-              <dd>{owner ? <><TokenBadge token={owner.token} size="sm" />{owner.name}</> : 'Chưa có ai sở hữu'}</dd>
+              <dt>{isVi ? 'Chủ sở hữu' : 'Owner'}</dt>
+              <dd>{owner ? <><TokenBadge token={owner.token} size="sm" />{localizePlayerName(owner.name, isVi)}</> : (isVi ? 'Chưa có ai sở hữu' : 'Unowned')}</dd>
             </div>
             {tile.price !== undefined && (
-              <div><dt>Giá mua</dt><dd>${tile.price}M</dd></div>
+              <div><dt>{isVi ? 'Giá mua' : 'Purchase Price'}</dt><dd>${tile.price}M</dd></div>
             )}
             {owner && (tile.type !== 'INFRA' || gameState.hasRolled) && (
               <div>
-                <dt>{tile.type === 'INFRA' ? 'Cước theo lần gieo' : 'Cước niêm yết'}</dt>
+                <dt>{tile.type === 'INFRA' ? (isVi ? 'Cước theo lần gieo' : 'Current Dice Fee') : (isVi ? 'Cước niêm yết' : 'Current Port Fee')}</dt>
                 <dd>${OneMonopolyEngine.calculateRent(gameState, tileId, gameState.dice)}M</dd>
               </div>
             )}
-            {prop.isMortgaged && <div><dt>Trạng thái</dt><dd>Đã thế chấp</dd></div>}
+            {prop.isMortgaged && <div><dt>{isVi ? 'Trạng thái' : 'Status'}</dt><dd>{isVi ? 'Đã thế chấp' : 'Mortgaged'}</dd></div>}
           </dl>
         )}
 
@@ -332,8 +361,8 @@ export const PropertyModal: React.FC<Props> = ({
           <div className="chart-manifest-note">
             <Leaf aria-hidden="true" />
             <div>
-              <strong>Huy Hiệu Xanh (Green Fuel Ready)</strong>
-              <p>Miễn Thuế Carbon và +${GREEN_FLEET_ESG_BONUS}M điểm ESG</p>
+              <strong>{isVi ? 'Huy Hiệu Xanh (Green Fuel Ready)' : 'Green Fleet Badge (Green Fuel Ready)'}</strong>
+              <p>{isVi ? `Miễn Thuế Carbon và +$${GREEN_FLEET_ESG_BONUS}M điểm ESG` : `Carbon Tax exempt & +$${GREEN_FLEET_ESG_BONUS}M ESG bonus`}</p>
             </div>
           </div>
         )}
@@ -341,15 +370,21 @@ export const PropertyModal: React.FC<Props> = ({
           <div className="chart-manifest-note">
             <Handshake aria-hidden="true" />
             <div>
-              <strong>Chia sẻ cước 50/50</strong>
-              {charterPartner && <p>{owner?.name} và {charterPartner.name} chia đôi cước khi người chơi khác ghé cảng lần tới.</p>}
+              <strong>{isVi ? 'Chia sẻ cước 50/50' : '50/50 Slot Charter'}</strong>
+              {charterPartner && (
+                <p>
+                  {isVi
+                    ? `${owner?.name} và ${charterPartner.name} chia đôi cước khi người chơi khác ghé cảng lần tới.`
+                    : `${localizePlayerName(owner?.name ?? '', false)} and ${localizePlayerName(charterPartner.name, false)} split fees 50/50 on the next rival visit.`}
+                </p>
+              )}
             </div>
           </div>
         )}
 
         {rentSchedule.length > 0 && (
           <table className="chart-rent-schedule">
-            <caption>{tile.type === 'SERVICE_LINE' ? 'Cước tuyến huyết mạch' : 'Biểu cước'}</caption>
+            <caption>{tile.type === 'SERVICE_LINE' ? (isVi ? 'Cước tuyến huyết mạch' : 'Service Line Tariffs') : (isVi ? 'Biểu cước' : 'Tariff Schedule')}</caption>
             <tbody>
               {rentSchedule.map(([label, value]) => (
                 <tr key={label}><th scope="row">{label}</th><td>{value}</td></tr>
@@ -361,7 +396,7 @@ export const PropertyModal: React.FC<Props> = ({
         {myPlayerId && owner && !gameState.tradeOffers?.some(offer => offer.buyerId === myPlayerId)
           && !getTradeRestriction(gameState, myPlayerId, tileId) && (
             <button type="button" className="chart-button chart-button-primary" onClick={() => onOfferForTile(tileId)}>
-              <Handshake aria-hidden="true" /> Đề nghị mua
+              <Handshake aria-hidden="true" /> {isVi ? 'Đề nghị mua' : 'Make Offer'}
             </button>
           )}
         {/* Owner Management Buttons */}
@@ -377,8 +412,8 @@ export const PropertyModal: React.FC<Props> = ({
                   >
                     <Building2 aria-hidden="true" />{' '}
                     {prop.containerLevel === 4
-                      ? 'Lên ONE Innovation'
-                      : `Đặt Lô (+${buildCost}M)`}
+                      ? (isVi ? 'Lên ONE Innovation' : 'Upgrade to ONE Innovation')
+                      : (isVi ? `Đặt Lô (+${buildCost}M)` : `Build Lot (-$${buildCost}M)`)}
                   </button>
 
                   <button
@@ -386,7 +421,7 @@ export const PropertyModal: React.FC<Props> = ({
                     disabled={!canSell}
                     className="chart-button"
                   >
-                    <TrendingDown aria-hidden="true" /> Bán (Hoàn ${refund}M)
+                    <TrendingDown aria-hidden="true" /> {isVi ? `Bán (Hoàn $${refund}M)` : `Sell (+$${refund}M)`}
                   </button>
                 </div>
 
@@ -397,15 +432,15 @@ export const PropertyModal: React.FC<Props> = ({
                     disabled={!canUpgradeGreen}
                     className="chart-button chart-button-primary"
                   >
-                    <Leaf aria-hidden="true" /> Gắn Huy Hiệu Xanh (+${GREEN_FLEET_COST}M)
+                    <Leaf aria-hidden="true" /> {isVi ? `Gắn Huy Hiệu Xanh (+$${GREEN_FLEET_COST}M)` : `Equip Green Fleet (-$${GREEN_FLEET_COST}M)`}
                   </button>
                 )}
 
                 {!prop.isMortgaged && !canUpgradeThisVisit && (prop.containerLevel < 5 || !prop.hasGreenFleet) && (
                   <p className="chart-action-copy">
                     {isShipDockedHere
-                      ? 'Lần đầu ghé chỉ được mua cảng; mỗi lần ghé sau chỉ được nâng cấp tối đa 1 lần.'
-                      : 'Chỉ có thể nâng cấp (tối đa 1 lần) khi tàu của bạn ghé lại cảng này.'}
+                      ? (isVi ? 'Lần đầu ghé chỉ được mua cảng; mỗi lần ghé sau chỉ được nâng cấp tối đa 1 lần.' : 'First visit is for acquisition; subsequent visits allow 1 upgrade per call.')
+                      : (isVi ? 'Chỉ có thể nâng cấp (tối đa 1 lần) khi tàu của bạn ghé lại cảng này.' : 'Upgrades (max 1 per call) require your vessel to dock here again.')}
                   </p>
                 )}
               </>
@@ -417,14 +452,14 @@ export const PropertyModal: React.FC<Props> = ({
                 disabled={!canMortgage}
                 className="chart-button"
               >
-                <ShieldAlert aria-hidden="true" /> Thế chấp (Nhận +${mortgageValue}M)
+                <ShieldAlert aria-hidden="true" /> {isVi ? `Thế chấp (Nhận +$${mortgageValue}M)` : `Mortgage (+$${mortgageValue}M)`}
               </button>
             ) : (
               <button
                 onClick={() => onAction({ type: 'UNMORTGAGE_TILE', tileId })}
                 className="chart-button chart-button-primary"
               >
-                <DollarSign aria-hidden="true" /> Chuộc lại (Nộp ${unmortgageCost}M)
+                <DollarSign aria-hidden="true" /> {isVi ? `Chuộc lại (Nộp $${unmortgageCost}M)` : `Unmortgage (-$${unmortgageCost}M)`}
               </button>
             )}
           </div>

@@ -9,6 +9,15 @@ interface Props {
   cooldownSeconds?: number;
 }
 
+const reactionNamesEn: Record<string, string> = {
+  '🚢': 'vessel',
+  '📦': 'container',
+  '💸': 'cash',
+  '👏': 'applause',
+  '🔥': 'fire',
+  '🛟': 'lifebuoy',
+};
+
 export function ReactionFloatingBar({ onSendReaction, onSendQuickChat, cooldownSeconds = 0 }: Props) {
   const { lang } = useI18n();
   const isVi = lang === 'vi';
@@ -44,23 +53,26 @@ export function ReactionFloatingBar({ onSendReaction, onSendQuickChat, cooldownS
           </span>
         )}
       </span>
-      {Array.from(cabinReactions, ([emoji, name]) => (
+      {Array.from(cabinReactions, ([emoji, name]) => {
+        const displayName = isVi ? name : (reactionNamesEn[emoji] ?? name);
+        return (
         <button
           key={emoji}
           type="button"
           className="chart-reaction"
           disabled={isCoolingDown}
           onClick={() => onSendReaction(emoji)}
-          aria-label={isVi ? `Gửi ${name}` : `Send ${name}`}
+          aria-label={isVi ? `Gửi ${displayName}` : `Send ${displayName}`}
           title={
             isCoolingDown
               ? (isVi ? `Vui lòng chờ ${cooldownSeconds}s để gửi tiếp` : `Wait ${cooldownSeconds}s before reacting again`)
-              : (isVi ? `Gửi ${name}` : `Send ${name}`)
+              : (isVi ? `Gửi ${displayName}` : `Send ${displayName}`)
           }
         >
           <span aria-hidden="true">{emoji}</span>
         </button>
-      ))}
+        );
+      })}
       {onSendQuickChat && (
         <>
           <button

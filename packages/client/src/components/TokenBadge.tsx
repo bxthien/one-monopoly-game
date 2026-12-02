@@ -22,8 +22,8 @@ export const TOKEN_CONFIG: Record<
     shortNameVi: 'APUS',
     emoji: '🚢',
     color: '#1E3A8A',
-    desc: 'Ultra Large Container Vessel (Deep Navy)',
-    descVi: 'Siêu tàu container tải trọng lớn (Deep Navy)',
+    desc: 'Ultra Large Container Vessel (ONE Magenta)',
+    descVi: 'Siêu tàu container tải trọng lớn (Hồng cánh sen ONE)',
   },
   ONE_MAGENTA: {
     label: 'ONE Magenta Vessel',

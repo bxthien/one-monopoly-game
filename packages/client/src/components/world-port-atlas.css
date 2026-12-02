@@ -1,10 +1,10 @@
 .world-port-atlas {
   position: absolute;
   inset: 0;
-  z-index: 48;
+  z-index: 35;
   display: grid;
   place-items: center;
-  transform-style: preserve-3d;
+  padding: 12px;
   pointer-events: none;
 }
 
@@ -12,16 +12,17 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: calc(100% - 10px);
-  height: calc(100% - 10px);
+  width: min(100%, 480px);
+  height: min(100%, 430px);
   overflow: hidden;
   container-type: inline-size;
   color: #112f3a;
   background: #fcf8e9;
   border: 1px solid #53736d;
-  border-radius: 3px;
-  box-shadow: 0 2px 5px #163f4536;
+  border-radius: 6px;
+  box-shadow: 0 14px 32px rgba(16, 46, 58, 0.28);
   font-family: var(--chart-sans);
+  pointer-events: auto;
 }
 
 /* Stay in the paper plane: a full-depth billboard would intersect the board.
@@ -93,11 +94,14 @@
 }
 .world-atlas-heading h3 {
   margin: 1px 0 0;
-  font: 650 clamp(15px, 5.6cqw, 24px)/1.15 var(--chart-display);
+  font: 650 clamp(15px, 5.2cqw, 22px)/1.15 var(--chart-display);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .world-atlas-heading h3 span {
-  margin-left: 4px;
-  font: 550 clamp(10px, 3.1cqw, 13px)/1.2 var(--chart-sans);
+  margin-left: 5px;
+  font: 550 clamp(10px, 2.9cqw, 13px)/1.2 var(--chart-sans);
   color: #e3dfc7;
 }
 .world-atlas-close, .world-atlas-toggle {
@@ -244,5 +248,5 @@
   .world-atlas-toggle { min-height: 24px; gap: 3px; padding-inline: 5px; }
 }
 .world-atlas-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.world-atlas-roll { display: inline-flex; align-items: center; gap: 3px; color: #376267; font: 650 10px/1.2 var(--chart-mono); }
-.world-atlas-roll svg { width: 12px; height: 12px; }
+.world-atlas-roll { display: inline-flex; align-items: center; gap: 3px; color: #376267; font: 650 10px/1.2 var(--chart-mono); white-space: nowrap; flex-shrink: 0; }
+.world-atlas-roll svg { width: 12px; height: 12px; flex-shrink: 0; }

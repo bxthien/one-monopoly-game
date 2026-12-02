@@ -25,6 +25,7 @@ import { WaybillAmendment } from './WaybillAmendment.js';
 import { WatchPlanCard } from './WatchPlanCard.js';
 import { useWatchPlan } from '../hooks/useWatchPlan.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizePlayerName } from './PlayerSidebar.js';
 
 interface DeskProps {
   gameState: GameState;
@@ -38,21 +39,31 @@ interface DeskProps {
 
 type PortStock = NonNullable<GameState['logistics']>['ports'][number];
 const distance = new Intl.NumberFormat('vi-VN');
+const distanceEn = new Intl.NumberFormat('en-US');
 
-function Stock({ stock }: { stock: PortStock }) {
+function portLabel(tileId: number, isVi: boolean) {
+  const g = port(tileId);
+  return isVi ? g.name : g.nameEn;
+}
+
+function Stock({ stock, isVi }: { stock: PortStock; isVi: boolean }) {
   return (
     <dl className="freight-stock">
-      <div><dt>Xe chở hàng xuất</dt><dd>{stock.supply}</dd></div>
-      <div><dt>Xe nhận hàng nhập</dt><dd>{stock.demand}</dd></div>
-      <div><dt>Vỏ rỗng tại bến</dt><dd>{stock.empties}
-        <small>{stock.empties > stock.emptyTarget ? `dư ${stock.empties - stock.emptyTarget}` : getEmptyNeed(stock) ? `thiếu ${getEmptyNeed(stock)}` : 'đủ'}</small>
+      <div><dt>{isVi ? 'Xe chở hàng xuất' : 'Export Trucks'}</dt><dd>{stock.supply}</dd></div>
+      <div><dt>{isVi ? 'Xe nhận hàng nhập' : 'Import Trucks'}</dt><dd>{stock.demand}</dd></div>
+      <div><dt>{isVi ? 'Vỏ rỗng tại bến' : 'Empty Containers'}</dt><dd>{stock.empties}
+        <small>{stock.empties > stock.emptyTarget
+          ? (isVi ? `dư ${stock.empties - stock.emptyTarget}` : `+${stock.empties - stock.emptyTarget} surplus`)
+          : getEmptyNeed(stock)
+            ? (isVi ? `thiếu ${getEmptyNeed(stock)}` : `-${getEmptyNeed(stock)} needed`)
+            : (isVi ? 'đủ' : 'balanced')}</small>
       </dd></div>
     </dl>
   );
 }
 
-function ChangeDestination({ choices, booked, state, busy, submit, draft, editDraft, onOpenMarket }: {
-  choices: ReturnType<typeof getCargoRedirections>; booked: NonNullable<Player['cargo']>; state: GameState; busy: boolean; submit: Submit;
+function ChangeDestination({ choices, booked, state, busy, submit, draft, editDraft, onOpenMarket, isVi }: {
+  choices: ReturnType<typeof getCargoRedirections>; booked: NonNullable<Player['cargo']>; state: GameState; busy: boolean; submit: Submit; isVi: boolean;
 } & DraftControls) {
   const open = !!draft.redirectOpen;
   const fieldId = useId();
@@ -61,25 +72,25 @@ function ChangeDestination({ choices, booked, state, busy, submit, draft, editDr
   return (
     <div className="freight-amend">
       <button type="button" className="freight-link" aria-expanded={open} aria-controls={fieldId}
-        onClick={() => editDraft({ service: draft.service, redirectOpen: !open })}><Route aria-hidden="true" />{open ? 'Hủy đổi cảng đích' : 'Đổi cảng đích'}</button>
+        onClick={() => editDraft({ service: draft.service, redirectOpen: !open })}><Route aria-hidden="true" />{open ? (isVi ? 'Hủy đổi cảng đích' : 'Cancel Diversion') : (isVi ? 'Đổi cảng đích' : 'Change Destination')}</button>
       {open && <div className="freight-amend-form" id={fieldId}>
         <strong lang="en">Change of Destination (COD)</strong>
-        {booked.reeferDueRound !== undefined && <p className="freight-note">Hàng lạnh chỉ đổi sang cảng có kho lạnh. Hạn giao vẫn là vòng {booked.reeferDueRound}.</p>}
+        {booked.reeferDueRound !== undefined && <p className="freight-note">{isVi ? `Hàng lạnh chỉ đổi sang cảng có kho lạnh. Hạn giao vẫn là vòng ${booked.reeferDueRound}.` : `Reefer cargo requires cold-storage ports. Deadline stays Round ${booked.reeferDueRound}.`}</p>}
         {choice ? <>
-          <PortSelect label="Cảng đích mới của lô hàng" value={choice.tileId} purpose="redirect"
+          <PortSelect label={isVi ? 'Cảng đích mới của lô hàng' : 'New destination port'} value={choice.tileId} purpose="redirect"
             onChange={tileId => editDraft({ service: draft.service, redirectOpen: true, tileId })} onOpenMarket={onOpenMarket} focusDraft={draft.fromMarket ? draft : undefined}
             options={choices.map(b => ({ tileId: b.tileId, description: receiving(state, playerId, b.tileId, booked.kind) }))} />
           <DiversionComparison state={state} playerId={playerId} currentId={booked.destinationTileId} proposedId={choice.tileId} />
           <button type="button" className="chart-button freight-handling" disabled={busy} data-cargo-action="CHANGE_DESTINATION"
-            onClick={() => submit(choice.action, () => editDraft({ service: draft.service }))}><Check aria-hidden="true" />Xác nhận đổi cảng đích</button>
-        </> : <p className="freight-note">Chưa có bến khác nhận được lô hàng này.</p>}
+            onClick={() => submit(choice.action, () => editDraft({ service: draft.service }))}><Check aria-hidden="true" />{isVi ? 'Xác nhận đổi cảng đích' : 'Confirm Diversion'}</button>
+        </> : <p className="freight-note">{isVi ? 'Chưa có bến khác nhận được lô hàng này.' : 'No other ports can receive this cargo.'}</p>}
       </div>}
     </div>
   );
 }
 
-function Sailing({ state, player, busy, routes, submit }: {
-  state: GameState; player: Player; busy: boolean; routes: ReturnType<typeof getLogisticsRoutes>; submit: Submit;
+function Sailing({ state, player, busy, routes, submit, isVi }: {
+  state: GameState; player: Player; busy: boolean; routes: ReturnType<typeof getLogisticsRoutes>; submit: Submit; isVi: boolean;
 }) {
   const [chosen, setChosen] = useState<number | undefined>();
   const preferred = player.cargo?.destinationTileId;
@@ -95,46 +106,51 @@ function Sailing({ state, player, busy, routes, submit }: {
   const tenderSlot = bonus > 0 && player.cargo && (player.cargo.kind === 'empty'
     ? getEmptyNeed(state.logistics!.ports[choice.tileId]) : choice.demand) === 0;
   const appointment = getImportTruckReservation(state, player.id);
-  let arrivalNote = 'Ghé bến, giữ hàng trên tàu';
+  let arrivalNote = isVi ? 'Ghé bến, giữ hàng trên tàu' : 'Call port, keep cargo onboard';
   if (choice.tileId === preferred) {
-    if (!choice.quote) arrivalNote = 'Bến đích đã hết chỗ nhận';
+    if (!choice.quote) arrivalNote = isVi ? 'Bến đích đã hết chỗ nhận' : 'Destination berth full';
     else if (appointment?.destinationTileId === choice.tileId && appointment.throughRound >= state.turnCount) {
-      arrivalNote = `Xe nhận đã giữ đến hết vòng ${appointment.throughRound}`;
-    } else arrivalNote = tenderSlot ? 'Chỗ nhận riêng của chủ hàng' : 'Đến cảng đã đặt';
+      arrivalNote = isVi ? `Xe nhận đã giữ đến hết vòng ${appointment.throughRound}` : `Import truck reserved through Round ${appointment.throughRound}`;
+    } else arrivalNote = tenderSlot ? (isVi ? 'Chỗ nhận riêng của chủ hàng' : 'Dedicated shipper receiver') : (isVi ? 'Đến cảng đã đặt' : 'Booked destination');
   }
   const contents = <>
-    <PortSelect label="Cảng ghé tiếp theo của tàu" value={choice.tileId} purpose="destination" onChange={setChosen}
-      options={routes.map(r => ({ tileId: r.tileId, description: `${r.supply} xe xuất · ${r.demand} xe nhận` }))} />
+    <PortSelect label={isVi ? 'Cảng ghé tiếp theo của tàu' : 'Next port of call'} value={choice.tileId} purpose="destination" onChange={setChosen}
+      options={routes.map(r => ({ tileId: r.tileId, description: isVi ? `${r.supply} xe xuất · ${r.demand} xe nhận` : `${r.supply} export · ${r.demand} import` }))} />
     <div className="freight-terms">
       <span>{player.cargo ? arrivalNote
-        : `${state.logistics!.ports[choice.tileId].empties} vỏ rỗng tại bến`}</span>
+        : (isVi ? `${state.logistics!.ports[choice.tileId].empties} vỏ rỗng tại bến` : `${state.logistics!.ports[choice.tileId].empties} empties at berth`)}</span>
       <Quote nm={choice.distanceNm} reward={choice.quote?.reward} />
     </div>
     {feederDistance !== null && preferred !== undefined && <p className="freight-feeder-preview" data-feeder-preview={preferred}>
       <Route aria-hidden="true" />
-      <span>Từ {port(choice.tileId).name}, bạn có thể dùng chuyến nối cảng đến <strong>{port(preferred).name}</strong> · {distance.format(feederDistance)} hải lý.</span>
+      <span>{isVi
+        ? <>Từ {portLabel(choice.tileId, true)}, bạn có thể dùng chuyến nối cảng đến <strong>{portLabel(preferred, true)}</strong> · {distance.format(feederDistance)} hải lý.</>
+        : <>From {portLabel(choice.tileId, false)}, a feeder connects to <strong>{portLabel(preferred, false)}</strong> · {distanceEn.format(feederDistance)} nm.</>}</span>
     </p>}
     <ContractRate amount={bonus} />
     <button type="button" className="chart-button freight-sail" disabled={busy} data-cargo-action="SAIL_TO_PORT"
-      onClick={() => submit(choice.action)}><Ship aria-hidden="true" />Khởi hành đến {port(choice.tileId).name}</button>
+      onClick={() => submit(choice.action)}><Ship aria-hidden="true" />{isVi ? `Khởi hành đến ${portLabel(choice.tileId, true)}` : `Sail to ${portLabel(choice.tileId, false)}`}</button>
   </>;
   if (!player.cargo) {
     const canBookHere = getCargoBookings(state, player.id, 'laden').length > 0 || getCargoBookings(state, player.id, 'empty').length > 0;
     if (!canBookHere) return <div className="freight-sailing">{contents}</div>;
-    return <details className="freight-empty-sailing"><summary><Ship aria-hidden="true" />Chạy tàu không chở hàng</summary>{contents}</details>;
+    return <details className="freight-empty-sailing"><summary><Ship aria-hidden="true" />{isVi ? 'Chạy tàu không chở hàng' : 'Sail in Ballast (Empty)'}</summary>{contents}</details>;
   }
   return <div className="freight-sailing">{contents}</div>;
 }
 
-function CargoTicket({ state, player }: { state: GameState; player: Player }) {
+function CargoTicket({ state, player, isVi }: { state: GameState; player: Player; isVi: boolean }) {
   const cargo = player.cargo!;
   const quote = getFreightQuote(cargo.originTileId, cargo.destinationTileId, cargo.kind);
-  return <div className="freight-ticket" role="group" aria-label="Vận đơn đang chở" tabIndex={-1}
+  const cargoLabel = cargo.reeferDueRound !== undefined
+    ? (isVi ? 'Hàng lạnh' : 'Reefer Cargo')
+    : isVi ? typeName(cargo.kind) : (cargo.kind === 'empty' ? 'Empty Container' : 'Laden Container');
+  return <div className="freight-ticket" role="group" aria-label={isVi ? 'Vận đơn đang chở' : 'Active Waybill'} tabIndex={-1}
     data-booked-port={cargo.destinationTileId} data-cargo-kind={cargo.kind}>
     <div className="freight-ticket-type">{cargo.reeferDueRound !== undefined ? <Snowflake aria-hidden="true" /> : <Container aria-hidden="true" />}
-      <span>Trên tàu · {cargo.reeferDueRound !== undefined ? 'Hàng lạnh' : typeName(cargo.kind)}</span></div>
-    <div className="freight-ticket-route"><strong>{port(cargo.originTileId).name}</strong><ArrowRight aria-label="đến" />
-      <strong>{port(cargo.destinationTileId).name}</strong></div>
+      <span>{isVi ? `Trên tàu · ${cargoLabel}` : `Onboard · ${cargoLabel}`}</span></div>
+    <div className="freight-ticket-route"><strong>{portLabel(cargo.originTileId, isVi)}</strong><ArrowRight aria-label={isVi ? 'đến' : 'to'} />
+      <strong>{portLabel(cargo.destinationTileId, isVi)}</strong></div>
     <WaybillAmendment booking={cargo} />
     {quote && <Quote nm={quote.distanceNm} reward={quote.reward} />}
     <ReeferDeadline booking={cargo} round={state.turnCount} />
@@ -201,14 +217,14 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMovi
         <span>{isVi ? 'Hành trình ' : 'Status '}<strong>{isVi ? 'Đang cập bến…' : 'Underway to berth…'}</strong></span>
       ) : (
         <>
-          <span>{isVi ? 'Bến hiện tại ' : 'Current Berth '}<strong>{location.name}</strong></span>
+          <span>{isVi ? 'Bến hiện tại ' : 'Current Berth '}<strong>{isVi ? location.name : location.nameEn}</strong></span>
           <span className="freight-port-code">{location.code}</span>
         </>
       )}
     </div>
-    {!isPawnMoving && stock && <Stock stock={stock} />}
+    {!isPawnMoving && stock && <Stock stock={stock} isVi={isVi} />}
     <EarlyTruckDesk state={gameState} player={player} canAct={canAct} busy={busy} submit={submit} />
-    {cargo ? <CargoTicket state={gameState} player={player} /> : <p className="freight-empty"><Container aria-hidden="true" />{isVi ? 'Khoang tàu trống' : 'Empty Cargo Hold'}</p>}
+    {cargo ? <CargoTicket state={gameState} player={player} isVi={isVi} /> : <p className="freight-empty"><Container aria-hidden="true" />{isVi ? 'Khoang tàu trống' : 'Empty Cargo Hold'}</p>}
     {cargo && <ImportTruckDesk state={gameState} playerId={player.id} myPlayerId={myPlayerId} onAction={onAction} />}
     {canAct && (cargo ? <>
       {unload && <button ref={unloadRef} type="button" className="chart-button freight-handling" data-cargo-action="UNLOAD_CARGO" disabled={busy}
@@ -219,28 +235,28 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMovi
       {unload && <StreetTurnOption state={gameState} playerId={player.id} placement="desk" busy={busy} onChoose={submitWithReceipt} />}
       {target && !unload && <p className="freight-note">{isVi ? (cargo.kind === 'empty' ? 'Bến đã đủ vỏ rỗng.' : 'Bến đã hết xe chờ nhận hàng.') : (cargo.kind === 'empty' ? 'Berth has sufficient empty equipment.' : 'No appointment trucks available.')} {isVi ? 'Bạn có thể đổi cảng đích.' : 'You may change destination.'}</p>}
       <ChangeDestination key={cargo.bookingId} choices={getCargoRedirections(gameState, player.id)} booked={cargo}
-        state={gameState} busy={busy} submit={submit} {...planning} />
+        state={gameState} busy={busy} submit={submit} isVi={isVi} {...planning} />
     </> : <CargoBooking state={gameState} player={player} busy={busy} submit={submit} {...planning} />)}
     {canAct && gameState.phase === 'AWAITING_SAIL' && !!routes.length && <Sailing key={cargo?.destinationTileId ?? 'empty'} state={gameState} player={player}
-      routes={routes} busy={busy} submit={submit} />}
+      routes={routes} busy={busy} submit={submit} isVi={isVi} />}
     {canAct && <FeederSailing key={player.position} state={gameState} captain={player} busy={busy} submit={submit}
       onOpenChart={() => onOpenFeederChart(player.id, player.position)} />}
-    {showSettlement && <div ref={settlementRef} tabIndex={-1} role="region" aria-label="Biên nhận dỡ hàng" data-desk-settlement>
-      <PortDeliverySlip event={receipt} captainName={player.name} is3D={is3D} />
+    {showSettlement && <div ref={settlementRef} tabIndex={-1} role="region" aria-label={isVi ? 'Biên nhận dỡ hàng' : 'Discharge Receipt'} data-desk-settlement>
+      <PortDeliverySlip event={receipt} captainName={localizePlayerName(player.name, isVi)} is3D={is3D} />
     </div>}
     {canAct && (gameState.phase === 'AWAITING_SAIL' || gameState.phase === 'END_OF_TURN') &&
       <FinalPortCallEnd state={gameState} playerId={player.id} remainingSeconds={remainingSeconds} busy={busy} submit={submitWithReceipt} />}
     {mine && isPawnMoving && <p className="freight-wait" role="status">{isVi ? 'Tàu đang di chuyển cập bến cảng…' : 'Vessel is underway to berth…'}</p>}
-    {!mine && !gameState.winnerId && <p className="freight-wait" role="status">{isVi ? `Đang chờ ${player.name} điều độ tàu.` : `Waiting for ${player.name} to dispatch vessel.`}</p>}
+    {!mine && !gameState.winnerId && <p className="freight-wait" role="status">{isVi ? `Đang chờ ${player.name} điều độ tàu.` : `Waiting for ${localizePlayerName(player.name, false)} to dispatch vessel.`}</p>}
     <BackhaulDesk state={gameState} viewerId={myPlayerId} busy={busy} submit={submit} />
-    {receipt && !showSettlement && <div className="freight-receipt-wrap"><p className="freight-receipt"><Check aria-hidden="true" /><span>Đã giao {receipt.reeferDueRound !== undefined ? 'hàng lạnh' : typeName(receipt.kind).toLocaleLowerCase('vi')} · {port(receipt.originTileId).name} → {port(receipt.tileId).name}</span><strong>Tổng +${getVoyagePayment(receipt)}M</strong></p>
-      {receipt.streetTurn && <p className="freight-note" data-street-turn-summary>Đã chuyển thẳng vỏ để đóng thêm 1 lô hàng xuất tại {port(receipt.tileId).name}.</p>}
+    {receipt && !showSettlement && <div className="freight-receipt-wrap"><p className="freight-receipt"><Check aria-hidden="true" /><span>{isVi ? `Đã giao ${receipt.reeferDueRound !== undefined ? 'hàng lạnh' : typeName(receipt.kind).toLocaleLowerCase('vi')}` : `Delivered ${receipt.reeferDueRound !== undefined ? 'reefer' : receipt.kind === 'empty' ? 'empty container' : 'laden cargo'}`} · {portLabel(receipt.originTileId, isVi)} → {portLabel(receipt.tileId, isVi)}</span><strong>{isVi ? 'Tổng ' : 'Total '}+${getVoyagePayment(receipt)}M</strong></p>
+      {receipt.streetTurn && <p className="freight-note" data-street-turn-summary>{isVi ? `Đã chuyển thẳng vỏ để đóng thêm 1 lô hàng xuất tại ${portLabel(receipt.tileId, true)}.` : `Street-turn added +1 export lot at ${portLabel(receipt.tileId, false)}.`}</p>}
       <WaybillAmendment booking={receipt} />
       <ReeferReceipt bonus={receipt.reeferBonus} />
-      {!!receipt.tenderBonus && <span className="freight-contract-paid" data-paid-contract-bonus={receipt.tenderBonus}>Đã nhận phụ phí hợp đồng <strong>+${receipt.tenderBonus}M</strong></span>}
-      {!!receipt.backhaulBonus && <span className="freight-contract-paid">Đã nhận phụ phí chiều về <strong>+${receipt.backhaulBonus}M</strong></span>}
+      {!!receipt.tenderBonus && <span className="freight-contract-paid" data-paid-contract-bonus={receipt.tenderBonus}>{isVi ? 'Đã nhận phụ phí hợp đồng ' : 'Contract bonus paid '}<strong>+${receipt.tenderBonus}M</strong></span>}
+      {!!receipt.backhaulBonus && <span className="freight-contract-paid">{isVi ? 'Đã nhận phụ phí chiều về ' : 'Backhaul bonus paid '}<strong>+${receipt.backhaulBonus}M</strong></span>}
     </div>}
-    {me?.cargo && <p className="freight-own-cargo">Hàng của bạn <strong>{port(me.cargo.originTileId).name} → {port(me.cargo.destinationTileId).name}</strong></p>}
+    {me?.cargo && <p className="freight-own-cargo">{isVi ? 'Hàng của bạn ' : 'Your cargo '}<strong>{portLabel(me.cargo.originTileId, isVi)} → {portLabel(me.cargo.destinationTileId, isVi)}</strong></p>}
   </section>;
 }
 

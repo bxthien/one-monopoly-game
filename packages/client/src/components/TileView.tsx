@@ -181,10 +181,10 @@ export const TileView: React.FC<Props> = ({
       return <span className="text-amber-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{t('tile.customsHold')}</span>;
     }
     if (tile.type === 'FREE_ANCHOR' || tile.type === 'CANAL_TRANSIT') {
-      return <span className="text-teal-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{t('tile.canal')}</span>;
+      return <span className="text-teal-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{lang === 'vi' ? 'QUÁ CẢNH' : 'TRANSIT'}</span>;
     }
     if (tile.type === 'GO_TO_HOLD') {
-      return <span className="text-red-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{t('tile.goToHold')}</span>;
+      return <span className="text-red-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{lang === 'vi' ? 'TẠM GIỮ' : 'DETAIN'}</span>;
     }
     if (tile.type === 'MARKET_CARD') {
       return <span className="text-pink-600 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{t('tile.marketCard')}</span>;

@@ -6,6 +6,7 @@ import {
 } from '@one-monopoly/shared';
 import { BoardDialog } from './BoardDialog.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizePlayerName } from './PlayerSidebar.js';
 import './trade-desk.css';
 
 interface Props {
@@ -60,8 +61,8 @@ function rivalProperties(state: GameState, buyerId: string) {
     || b.owned / b.group.tileIds.length - a.owned / a.group.tileIds.length || a.tile.id - b.tile.id);
 }
 
-function CashOffer({ balance, listPrice, askingPrice, disabled, send }: {
-  balance: number; listPrice: number; askingPrice: number | null; disabled: boolean; send: (price: number) => void;
+function CashOffer({ balance, listPrice, askingPrice, disabled, isVi, send }: {
+  balance: number; listPrice: number; askingPrice: number | null; disabled: boolean; isVi: boolean; send: (price: number) => void;
 }) {
   const id = useId();
   const [amount, setAmount] = useState(String(Math.min(listPrice, balance) || ''));
@@ -73,20 +74,20 @@ function CashOffer({ balance, listPrice, askingPrice, disabled, send }: {
       if (valid && !disabled) send(price);
     }}>
       <div className="trade-price-label">
-        <label htmlFor={id}>Giá đề nghị (triệu USD)</label>
+        <label htmlFor={id}>{isVi ? 'Giá đề nghị (triệu USD)' : 'Offer Price ($M)'}</label>
         {askingPrice !== null && (
           <button type="button" className="trade-fill-quote" disabled={disabled}
-            onClick={() => setAmount(String(askingPrice))}>Điền giá AI</button>
+            onClick={() => setAmount(String(askingPrice))}>{isVi ? 'Điền giá AI' : 'Match AI Price'}</button>
         )}
       </div>
       <div className="trade-price-entry">
         <input id={id} type="number" inputMode="numeric" min="1" step="1" max={balance} required
           value={amount} onChange={event => setAmount(event.target.value)} disabled={disabled}
           aria-describedby={`${id}-balance`} />
-        <button type="submit" className="chart-button chart-button-primary" disabled={!valid || disabled}>Gửi đề nghị</button>
+        <button type="submit" className="chart-button chart-button-primary" disabled={!valid || disabled}>{isVi ? 'Gửi đề nghị' : 'Send Offer'}</button>
       </div>
-      <small id={`${id}-balance`}>Số dư của bạn <strong>{money(balance)}</strong>
-        {price > balance && Number.isSafeInteger(price) && <> · Cần thêm {money(price - balance)} để gửi.</>}
+      <small id={`${id}-balance`}>{isVi ? 'Số dư của bạn ' : 'Your balance '}<strong>{money(balance)}</strong>
+        {price > balance && Number.isSafeInteger(price) && <>{isVi ? ` · Cần thêm ${money(price - balance)} để gửi.` : ` · Need ${money(price - balance)} more.`}</>}
       </small>
     </form>
   );
@@ -244,7 +245,7 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
                         <div className="text-[10.5px] font-semibold text-[#557078] flex items-center gap-1.5 flex-wrap">
                           <span className="font-mono font-bold text-[#103c4d]">{selected.tile.code}</span>
                           <span>·</span>
-                          <span>{selected.seller.name}</span>
+                          <span>{localizePlayerName(selected.seller.name, isVi)}</span>
                           {selected.restriction ? (
                             <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 text-[9.5px] font-bold">
                               {isVi ? 'Tạm khóa' : 'Locked'}
@@ -306,7 +307,7 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
                             <span className="min-w-0">
                               <span className="block text-xs font-bold truncate">{displayName}</span>
                               <span className={`block text-[10px] truncate ${active ? 'text-[#bae6fd]' : 'text-[#557078]'}`}>
-                                {option.seller.name}
+                                {localizePlayerName(option.seller.name, isVi)}
                                 {option.restriction
                                   ? (isVi ? ' · Tạm khóa' : ' · Locked')
                                   : option.completes && option.tile.group
@@ -334,40 +335,46 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
                     <div className="trade-route">
                       <i aria-hidden="true" style={{ background: selected.group.color }} />
                       <strong>{selected.group.name}</strong>
-                      <span>Bạn có {selected.owned}/{selected.group.tileIds.length}</span>
+                      <span>{isVi ? `Bạn có ${selected.owned}/${selected.group.tileIds.length}` : `You own ${selected.owned}/${selected.group.tileIds.length}`}</span>
                     </div>
-                    {selected.completes && <p>{selected.tile.group ? 'Mua tài sản này để hoàn thành tuyến.' : 'Mua tài sản này để sở hữu trọn bộ.'}</p>}
+                    {selected.completes && (
+                      <p>
+                        {selected.tile.group
+                          ? (isVi ? 'Mua tài sản này để hoàn thành tuyến.' : 'Buying this asset completes the route set.')
+                          : (isVi ? 'Mua tài sản này để sở hữu trọn bộ.' : 'Buying this asset completes the full set.')}
+                      </p>
+                    )}
                     <dl className="trade-facts">
-                      <div><dt>Chủ sở hữu</dt><dd>{selected.seller.name}</dd></div>
-                      <div><dt>Giá niêm yết</dt><dd>{money(selected.price)}</dd></div>
+                      <div><dt>{isVi ? 'Chủ sở hữu' : 'Owner'}</dt><dd>{localizePlayerName(selected.seller.name, isVi)}</dd></div>
+                      <div><dt>{isVi ? 'Giá niêm yết' : 'List Price'}</dt><dd>{money(selected.price)}</dd></div>
                     </dl>
                     {askingPrice !== null && (
                       <div className="trade-bot-quote">
-                        <p>Giá AI yêu cầu <strong>{money(askingPrice)}</strong></p>
-                        <small>AI chỉ bán từ mức này. Giá tăng khi AI có nhiều tài sản cùng nhóm.</small>
+                        <p>{isVi ? 'Giá AI yêu cầu ' : 'AI Asking Price '}<strong>{money(askingPrice)}</strong></p>
+                        <small>{isVi ? 'AI chỉ bán từ mức này. Giá tăng khi AI có nhiều tài sản cùng nhóm.' : 'AI will only accept offers at or above this price.'}</small>
                       </div>
                     )}
                   </div>
                   {outgoing ? (
                     <div className="trade-desk-guidance">
-                      <p>Bạn đang chờ phản hồi. Rút đề nghị hiện tại để hỏi mua tài sản khác.</p>
-                      <button type="button" className="chart-button" onClick={() => setMode('offers')}>Xem đề nghị đã gửi</button>
+                      <p>{isVi ? 'Bạn đang chờ phản hồi. Rút đề nghị hiện tại để hỏi mua tài sản khác.' : 'You have a pending offer. Withdraw it before making a new offer.'}</p>
+                      <button type="button" className="chart-button" onClick={() => setMode('offers')}>{isVi ? 'Xem đề nghị đã gửi' : 'View Sent Offer'}</button>
                     </div>
                   ) : selected.restriction ? (
                     <p className="trade-desk-guidance">{selected.restriction}</p>
                   ) : buyer && (
                     <CashOffer key={`${selected.tile.id}-${selected.seller.id}`} balance={buyer.balance} listPrice={selected.price} askingPrice={askingPrice}
-                      disabled={pending} send={price => send({ type: 'OFFER_TRADE', tileId: selected.tile.id, sellerId: selected.seller.id, price })} />
+                      disabled={pending} isVi={isVi} send={price => send({ type: 'OFFER_TRADE', tileId: selected.tile.id, sellerId: selected.seller.id, price })} />
                   )}
                 </>
-              ) : <p className="chart-dialog-copy">Tài sản vừa đổi chủ. Chọn tài sản khác để tiếp tục.</p>}
+              ) : <p className="chart-dialog-copy">{isVi ? 'Tài sản vừa đổi chủ. Chọn tài sản khác để tiếp tục.' : 'This asset changed hands. Select another asset to continue.'}</p>}
             </>
           )}
         </section>
         <div className="trade-desk-offers" hidden={mode !== 'offers'}>
           {incoming.length > 0 && (
             <section className="trade-desk-incoming">
-              <h3>Đề nghị nhận được</h3>
+              <h3>{isVi ? 'Đề nghị nhận được' : 'Incoming Offers'}</h3>
               {incoming.map(offer => {
                 const bidder = gameState.players.find(player => player.id === offer.buyerId);
                 const canAccept = settlementOpen && !!bidder && bidder.balance >= offer.price
@@ -375,12 +382,12 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
                 return (
                   <article key={offer.id} className="trade-offer-card">
                     <div><strong>#{offer.tileId + 1} · {BOARD_TILES[offer.tileId].code} · {BOARD_TILES[offer.tileId].name}</strong><b>{money(offer.price)}</b></div>
-                    <p>{bidder?.name} hỏi mua · Giá niêm yết {money(BOARD_TILES[offer.tileId].price!)}</p>
+                    <p>{localizePlayerName(bidder?.name ?? '', isVi)} {isVi ? 'hỏi mua · Giá niêm yết ' : 'offered · List price '}{money(BOARD_TILES[offer.tileId].price!)}</p>
                     <div className="chart-action-row">
                       <button type="button" className="chart-button chart-button-primary" disabled={pending || !canAccept}
-                        onClick={() => send({ type: 'RESPOND_TRADE', offerId: offer.id, accept: true })}>Chấp nhận</button>
+                        onClick={() => send({ type: 'RESPOND_TRADE', offerId: offer.id, accept: true })}>{isVi ? 'Chấp nhận' : 'Accept'}</button>
                       <button type="button" className="chart-button" disabled={pending}
-                        onClick={() => send({ type: 'RESPOND_TRADE', offerId: offer.id, accept: false })}>Từ chối</button>
+                        onClick={() => send({ type: 'RESPOND_TRADE', offerId: offer.id, accept: false })}>{isVi ? 'Từ chối' : 'Decline'}</button>
                     </div>
                   </article>
                 );
@@ -389,19 +396,19 @@ export function TradeDesk({ gameState, myPlayerId, initialTileId, onAction, onCl
           )}
           {outgoing && (
             <section className="trade-desk-outgoing">
-              <h3>Đề nghị đã gửi</h3>
+              <h3>{isVi ? 'Đề nghị đã gửi' : 'Sent Offer'}</h3>
               <article className="trade-offer-card">
                 <div><strong>#{outgoing.tileId + 1} · {BOARD_TILES[outgoing.tileId].code} · {BOARD_TILES[outgoing.tileId].name}</strong><b>{money(outgoing.price)}</b></div>
-                <p>Đang chờ {playerName(outgoing.sellerId)} phản hồi.</p>
+                <p>{isVi ? `Đang chờ ${playerName(outgoing.sellerId)} phản hồi.` : `Awaiting response from ${localizePlayerName(playerName(outgoing.sellerId) ?? '', isVi)}.`}</p>
                 <button type="button" className="chart-button" disabled={pending}
-                  onClick={() => send({ type: 'CANCEL_TRADE', offerId: outgoing.id })}>Rút đề nghị</button>
+                  onClick={() => send({ type: 'CANCEL_TRADE', offerId: outgoing.id })}>{isVi ? 'Rút đề nghị' : 'Withdraw Offer'}</button>
               </article>
             </section>
           )}
           {!offerCount && (
             <div className="trade-desk-empty">
-              <p className="chart-dialog-copy">Bạn chưa có đề nghị nào đang chờ.</p>
-              <button type="button" className="chart-button" onClick={() => setMode('browse')}>Tìm tài sản để mua</button>
+              <p className="chart-dialog-copy">{isVi ? 'Bạn chưa có đề nghị nào đang chờ.' : 'You have no pending trade offers.'}</p>
+              <button type="button" className="chart-button" onClick={() => setMode('browse')}>{isVi ? 'Tìm tài sản để mua' : 'Browse Assets'}</button>
             </div>
           )}
         </div>

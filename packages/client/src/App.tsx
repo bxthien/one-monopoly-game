@@ -4,7 +4,7 @@ import { useSocket } from './hooks/useSocket.js';
 import { Lobby } from './components/Lobby.js';
 import { Board } from './components/Board.js';
 import { getBoardLighting } from './components/boardLighting.js';
-import { PlayerSidebar } from './components/PlayerSidebar.js';
+import { PlayerSidebar, localizePlayerName } from './components/PlayerSidebar.js';
 import { ActionControls } from './components/ActionControls.js';
 import { DiversionReceipt, type DiversionEvent } from './components/DiversionReceipt.js';
 import { TruckCallReceipt, type TruckCallEvent } from './components/TruckCallReceipt.js';
@@ -212,6 +212,29 @@ export const App: React.FC = () => {
     }
   }, [isRolling, isPawnMoving, tradeDesk, selectedTileId]);
 
+  const logDetailsRef = React.useRef<HTMLDetailsElement | null>(null);
+  const langRef = React.useRef(lang);
+  langRef.current = lang;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && logDetailsRef.current?.open) {
+        logDetailsRef.current.open = false;
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      if (logDetailsRef.current?.open && !logDetailsRef.current.contains(e.target as Node)) {
+        logDetailsRef.current.open = false;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, []);
+
   // Pair each event with the exact board snapshot that produced it.
   useEffect(() => subscribeBoard((state, events) => {
     if (!events) {
@@ -256,136 +279,199 @@ export const App: React.FC = () => {
       }
 
       // Add to event logs
+      const isVi = langRef.current === 'vi';
+      const tileLabel = (tileId: number) => {
+        const tile = BOARD_TILES[tileId];
+        if (!tile) return `#${tileId + 1}`;
+        const guide = portGuide[tile.code];
+        if (guide) return isVi ? guide.name : guide.nameEn;
+        return (isVi && tile.nameVi) ? tile.nameVi : tile.name;
+      };
+      const playerLabel = (playerId?: string) => {
+        const raw = state.players.find(p => p.id === playerId)?.name;
+        return raw ? localizePlayerName(raw, isVi) : (isVi ? 'Thuyền trưởng' : 'Captain');
+      };
+
       let logMsg = '';
       if (evt.type === 'BACKHAUL_ACCEPTED' || evt.type === 'BACKHAUL_EXPIRED' || evt.type === 'BACKHAUL_FULFILLED') {
-        const who = state.players.find(player => player.id === evt.playerId)?.name ?? 'Đội tàu';
-        const port = portGuide[BOARD_TILES[evt.job.destinationTileId].code].name;
-        if (evt.type === 'BACKHAUL_ACCEPTED') logMsg = `${who} nhận chuyến về ${port}, hạn vòng ${evt.job.deadlineRound}.`;
-        else if (evt.type === 'BACKHAUL_FULFILLED') logMsg = `${who} hoàn thành chuyến về ${port}.`;
-        else logMsg = `Chuyến về ${port} của ${who} đã hết hiệu lực.`;
+        const who = playerLabel(evt.playerId);
+        const port = tileLabel(evt.job.destinationTileId);
+        if (evt.type === 'BACKHAUL_ACCEPTED') {
+          logMsg = isVi
+            ? `${who} nhận chuyến về ${port}, hạn vòng ${evt.job.deadlineRound}.`
+            : `${who} accepted backhaul to ${port} (due Round ${evt.job.deadlineRound}).`;
+        } else if (evt.type === 'BACKHAUL_FULFILLED') {
+          logMsg = isVi ? `${who} hoàn thành chuyến về ${port}.` : `${who} completed backhaul to ${port}.`;
+        } else {
+          logMsg = isVi ? `Chuyến về ${port} của ${who} đã hết hiệu lực.` : `${who}'s backhaul to ${port} expired.`;
+        }
         setBoardNotice({ type: 'freight', text: logMsg });
       } else if (evt.type === 'FREIGHT_TENDER_BID' || evt.type === 'FREIGHT_TENDER_BID_WITHDRAWN') {
-        const who = state.players.find(player => player.id === evt.playerId)?.name ?? 'Một đội tàu';
-        logMsg = evt.type === 'FREIGHT_TENDER_BID' ? `${who} đã gửi chào giá kín cho chủ hàng.` : `${who} đã rút báo giá kín.`;
+        const who = playerLabel(evt.playerId);
+        logMsg = evt.type === 'FREIGHT_TENDER_BID'
+          ? (isVi ? `${who} đã gửi chào giá kín cho chủ hàng.` : `${who} submitted a sealed freight bid.`)
+          : (isVi ? `${who} đã rút báo giá kín.` : `${who} withdrew a sealed bid.`);
       } else if (evt.type === 'FREIGHT_TENDER_AWARDED' || evt.type === 'FREIGHT_CONTRACT_FULFILLED' || evt.type === 'FREIGHT_CONTRACT_EXPIRED') {
-        const who = state.players.find(player => player.id === evt.playerId)?.name ?? 'Đội tàu';
-        const port = portGuide[BOARD_TILES[evt.destinationTileId].code].name;
-        if (evt.type === 'FREIGHT_TENDER_AWARDED') logMsg = `${who} trúng thầu giao tại ${port} trong vòng ${evt.deliveryRound}, thưởng $${evt.amount}M nếu đúng hạn.`;
-        else if (evt.type === 'FREIGHT_CONTRACT_FULFILLED') logMsg = `${who} đã giao đúng hạn tại ${port} và nhận thêm $${evt.amount}M tiền thưởng hợp đồng.`;
-        else logMsg = `Hợp đồng giao tại ${port} của ${who} đã hết hạn.`;
+        const who = playerLabel(evt.playerId);
+        const port = tileLabel(evt.destinationTileId);
+        if (evt.type === 'FREIGHT_TENDER_AWARDED') {
+          logMsg = isVi
+            ? `${who} trúng thầu giao tại ${port} trong vòng ${evt.deliveryRound}, thưởng $${evt.amount}M nếu đúng hạn.`
+            : `${who} won tender to ${port} (due Round ${evt.deliveryRound}, +$${evt.amount}M on-time bonus).`;
+        } else if (evt.type === 'FREIGHT_CONTRACT_FULFILLED') {
+          logMsg = isVi
+            ? `${who} đã giao đúng hạn tại ${port} và nhận thêm $${evt.amount}M tiền thưởng hợp đồng.`
+            : `${who} delivered on time at ${port} (+$${evt.amount}M contract bonus).`;
+        } else {
+          logMsg = isVi ? `Hợp đồng giao tại ${port} của ${who} đã hết hạn.` : `${who}'s contract to ${port} expired.`;
+        }
         setBoardNotice({ type: 'freight', text: logMsg });
       } else if (evt.type === 'PORT_TRUCK_CALLED') {
-        const who = state.players.find(player => player.id === evt.playerId)?.name ?? 'Thuyền trưởng';
-        const port = portGuide[BOARD_TILES[evt.tileId].code].name;
+        const who = playerLabel(evt.playerId);
+        const port = tileLabel(evt.tileId);
         const stock = state.logistics?.ports[evt.tileId];
-        logMsg = `${who} gọi sớm ${evt.operation === 'export' ? 'xe xuất' : 'xe nhận hàng'} của vòng ${evt.scheduledRound} tại ${port}.`;
+        logMsg = isVi
+          ? `${who} gọi sớm ${evt.operation === 'export' ? 'xe xuất' : 'xe nhận hàng'} của vòng ${evt.scheduledRound} tại ${port}.`
+          : `${who} called Round ${evt.scheduledRound} ${evt.operation === 'export' ? 'export' : 'import'} truck early at ${port}.`;
         if (stock) setBoardNotice({ type: 'truckCall', call: evt, captain: who, stock, revision: state.cargoRevision ?? 0 });
       } else if (evt.type === 'CARGO_LOADED' || evt.type === 'CARGO_UNLOADED' || evt.type === 'CARGO_DESTINATION_CHANGED') {
-        const who = state.players.find(p => p.id === evt.playerId)?.name ?? 'Thuyền trưởng';
-        const to = portGuide[BOARD_TILES[evt.destinationTileId].code].name;
-        const box = evt.reeferDueRound !== undefined ? 'container lạnh' : evt.kind === 'empty' ? 'container rỗng' : 'container hàng';
-        if (evt.type === 'CARGO_LOADED') logMsg = `${who} đã xếp ${box} lên tàu đi ${to}.`;
-        else if (evt.type === 'CARGO_UNLOADED') {
-          logMsg = `${who} giao ${box} cho xe tại ${to}, nhận $${getVoyagePayment(evt)}M.`;
-          if (evt.streetTurn) logMsg += ' Vỏ được chuyển thẳng để đóng thêm 1 lô hàng xuất tại bến.';
+        const who = playerLabel(evt.playerId);
+        const to = tileLabel(evt.destinationTileId);
+        const box = isVi
+          ? (evt.reeferDueRound !== undefined ? 'container lạnh' : evt.kind === 'empty' ? 'container rỗng' : 'container hàng')
+          : (evt.reeferDueRound !== undefined ? 'reefer container' : evt.kind === 'empty' ? 'empty container' : 'laden container');
+        if (evt.type === 'CARGO_LOADED') {
+          logMsg = isVi ? `${who} đã xếp ${box} lên tàu đi ${to}.` : `${who} loaded ${box} bound for ${to}.`;
+        } else if (evt.type === 'CARGO_UNLOADED') {
+          logMsg = isVi
+            ? `${who} giao ${box} cho xe tại ${to}, nhận $${getVoyagePayment(evt)}M.`
+            : `${who} discharged ${box} at ${to} (+$${getVoyagePayment(evt)}M).`;
+          if (evt.streetTurn) {
+            logMsg += isVi ? ' Vỏ được chuyển thẳng để đóng thêm 1 lô hàng xuất tại bến.' : ' Street-turn added +1 export lot at berth.';
+          }
+        } else {
+          const from = tileLabel(evt.previousDestinationTileId);
+          logMsg = isVi
+            ? `${who} đổi cảng đích của ${box} từ ${from} sang ${to}.`
+            : `${who} diverted ${box} from ${from} to ${to}.`;
         }
-        else logMsg = `${who} đổi cảng đích của ${box} từ ${portGuide[BOARD_TILES[evt.previousDestinationTileId].code].name} sang ${to}.`;
         setBoardNotice(evt.type === 'CARGO_DESTINATION_CHANGED'
           ? { type: 'diversion', change: evt, captain: who, revision: state.cargoRevision ?? 0 }
           : { type: 'freight', text: logMsg });
       } else if (state.mode === 'logistics' && evt.type === 'SHIP_STEPPED') {
-        const who = state.players.find(p => p.id === evt.playerId)?.name ?? 'Thuyền trưởng';
+        const who = playerLabel(evt.playerId);
+        const port = tileLabel(evt.to);
         logMsg = evt.feeder
-          ? `${who} dùng chuyến trung chuyển để cập cảng ${portGuide[BOARD_TILES[evt.to].code].name}.`
-          : `${who} cập cảng ${portGuide[BOARD_TILES[evt.to].code].name}.`;
+          ? (isVi ? `${who} dùng chuyến trung chuyển để cập cảng ${port}.` : `${who} took a feeder service to ${port}.`)
+          : (isVi ? `${who} cập cảng ${port}.` : `${who} arrived at ${port}.`);
         setBoardNotice(null);
       } else if (evt.type === 'LOGISTICS_TURN_ENDED') {
         setBoardNotice(null);
       } else if (evt.type === 'DICE_ROLLED') {
         setBoardNotice(null);
-        logMsg = `🎲 Đổ được ${evt.dice[0]} + ${evt.dice[1]} = ${evt.dice[0] + evt.dice[1]}`;
+        const who = playerLabel(evt.playerId);
+        logMsg = isVi
+          ? `🎲 ${who} đổ được ${evt.dice[0]} + ${evt.dice[1]} = ${evt.dice[0] + evt.dice[1]}`
+          : `🎲 ${who} rolled ${evt.dice[0]} + ${evt.dice[1]} = ${evt.dice[0] + evt.dice[1]}`;
       } else if (evt.type === 'AUCTION_STARTED') {
-        logMsg = `Mở đấu giá ${BOARD_TILES[evt.tileId].name}.`;
+        const property = tileLabel(evt.tileId);
+        logMsg = isVi ? `Mở đấu giá ${property}.` : `Auction opened for ${property}.`;
       } else if (evt.type === 'AUCTION_ENDED') {
-        const property = BOARD_TILES[evt.tileId].name;
+        const property = tileLabel(evt.tileId);
         const winner = state.players.find(player => player.id === evt.winnerId);
         logMsg = winner
-          ? `${winner.name} thắng đấu giá ${property} với giá $${evt.price}M.`
-          : `${property} chưa có người mua.`;
+          ? (isVi ? `${winner.name} thắng đấu giá ${property} với giá $${evt.price}M.` : `${winner.name} won ${property} auction for $${evt.price}M.`)
+          : (isVi ? `${property} chưa có người mua.` : `${property} went unsold.`);
         setBoardNotice({ type: 'auction', text: logMsg });
       } else if (evt.type === 'TRADE_OFFERED' && evt.offer.sellerId === myPlayerId) {
-        const buyer = state.players.find(player => player.id === evt.offer.buyerId);
-        logMsg = `${buyer?.name ?? 'Một thuyền trưởng'} đề nghị mua ${BOARD_TILES[evt.offer.tileId].name} với giá $${evt.offer.price}M.`;
+        const buyer = playerLabel(evt.offer.buyerId);
+        const property = tileLabel(evt.offer.tileId);
+        logMsg = isVi
+          ? `${buyer} đề nghị mua ${property} với giá $${evt.offer.price}M.`
+          : `${buyer} offered $${evt.offer.price}M for ${property}.`;
         setBoardNotice({ type: 'trade', text: logMsg });
       } else if (evt.type === 'TRADE_CLOSED') {
         const { buyerId, sellerId, price, tileId } = evt.offer;
-        const property = BOARD_TILES[tileId].name;
+        const property = tileLabel(tileId);
         if (evt.result === 'ACCEPTED') {
-          const buyer = state.players.find(player => player.id === buyerId);
-          const seller = state.players.find(player => player.id === sellerId);
-          logMsg = `${buyer?.name} mua ${property} từ ${seller?.name} với giá $${price}M.`;
+          logMsg = isVi
+            ? `${playerLabel(buyerId)} mua ${property} từ ${playerLabel(sellerId)} với giá $${price}M.`
+            : `${playerLabel(buyerId)} bought ${property} from ${playerLabel(sellerId)} for $${price}M.`;
         } else if (myPlayerId === buyerId || myPlayerId === sellerId) {
-          const status = { DECLINED: 'đã bị từ chối', WITHDRAWN: 'đã được rút lại', EXPIRED: 'đã hết hiệu lực' };
-          logMsg = `Đề nghị mua ${property} với giá $${price}M ${status[evt.result]}.`;
+          const status = isVi
+            ? { DECLINED: 'đã bị từ chối', WITHDRAWN: 'đã được rút lại', EXPIRED: 'đã hết hiệu lực' }
+            : { DECLINED: 'was declined', WITHDRAWN: 'was withdrawn', EXPIRED: 'expired' };
+          logMsg = isVi
+            ? `Đề nghị mua ${property} với giá $${price}M ${status[evt.result]}.`
+            : `Offer of $${price}M for ${property} ${status[evt.result]}.`;
         }
         if (logMsg && (evt.result === 'ACCEPTED' || !tradeSettled)) setBoardNotice({ type: 'trade', text: logMsg });
       } else if (evt.type === 'STORM_RESOLVED') {
         logMsg = evt.choice === 'TUG'
-          ? `⚓ Thuê tàu kéo giữ vị trí với phí $${STORM_TUG_FEE}M`
-          : `🌊 Tàu trôi lùi ${Math.abs(STORM_DRIFT_STEPS)} ô trong bão`;
+          ? (isVi ? `⚓ Thuê tàu kéo giữ vị trí với phí $${STORM_TUG_FEE}M` : `⚓ Hired tugboat to hold position (-$${STORM_TUG_FEE}M)`)
+          : (isVi ? `🌊 Tàu trôi lùi ${Math.abs(STORM_DRIFT_STEPS)} ô trong bão` : `🌊 Drifted back ${Math.abs(STORM_DRIFT_STEPS)} tiles in storm`);
       } else if (evt.type === 'PASSED_GO') {
-        logMsg = `🏁 Đi qua Singapore Hub nhận $${evt.reward}M`;
+        const who = playerLabel(evt.playerId);
+        logMsg = isVi
+          ? `🏁 ${who} đi qua Singapore Hub nhận $${evt.reward}M`
+          : `🏁 ${who} passed Singapore Hub (+$${evt.reward}M)`;
       } else if (evt.type === 'TILE_PURCHASED' && sale?.tileId !== evt.tileId) {
-        logMsg = `🏗️ Đã mua ô #${evt.tileId} với giá $${evt.price}M`;
+        const who = playerLabel(evt.playerId);
+        const property = tileLabel(evt.tileId);
+        logMsg = isVi
+          ? `🏗️ ${who} đã mua ${property} với giá $${evt.price}M`
+          : `🏗️ ${who} purchased ${property} for $${evt.price}M`;
       } else if (evt.type === 'DEMURRAGE_PAID') {
-        logMsg = `💸 Nộp $${evt.amount}M phí lưu bãi`;
+        logMsg = isVi ? `💸 Nộp $${evt.amount}M phí lưu bãi` : `💸 Paid $${evt.amount}M demurrage fee`;
       } else if (evt.type === 'DEBT_SETTLED') {
-        const debtor = state.players.find(player => player.id === evt.debtorId);
-        logMsg = `${debtor?.name ?? 'Thuyền trưởng'} đã thanh toán khoản nợ $${evt.amount}M.`;
+        const debtor = playerLabel(evt.debtorId);
+        logMsg = isVi ? `${debtor} đã thanh toán khoản nợ $${evt.amount}M.` : `${debtor} settled $${evt.amount}M debt.`;
         setBoardNotice({ type: 'debt', text: logMsg });
       } else if (evt.type === 'TILE_MORTGAGED') {
-        logMsg = `⚓ Thế chấp ${BOARD_TILES[evt.tileId].name}, nhận $${evt.amount}M.`;
+        const property = tileLabel(evt.tileId);
+        logMsg = isVi ? `⚓ Thế chấp ${property}, nhận $${evt.amount}M.` : `⚓ Mortgaged ${property} (+$${evt.amount}M).`;
       } else if (evt.type === 'SENT_TO_HOLD') {
-        logMsg = `⚓ Bị giữ tàu kiểm hóa: ${evt.reason}`;
+        logMsg = isVi ? `⚓ Bị giữ tàu kiểm hóa: ${evt.reason}` : `⚓ Detained at Customs Hold: ${evt.reason}`;
       } else if (evt.type === 'RELEASED_FROM_HOLD') {
-        logMsg = `🚢 Đã được thông quan hải quan`;
+        logMsg = isVi ? `🚢 Đã được thông quan hải quan` : `🚢 Cleared Customs Hold`;
       } else if (evt.type === 'CONTAINER_BUILT') {
-        logMsg = `📦 Nâng cấp container lên cấp ${evt.newLevel}`;
+        const property = tileLabel(evt.tileId);
+        logMsg = isVi ? `📦 Nâng cấp ${property} lên cấp ${evt.newLevel}` : `📦 Upgraded ${property} to Level ${evt.newLevel}`;
       } else if (evt.type === 'CONTAINER_SOLD') {
-        logMsg = `💰 Bán bớt container thu hồi $${evt.refund}M`;
+        logMsg = isVi ? `💰 Bán bớt container thu hồi $${evt.refund}M` : `💰 Sold container (+$${evt.refund}M)`;
       } else if (evt.type === 'GREEN_FLEET_UPGRADED') {
-        logMsg = `🌱 Nâng cấp Tàu Nhiên Liệu Xanh (Green Fuel Ready)`;
+        logMsg = isVi ? `🌱 Nâng cấp Tàu Nhiên Liệu Xanh (Green Fuel Ready)` : `🌱 Upgraded to Green Fuel Fleet`;
       } else if (evt.type === 'SLOT_CHARTER_ACCEPTED') {
-        logMsg = `🤝 Liên minh "As ONE, We Can": Chia sẻ chỗ thành công (giảm 50% cước)`;
+        logMsg = isVi ? `🤝 Liên minh "As ONE, We Can": Chia sẻ chỗ thành công (giảm 50% cước)` : `🤝 "As ONE, We Can": Slot Charter active (-50% port fee)`;
       } else if (evt.type === 'SLOT_CHARTER_RENT_SPLIT') {
-        logMsg = `⚓ Chủ cảng nhận $${evt.ownerAmount ?? evt.splitAmount}M, đối tác nhận $${evt.splitAmount}M`;
+        logMsg = isVi
+          ? `⚓ Chủ cảng nhận $${evt.ownerAmount ?? evt.splitAmount}M, đối tác nhận $${evt.splitAmount}M`
+          : `⚓ Owner received $${evt.ownerAmount ?? evt.splitAmount}M, partner received $${evt.splitAmount}M`;
       } else if (evt.type === 'MISSION_COMPLETED') {
-        const captain = state.players.find(player => player.id === evt.playerId);
-        logMsg = `🎯 ${captain?.name ?? 'Thuyền trưởng'} hoàn thành ${evt.mission.title} (+$${evt.reward}M)!`;
+        const captain = playerLabel(evt.playerId);
+        logMsg = isVi
+          ? `🎯 ${captain} hoàn thành ${evt.mission.title} (+$${evt.reward}M)!`
+          : `🎯 ${captain} completed ${evt.mission.title} (+$${evt.reward}M)!`;
       } else if (evt.type === 'CARBON_TAX_EXEMPTED') {
-        logMsg = `🌱 Miễn 100% Thuế Carbon nhờ Tàu Nhiên Liệu Xanh`;
+        logMsg = isVi ? `🌱 Miễn 100% Thuế Carbon nhờ Tàu Nhiên Liệu Xanh` : `🌱 100% Carbon Tax exempted via Green Fleet`;
       } else if (evt.type === 'CANAL_TRANSITED') {
-        const captain = state.players.find(p => p.id === evt.playerId);
-        const name = captain?.name ?? (lang === 'vi' ? 'Thuyền trưởng' : 'Captain');
+        const name = playerLabel(evt.playerId);
         if (evt.choice === 'TRANSIT') {
-          const toTile = BOARD_TILES[evt.to];
-          const toName = (lang === 'vi' && toTile.nameVi) ? toTile.nameVi : toTile.name;
-          logMsg = `🚢 ${name} ${lang === 'vi' ? `quá cảnh qua kênh đào tới ${toName} (-$${evt.fee}M)` : `cruised via canal to ${toName} (-$${evt.fee}M)`}`;
+          const toName = tileLabel(evt.to);
+          logMsg = `🚢 ${name} ${isVi ? `quá cảnh qua kênh đào tới ${toName} (-$${evt.fee}M)` : `cruised via canal to ${toName} (-$${evt.fee}M)`}`;
         } else if (evt.choice === 'ROLL_AGAIN') {
-          logMsg = `⚡ ${name} ${lang === 'vi' ? `nộp $${evt.fee}M để tăng tốc gieo xúc xắc tiếp` : `paid $${evt.fee}M to roll again immediately`}`;
+          logMsg = `⚡ ${name} ${isVi ? `nộp $${evt.fee}M để tăng tốc gieo xúc xắc tiếp` : `paid $${evt.fee}M to roll again immediately`}`;
         } else {
-          logMsg = `⚓ ${name} ${lang === 'vi' ? 'neo đậu an toàn tại khu vực kênh đào' : 'anchored safely in canal harbor'}`;
+          logMsg = `⚓ ${name} ${isVi ? 'neo đậu an toàn tại khu vực kênh đào' : 'anchored safely in canal harbor'}`;
         }
       } else if (evt.type === 'PROPERTY_TAKEOVER') {
-        const buyer = state.players.find(p => p.id === evt.newOwnerId);
-        const prev = state.players.find(p => p.id === evt.previousOwnerId);
-        const tile = BOARD_TILES[evt.tileId];
-        const tileName = (lang === 'vi' && tile.nameVi) ? tile.nameVi : tile.name;
-        const buyerName = buyer?.name ?? (lang === 'vi' ? 'Thuyền trưởng' : 'Captain');
-        const prevName = prev?.name ?? (lang === 'vi' ? 'đối thủ' : 'Rival');
-        logMsg = `🏴‍☠️ ${buyerName} ${lang === 'vi' ? `thâu tóm ${tileName} từ ${prevName} với giá $${evt.price}M!` : `acquired ${tileName} from ${prevName} for $${evt.price}M!`}`;
+        const tileName = tileLabel(evt.tileId);
+        const buyerName = playerLabel(evt.newOwnerId);
+        const prevName = playerLabel(evt.previousOwnerId);
+        logMsg = `🏴‍☠️ ${buyerName} ${isVi ? `thâu tóm ${tileName} từ ${prevName} với giá $${evt.price}M!` : `acquired ${tileName} from ${prevName} for $${evt.price}M!`}`;
       } else if (evt.type === 'PLAYER_BANKRUPT') {
-        logMsg = `💥 Người chơi đã tuyên bố phá sản!`;
+        const who = playerLabel(evt.debtorId);
+        logMsg = isVi ? `💥 ${who} đã tuyên bố phá sản!` : `💥 ${who} declared bankruptcy!`;
       }
 
       if (logMsg) {
@@ -450,7 +536,7 @@ export const App: React.FC = () => {
             </button>
           )}
           {gameState && (
-            <details className="chart-log">
+            <details ref={logDetailsRef} className="chart-log">
               <summary aria-label={lang === 'vi' ? 'Nhật ký vận hành' : 'Operations Log'}><BookOpen size={17} /> <span>{lang === 'vi' ? 'Nhật ký' : 'Log'}</span></summary>
               <div className="chart-log-popover">
                 <h2>{lang === 'vi' ? 'Nhật ký vận hành' : 'Operations Log'}</h2>

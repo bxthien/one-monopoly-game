@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronRight, Crosshair, Dices, Globe2, Navigation, X } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
+import { useI18n } from '../i18n/I18nContext.js';
+import { localizePlayerName } from './PlayerSidebar.js';
 import { portGuide, type PortArrival, type PortGuide } from './ports/portGuide.js';
 import { atlasPoint, atlasWidth as worldWidth, unwrapAtlasX } from './ports/atlasGeometry.js';
 import './world-port-atlas.css';
@@ -12,11 +14,15 @@ const world = { x: 180, y: 90, scale: 1 };
 type Camera = typeof world;
 type Label = readonly [string, number, number];
 
-const continents: readonly Label[] = [
+const continentsVi: readonly Label[] = [
   ['BẮC MỸ', -105, 49], ['NAM MỸ', -60, -15], ['CHÂU ÂU', 23, 54],
   ['CHÂU PHI', 18, 7], ['CHÂU Á', 85, 46], ['CHÂU ĐẠI DƯƠNG', 135, -25],
 ];
-const countries: readonly Label[] = [
+const continentsEn: readonly Label[] = [
+  ['NORTH AMERICA', -105, 49], ['SOUTH AMERICA', -60, -15], ['EUROPE', 23, 54],
+  ['AFRICA', 18, 7], ['ASIA', 85, 46], ['OCEANIA', 135, -25],
+];
+const countriesVi: readonly Label[] = [
   ['Việt Nam', 107.8, 14.5], ['Thái Lan', 101, 16], ['Campuchia', 104.7, 12.6],
   ['Malaysia', 102.6, 4.3], ['Indonesia', 113, -7.3], ['Trung Quốc', 111, 30],
   ['Nhật Bản', 139.1, 37.7], ['Hàn Quốc', 127.8, 36.5], ['Philippines', 122.1, 12.8],
@@ -27,6 +33,21 @@ const countries: readonly Label[] = [
   ['Hà Lan', 5.5, 52.3], ['Thụy Điển', 15.5, 60.2], ['Hy Lạp', 22.1, 39.8],
   ['Thổ Nhĩ Kỳ', 34.5, 39.1], ['Ai Cập', 29.6, 26.6], ['Algeria', 3.3, 28.4],
   ['Hoa Kỳ', -100, 38.5], ['Canada', -104, 55.4], ['Mexico', -103, 24.2],
+  ['Brazil', -51.5, -14.3], ['Argentina', -64.3, -35.7], ['Chile', -71, -32.8],
+  ['Peru', -74.4, -9.2], ['Colombia', -73.1, 5], ['Panama', -80.6, 8.4],
+  ['Australia', 134.3, -25.5],
+];
+const countriesEn: readonly Label[] = [
+  ['Vietnam', 107.8, 14.5], ['Thailand', 101, 16], ['Cambodia', 104.7, 12.6],
+  ['Malaysia', 102.6, 4.3], ['Indonesia', 113, -7.3], ['China', 111, 30],
+  ['Japan', 139.1, 37.7], ['South Korea', 127.8, 36.5], ['Philippines', 122.1, 12.8],
+  ['India', 77.2, 22.3], ['Pakistan', 68.8, 28.6], ['Oman', 56.4, 20.4],
+  ['UAE', 54.1, 23.8], ['Saudi Arabia', 44.4, 24.3], ['Iran', 53.2, 32.6],
+  ['Spain', -3.9, 40.4], ['France', 2, 46.7], ['Italy', 12.7, 43],
+  ['Germany', 10.6, 51.2], ['UK', -1.8, 53.1], ['Poland', 19.3, 52.1],
+  ['Netherlands', 5.5, 52.3], ['Sweden', 15.5, 60.2], ['Greece', 22.1, 39.8],
+  ['Turkey', 34.5, 39.1], ['Egypt', 29.6, 26.6], ['Algeria', 3.3, 28.4],
+  ['USA', -100, 38.5], ['Canada', -104, 55.4], ['Mexico', -103, 24.2],
   ['Brazil', -51.5, -14.3], ['Argentina', -64.3, -35.7], ['Chile', -71, -32.8],
   ['Peru', -74.4, -9.2], ['Colombia', -73.1, 5], ['Panama', -80.6, 8.4],
   ['Australia', 134.3, -25.5],
@@ -55,7 +76,12 @@ export function WorldPortAtlas(props: Props) {
 }
 
 function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnArrival }: Props) {
+  const { lang } = useI18n();
+  const isVi = lang === 'vi';
   const { port, origin } = arrival;
+  const portName = isVi ? port.name : port.nameEn;
+  const portCountry = isVi ? port.country : port.countryEn;
+  const portFact = isVi ? port.fact : port.factEn;
   const focus = atlasPoint(port);
   const reduceMotion = useReducedMotion();
   const [overview, setOverview] = useState(false);
@@ -138,6 +164,8 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
   if (from) from.x = unwrapAtlasX(from.x, focus.x);
   const labels: { name: string; x: number; y: number }[] = [];
   const regional = camera.scale > 2.5;
+  const continents = isVi ? continentsVi : continentsEn;
+  const countries = isVi ? countriesVi : countriesEn;
   for (const [name, longitude, latitude] of regional ? countries : continents) {
     const point = project(longitude + 180, 90 - latitude);
     if (point.x < 13 || point.x > 347 || point.y < 10 || point.y > mapHeight - 5) continue;
@@ -148,7 +176,7 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
   }
   return (
     <section className={`world-port-atlas${is3D ? ' world-port-atlas-tilted' : ''}`}
-      aria-label={`Hải đồ cảng ${port.name}`} data-port-code={port.code}
+      aria-label={isVi ? `Hải đồ cảng ${portName}` : `Port chart for ${portName}`} data-port-code={port.code}
       data-view={overview ? 'world' : 'port'} data-latitude={port.latitude} data-longitude={port.longitude}
       data-has-freight={freight ? '' : undefined}
       onKeyDown={event => {
@@ -163,26 +191,30 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
         <header className="world-atlas-heading">
           <div>
             {overview
-              ? <h3>Bản đồ thế giới</h3>
+              ? <h3>{isVi ? 'Bản đồ thế giới' : 'World Port Atlas'}</h3>
               : <>
-                <span className="world-atlas-arrival">{arrival.playerName ? `${arrival.playerName} · Cập cảng` : 'Hải đồ cảng'}</span>
-                <h3>{port.name} <span>{port.country}</span></h3>
+                <span className="world-atlas-arrival">
+                  {arrival.playerName
+                    ? (isVi ? `${arrival.playerName} · Cập cảng` : `${localizePlayerName(arrival.playerName, false)} · Port Arrival`)
+                    : (isVi ? 'Hải đồ cảng' : 'Port Chart')}
+                </span>
+                <h3>{portName} <span>{portCountry}</span></h3>
               </>}
           </div>
-          <nav aria-label="Điều khiển hải đồ">
+          <nav aria-label={isVi ? 'Điều khiển hải đồ' : 'Chart controls'}>
             <button ref={overviewButton} type="button" className="world-atlas-toggle" onClick={() => setOverview(value => !value)}
-              aria-label={overview ? `Quay lại cảng ${port.name}` : 'Xem bản đồ thế giới'}>
+              aria-label={overview ? (isVi ? `Quay lại cảng ${portName}` : `Back to ${portName}`) : (isVi ? 'Xem bản đồ thế giới' : 'View world map')}>
               {overview ? <Crosshair aria-hidden="true" /> : <Globe2 aria-hidden="true" />}
-              <span>{overview ? 'Về cảng' : 'Toàn cầu'}</span>
+              <span>{overview ? (isVi ? 'Về cảng' : 'Port') : (isVi ? 'Toàn cầu' : 'World')}</span>
             </button>
             <button type="button" className="world-atlas-close" onClick={onClose}
-              aria-label="Trở về bàn cờ" title="Trở về bàn cờ"><X aria-hidden="true" /></button>
+              aria-label={isVi ? 'Trở về bàn cờ' : 'Back to board'} title={isVi ? 'Trở về bàn cờ' : 'Back to board'}><X aria-hidden="true" /></button>
           </nav>
         </header>
         <div className="world-atlas-map-window">
           <svg ref={map} className="world-atlas-map" viewBox={`0 0 360 ${mapHeight}`}
             data-camera-x={camera.x} data-camera-y={camera.y} data-camera-scale={camera.scale}
-            role="img" aria-label={`Vị trí ${port.name}, ${port.country}. ${coordinates(port)}`}>
+            role="img" aria-label={isVi ? `Vị trí ${portName}, ${portCountry}. ${coordinates(port)}` : `Location of ${portName}, ${portCountry}. ${coordinates(port)}`}>
             <defs>
               <pattern id="world-atlas-grid" width="15" height="15" patternUnits="userSpaceOnUse">
                 <path d="M15 0H0V15" fill="none" stroke="#608d93" strokeWidth={.65 / camera.scale} opacity=".5" />
@@ -216,7 +248,7 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
                 const x = marker.x + dx * lift, y = marker.y + dy * lift;
                 return <g key={stop.code} className="world-atlas-feeder-pin" aria-hidden="true"
                   data-atlas-feeder-pin={stop.tileId} onClick={() => freight.feeder?.open(stop.tileId)}>
-                  <title>{other.name} · {stop.distanceNm} hải lý</title>
+                  <title>{isVi ? other.name : other.nameEn} · {stop.distanceNm} {isVi ? 'hải lý' : 'nm'}</title>
                   {lift > 1 && <path d={`M${point.x} ${point.y}L${x} ${y}`} stroke="#326b73" />}
                   <circle cx={x} cy={y} r="7" fill="transparent" />
                   <circle cx={x} cy={y} r="3.5" fill="#f6f3da" stroke="#23616b" strokeWidth="1.5" />
@@ -238,16 +270,18 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
           <div className="world-atlas-meta">
             <span className="world-atlas-coordinates">{coordinates(port)}</span>
             {dice && dice.length === 2 && <span className="world-atlas-roll"
-              aria-label={`Lần gieo vừa rồi: ${dice[0]} và ${dice[1]}${dice[0] === dice[1] ? ', gieo đôi' : ''}`}>
+              aria-label={isVi
+                ? `Lần gieo vừa rồi: ${dice[0]} và ${dice[1]}${dice[0] === dice[1] ? ', gieo đôi' : ''}`
+                : `Last roll: ${dice[0]} and ${dice[1]}${dice[0] === dice[1] ? ', doubles' : ''}`}>
               <Dices aria-hidden="true" />{dice[0]} + {dice[1]}
             </span>}
           </div>
-          <p>{overview ? `${port.name} · ${port.country}` : port.fact}</p>
+          <p>{overview ? `${portName} · ${portCountry}` : portFact}</p>
           {freight && <div className="world-atlas-freight" data-atlas-freight>
             <span role="status" aria-atomic="true">{freight.status}</span>
             {freight.feeder && <button type="button" className="world-atlas-feeder-open" data-atlas-feeder aria-haspopup="dialog"
-              aria-label={`So sánh ${freight.feeder.stops.length} cảng nối chuyến`} onClick={() => freight.feeder?.open()}>
-              <Navigation aria-hidden="true" />Nối chuyến
+              aria-label={isVi ? `So sánh ${freight.feeder.stops.length} cảng nối chuyến` : `Compare ${freight.feeder.stops.length} feeder ports`} onClick={() => freight.feeder?.open()}>
+              <Navigation aria-hidden="true" />{isVi ? 'Nối chuyến' : 'Feeder'}
             </button>}
             <button ref={terminalButton} type="button" data-atlas-terminal onClick={freight.onOpenTerminal}>
               {freight.actionLabel}<ChevronRight aria-hidden="true" />
