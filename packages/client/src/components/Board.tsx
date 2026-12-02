@@ -722,7 +722,7 @@ export const Board: React.FC<Props> = ({
         ))}
       </span>
 
-      {/* Viewport-centered Port Arrival & World Port Atlas Overlay (immune to board zoom/tilt) */}
+      {/* Top-Left PiP Port Arrival Mini-Card (non-blocking, auto-hides after 4.5s) */}
       {visibleAtlas && (
         <React.Suspense fallback={null}>
           <WorldPortAtlas

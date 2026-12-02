@@ -472,6 +472,16 @@ export const App: React.FC = () => {
       } else if (evt.type === 'PLAYER_BANKRUPT') {
         const who = playerLabel(evt.debtorId);
         logMsg = isVi ? `💥 ${who} đã tuyên bố phá sản!` : `💥 ${who} declared bankruptcy!`;
+      } else if (evt.type === 'GAME_OVER' && evt.reason?.type === 'MONOPOLY_LINE') {
+        const who = playerLabel(evt.winnerId);
+        logMsg = isVi
+          ? `🏆 ${who} thắng độc quyền (sở hữu trọn Dãy ${evt.reason.sideIndex} của bàn cờ)!`
+          : `🏆 ${who} won by Monopoly (owned all of Board Side ${evt.reason.sideIndex})!`;
+      } else if (evt.type === 'GAME_OVER' && evt.reason?.type === 'MONOPOLY_TRIPLE_COLOR') {
+        const who = playerLabel(evt.winnerId);
+        logMsg = isVi
+          ? `🏆 ${who} thắng độc quyền (hoàn thành ${evt.reason.groups.length} bộ màu)!`
+          : `🏆 ${who} won by Monopoly (completed ${evt.reason.groups.length} color sets)!`;
       }
 
       if (logMsg) {

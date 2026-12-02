@@ -20,6 +20,7 @@ import {
 } from './types.js';
 import {
   AUCTION_INCREMENT,
+  BOARD_SIDES,
   BOARD_TILES,
   CANAL_TRANSIT_FEE,
   GAME_CARDS,
@@ -32,6 +33,7 @@ import {
   INFRA_TILES,
   LOOP_GROUPS_CONFIG,
   MAX_HOLD_TURNS,
+  MONOPOLY_COLOR_SETS_TARGET,
   PORT_TAKEOVER_MULTIPLIER,
   SECRET_MISSIONS,
   SERVICE_LINES,
@@ -148,8 +150,58 @@ export class OneMonopolyEngine {
       const captain = result.state.players[result.state.activePlayerIndex];
       result.state.canUpgradeCurrentPort = result.state.properties[captain.position]?.ownerId === captain.id;
     }
+    OneMonopolyEngine.checkMonopolyWin(result.state, result.events);
     expireTradeOffers(result.state, result.events);
     return result;
+  }
+
+  /**
+   * Optional Monopoly Instant-Win Rule (enabled via GameSettings.enableMonopolyWin):
+   * A non-bankrupt player immediately wins Classic Monopoly if they own:
+   *  1) All ownable tiles along any 1 full side of the 32-tile board (BOARD_SIDES), OR
+   *  2) At least 3 complete color sets (LOOP_GROUPS_CONFIG).
+   */
+  public static checkMonopolyWin(state: GameState, events: GameEvent[]): void {
+    if (state.mode === 'logistics' || state.winnerId !== null) return;
+    if (!state.settings?.enableMonopolyWin) return;
+
+    // Check active player first, then remaining seats in order
+    const active = state.players[state.activePlayerIndex];
+    const orderedPlayers = active
+      ? [active, ...state.players.filter((p) => p.id !== active.id)]
+      : state.players;
+
+    const allGroupEntries = Object.entries(LOOP_GROUPS_CONFIG) as [LoopGroup, (typeof LOOP_GROUPS_CONFIG)[LoopGroup]][];
+
+    for (const player of orderedPlayers) {
+      if (player.isBankrupt) continue;
+
+      // 1. Check 1 full side of the board
+      for (const side of BOARD_SIDES) {
+        if (side.tileIds.every((id) => state.properties[id]?.ownerId === player.id)) {
+          state.stormActive = false;
+          state.winnerId = player.id;
+          state.winReason = { type: 'MONOPOLY_LINE', sideIndex: side.id, tileIds: [...side.tileIds] };
+          events.push({ type: 'GAME_OVER', winnerId: player.id, reason: state.winReason });
+          return;
+        }
+      }
+
+      // 2. Check 3 complete color sets
+      const completedGroups: LoopGroup[] = [];
+      for (const [groupKey, groupCfg] of allGroupEntries) {
+        if (groupCfg.tileIds.every((id) => state.properties[id]?.ownerId === player.id)) {
+          completedGroups.push(groupKey);
+        }
+      }
+      if (completedGroups.length >= MONOPOLY_COLOR_SETS_TARGET) {
+        state.stormActive = false;
+        state.winnerId = player.id;
+        state.winReason = { type: 'MONOPOLY_TRIPLE_COLOR', groups: completedGroups };
+        events.push({ type: 'GAME_OVER', winnerId: player.id, reason: state.winReason });
+        return;
+      }
+    }
   }
 
   private static dispatchTurnAction(state: GameState, action: GameAction): EngineResult {
@@ -1663,9 +1715,11 @@ export class OneMonopolyEngine {
     if (activeSurvivors.length === 1) {
       state.stormActive = false;
       state.winnerId = activeSurvivors[0].id;
+      state.winReason = { type: 'BANKRUPTCY' };
       events.push({
         type: 'GAME_OVER',
         winnerId: state.winnerId,
+        reason: state.winReason,
       });
       return;
     }

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, Crosshair, Dices, Globe2, Navigation, X } from 'lucide-react';
+import { ChevronRight, Crosshair, Dices, Globe2, Maximize2, Minimize2, Navigation, X } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { useI18n } from '../i18n/I18nContext.js';
 import { localizePlayerName } from './PlayerSidebar.js';
@@ -75,6 +75,8 @@ export function WorldPortAtlas(props: Props) {
   return <AtlasArrival key={props.arrival.id} {...props} />;
 }
 
+const AUTO_HIDE_MS = 4500;
+
 function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnArrival }: Props) {
   const { lang } = useI18n();
   const isVi = lang === 'vi';
@@ -84,7 +86,32 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
   const portFact = isVi ? port.fact : port.factEn;
   const focus = atlasPoint(port);
   const reduceMotion = useReducedMotion();
+  const isManualInspect = !arrival.playerName;
   const [overview, setOverview] = useState(false);
+  const [expanded, setExpanded] = useState(isManualInspect);
+  const [paused, setPaused] = useState(false);
+  const [progress, setProgress] = useState(1);
+  const remainingRef = useRef(AUTO_HIDE_MS);
+  const shouldAutoHide = !isManualInspect && !expanded && !overview && !freight;
+
+  useEffect(() => {
+    if (!shouldAutoHide || paused) return;
+    let raf = 0;
+    const start = performance.now();
+    const initialLeft = remainingRef.current;
+    const tick = (now: number) => {
+      const left = Math.max(0, initialLeft - (now - start));
+      remainingRef.current = left;
+      setProgress(left / AUTO_HIDE_MS);
+      if (left <= 0) {
+        onClose();
+        return;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [shouldAutoHide, paused, onClose]);
   const [camera, setCamera] = useState<Camera>(() => reduceMotion ? { ...focus, scale: harborScale } : world);
   const currentCamera = useRef(camera);
   const map = useRef<SVGSVGElement>(null);
@@ -175,10 +202,17 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
     labels.push({ name, ...point });
   }
   return (
-    <section className={`world-port-atlas${is3D ? ' world-port-atlas-tilted' : ''}`}
+    <section
+      className={`world-port-atlas world-port-atlas-pip${expanded || overview ? ' is-expanded' : ''}${is3D ? ' world-port-atlas-tilted' : ''}`}
       aria-label={isVi ? `Hải đồ cảng ${portName}` : `Port chart for ${portName}`} data-port-code={port.code}
       data-view={overview ? 'world' : 'port'} data-latitude={port.latitude} data-longitude={port.longitude}
       data-has-freight={freight ? '' : undefined}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+      }}
       onKeyDown={event => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         const atlas = event.currentTarget;
@@ -206,6 +240,15 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
               aria-label={overview ? (isVi ? `Quay lại cảng ${portName}` : `Back to ${portName}`) : (isVi ? 'Xem bản đồ thế giới' : 'View world map')}>
               {overview ? <Crosshair aria-hidden="true" /> : <Globe2 aria-hidden="true" />}
               <span>{overview ? (isVi ? 'Về cảng' : 'Port') : (isVi ? 'Toàn cầu' : 'World')}</span>
+            </button>
+            <button
+              type="button"
+              className="world-atlas-close"
+              onClick={() => setExpanded(v => !v)}
+              aria-label={expanded ? (isVi ? 'Thu gọn thẻ cảng' : 'Collapse port card') : (isVi ? 'Phóng to thẻ cảng' : 'Expand port card')}
+              title={expanded ? (isVi ? 'Thu gọn' : 'Collapse') : (isVi ? 'Phóng to' : 'Expand')}
+            >
+              {expanded ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
             </button>
             <button type="button" className="world-atlas-close" onClick={onClose}
               aria-label={isVi ? 'Trở về bàn cờ' : 'Back to board'} title={isVi ? 'Trở về bàn cờ' : 'Back to board'}><X aria-hidden="true" /></button>
@@ -288,6 +331,11 @@ function AtlasArrival({ arrival, is3D, onClose, dice, freight, focusTerminalOnAr
             </button>
           </div>}
         </footer>
+        {shouldAutoHide && (
+          <div className="world-atlas-autohide-track" aria-hidden="true">
+            <div className="world-atlas-autohide-fill" style={{ transform: `scaleX(${progress})` }} />
+          </div>
+        )}
       </div>
     </section>
   );

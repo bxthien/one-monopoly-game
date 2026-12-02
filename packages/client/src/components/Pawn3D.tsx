@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Player } from '@one-monopoly/shared';
-import { Container, Fuel, Sailboat, Ship, Snowflake, TrainFront, Truck } from 'lucide-react';
+import { Container, Fuel, Sailboat, Ship, Snowflake, Sparkles, TrainFront, Truck } from 'lucide-react';
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { TokenModel } from './TokenModel.js';
 import { useI18n } from '../i18n/I18nContext.js';
@@ -42,6 +42,7 @@ const counterArt = {
   REEFER_TRUCK: { Icon: Snowflake, idleMotion: 'engine' },
   PILOT_BOAT: { Icon: Sailboat, idleMotion: 'hull' },
   BUNKER_BARGE: { Icon: Fuel, idleMotion: 'hull' },
+  WOODLAND_SPRITE: { Icon: Sparkles, idleMotion: 'hull' },
 };
 
 const compassPoints: Record<number, string> = { 0: 'đông', 90: 'nam', 180: 'tây', 270: 'bắc' };
@@ -106,7 +107,7 @@ export const Pawn3D: React.FC<Props> = ({
       ref={pawnRef}
       className={is3D ? 'chart-model-pawn' : 'chart-counter'}
       data-grouped={stackSize > 1}
-      data-tall={player.token === 'GANTRY_CRANE' ? '' : undefined}
+      data-tall={player.token === 'GANTRY_CRANE' || player.token === 'WOODLAND_SPRITE' ? '' : undefined}
       data-heading={heading}
       data-idle-motion={idle ? idleMotion : undefined}
       data-face-left={Math.cos(azimuth * radians) < -0.01 ? '' : undefined}
@@ -128,7 +129,12 @@ export const Pawn3D: React.FC<Props> = ({
         </React.Fragment>
       )}
       {is3D
-        ? <TokenModel token={player.token} cameraOrbit={`${azimuth}deg ${camera.tilt}deg auto`} idle={idle} exposure={exposure} />
+        ? <TokenModel
+            token={player.token}
+            cameraOrbit={`${player.token === 'WOODLAND_SPRITE' ? azimuth - 90 : azimuth}deg ${camera.tilt}deg auto`}
+            idle={idle}
+            exposure={exposure}
+          />
         : <Icon strokeWidth={2.2} aria-hidden="true" />}
       <span className="chart-pawn-heading" aria-hidden="true"
         style={{ transform: `matrix(${cos}, ${sin}, ${-sin}, ${cos}, 0, 0)` }} />

@@ -95,6 +95,16 @@ export const TOKEN_CONFIG: Record<
     desc: 'Green LNG maritime refueling barge (Violet)',
     descVi: 'Xà lan tiếp nhiên liệu xanh LNG (Tím thạch anh)',
   },
+  WOODLAND_SPRITE: {
+    label: 'Woodland Sprite',
+    labelVi: 'Tinh Linh Rừng',
+    shortName: 'SPRITE',
+    shortNameVi: 'TINH LINH',
+    emoji: '🧚',
+    color: '#2E9E5B',
+    desc: 'Custom Forest Spirit character (Preview)',
+    descVi: 'Nhân vật Tinh Linh Rừng xanh (Hằng Nguyễn)',
+  },
 };
 
 interface Props {

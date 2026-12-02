@@ -84,6 +84,21 @@ export const SERVICE_LINES = [4, 13, 20, 28]; // VSS, MD2, FE2, PS3
 // 2 Digital Platforms of ONE
 export const INFRA_TILES = [10, 22]; // ONE QUOTE, ONE Eco Calculator
 
+// 4 Sides of the 32-tile Board (ownable tiles along each edge for Full-Line Monopoly Win)
+export const BOARD_SIDES: readonly {
+  id: number;
+  name: string;
+  nameVi: string;
+  tileIds: readonly number[];
+}[] = [
+  { id: 1, name: 'Side 1 (Asia – Middle East)', nameVi: 'Dãy 1 (Châu Á – Trung Đông)', tileIds: [1, 3, 4, 5, 7] },
+  { id: 2, name: 'Side 2 (Mediterranean – North Europe)', nameVi: 'Dãy 2 (Địa Trung Hải – Bắc Âu)', tileIds: [9, 10, 11, 12, 13, 14, 15] },
+  { id: 3, name: 'Side 3 (Trans-Pacific)', nameVi: 'Dãy 3 (Xuyên Thái Bình Dương)', tileIds: [17, 19, 20, 21, 22, 23] },
+  { id: 4, name: 'Side 4 (Americas – Global Hub)', nameVi: 'Dãy 4 (Châu Mỹ – Trung Chuyển Toàn Cầu)', tileIds: [25, 27, 28, 30, 31] },
+];
+
+export const MONOPOLY_COLOR_SETS_TARGET = 3;
+
 export const BOARD_TILES: BoardTile[] = [
   // --- BOTTOM CORNER (USER FRONT FACING) ---
   {

@@ -1,10 +1,18 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { getLogisticsDeliveryTarget, getLogisticsRoundLimit, getLogisticsStandings, type GameState } from '@one-monopoly/shared';
+import {
+  BOARD_SIDES,
+  LOOP_GROUPS_CONFIG,
+  getLogisticsDeliveryTarget,
+  getLogisticsRoundLimit,
+  getLogisticsStandings,
+  type GameState,
+} from '@one-monopoly/shared';
 import { Trophy, RotateCcw, LogOut } from 'lucide-react';
 import { BoardDialog } from './BoardDialog.js';
 import { VoyageLog } from './VoyageLog.js';
 import { TokenBadge } from './TokenBadge.js';
+import { localizePlayerName } from './PlayerSidebar.js';
 import { useI18n } from '../i18n/I18nContext.js';
 import './freight-scoreboard.css';
 
@@ -50,8 +58,50 @@ export const GameOverModal: React.FC<Props> = ({ gameState, myPlayerId = null, i
       <div className="chart-dialog-sheet chart-winner-sheet">
         <canvas ref={confettiRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" />
         <span className="chart-event-icon" aria-hidden="true"><Trophy size={28} /></span>
-        <p id={`${titleId}-result`} className="chart-dialog-kicker">{standings ? (isVi ? 'Kết quả vận tải ONE' : 'ONE Logistics Results') : (isVi ? 'Vô địch hải trình ONE' : 'ONE Voyage Champion')}</p>
-        <h2 id={titleId} className="chart-dialog-title">{winner.name}</h2>
+        <p id={`${titleId}-result`} className="chart-dialog-kicker">
+          {standings
+            ? (isVi ? 'Kết quả vận tải ONE' : 'ONE Logistics Results')
+            : gameState.winReason?.type === 'MONOPOLY_LINE'
+              ? (isVi ? 'Thắng Độc Quyền · Trọn 1 Dãy' : 'Monopoly Victory · Full Side')
+              : gameState.winReason?.type === 'MONOPOLY_TRIPLE_COLOR'
+                ? (isVi ? 'Thắng Độc Quyền · 3 Bộ Màu' : 'Monopoly Victory · 3 Color Sets')
+                : (isVi ? 'Vô địch hải trình ONE' : 'ONE Voyage Champion')}
+        </p>
+        <h2 id={titleId} className="chart-dialog-title">{localizePlayerName(winner.name, isVi)}</h2>
+        {!standings && gameState.winReason?.type === 'MONOPOLY_LINE' && (() => {
+          const lineReason = gameState.winReason;
+          const side = BOARD_SIDES.find((s) => s.id === lineReason.sideIndex);
+          return (
+            <p className="chart-dialog-copy text-center font-semibold text-[#960a4e]">
+              {isVi
+                ? `Sở hữu toàn bộ tài sản trên ${side?.nameVi ?? `Dãy ${lineReason.sideIndex}`} của bàn cờ!`
+                : `Owned every property along ${side?.name ?? `Side ${lineReason.sideIndex}`} of the board!`}
+            </p>
+          );
+        })()}
+        {!standings && gameState.winReason?.type === 'MONOPOLY_TRIPLE_COLOR' && (
+          <div className="flex flex-col items-center gap-1.5 my-1">
+            <p className="chart-dialog-copy text-center font-semibold text-[#960a4e] !mb-0">
+              {isVi
+                ? `Sở hữu trọn ${gameState.winReason.groups.length} bộ màu tuyến hàng hải!`
+                : `Completed ${gameState.winReason.groups.length} full color route sets!`}
+            </p>
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {gameState.winReason.groups.map((g) => {
+                const cfg = LOOP_GROUPS_CONFIG[g];
+                return (
+                  <span
+                    key={g}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-white shadow-xs"
+                    style={{ backgroundColor: cfg.color }}
+                  >
+                    {isVi ? (cfg.nameVi ?? cfg.name) : cfg.name}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {standings ? (
           <>
             <p className="chart-dialog-copy">

@@ -44,6 +44,7 @@ function sanitizeSettings(raw?: GameSettings): GameSettings | undefined {
   if (typeof raw.enableTakeover === 'boolean') clean.enableTakeover = raw.enableTakeover;
   if (typeof raw.enableCanalTransit === 'boolean') clean.enableCanalTransit = raw.enableCanalTransit;
   if (typeof raw.enableSecretMissions === 'boolean') clean.enableSecretMissions = raw.enableSecretMissions;
+  if (typeof raw.enableMonopolyWin === 'boolean') clean.enableMonopolyWin = raw.enableMonopolyWin;
   if (typeof raw.deliveryTarget === 'number' && ALLOWED_DELIVERY_TARGETS.has(raw.deliveryTarget)) {
     clean.deliveryTarget = raw.deliveryTarget;
   }

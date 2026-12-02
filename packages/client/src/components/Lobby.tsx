@@ -28,7 +28,7 @@ interface Props {
 
 const DEFAULT_CLASSIC_SETTINGS: Required<Pick<
   GameSettings,
-  'turnTimeSeconds' | 'auctionOnSkip' | 'startingBalance' | 'goReward' | 'enableTakeover' | 'enableCanalTransit' | 'enableSecretMissions'
+  'turnTimeSeconds' | 'auctionOnSkip' | 'startingBalance' | 'goReward' | 'enableTakeover' | 'enableCanalTransit' | 'enableSecretMissions' | 'enableMonopolyWin'
 >> = {
   turnTimeSeconds: 45,
   auctionOnSkip: false, // Bỏ qua = để cảng trống
@@ -37,6 +37,7 @@ const DEFAULT_CLASSIC_SETTINGS: Required<Pick<
   enableTakeover: true,
   enableCanalTransit: true,
   enableSecretMissions: true,
+  enableMonopolyWin: true,
 };
 
 const DEFAULT_LOGISTICS_SETTINGS: Required<Pick<
@@ -65,9 +66,9 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 
   const applyClassicPreset = (preset: 'fast' | 'standard' | 'tycoon') => {
     if (preset === 'fast') {
-      setClassicCfg({ turnTimeSeconds: 30, auctionOnSkip: false, startingBalance: 1000, goReward: 150, enableTakeover: true, enableCanalTransit: true, enableSecretMissions: true });
+      setClassicCfg({ turnTimeSeconds: 30, auctionOnSkip: false, startingBalance: 1000, goReward: 150, enableTakeover: true, enableCanalTransit: true, enableSecretMissions: true, enableMonopolyWin: true });
     } else if (preset === 'tycoon') {
-      setClassicCfg({ turnTimeSeconds: 60, auctionOnSkip: true, startingBalance: 2500, goReward: 300, enableTakeover: true, enableCanalTransit: true, enableSecretMissions: true });
+      setClassicCfg({ turnTimeSeconds: 60, auctionOnSkip: true, startingBalance: 2500, goReward: 300, enableTakeover: true, enableCanalTransit: true, enableSecretMissions: true, enableMonopolyWin: true });
     } else {
       setClassicCfg(DEFAULT_CLASSIC_SETTINGS);
     }
@@ -296,6 +297,20 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                     className="accent-[#E1007A]"
                   />
                   <span>{isVi ? 'Hợp đồng bí mật' : 'Secret missions'}</span>
+                </label>
+                <label className="col-span-2 flex items-center gap-1.5 cursor-pointer select-none pt-0.5">
+                  <input
+                    type="checkbox"
+                    data-testid="toggle-monopoly-win"
+                    checked={classicCfg.enableMonopolyWin}
+                    onChange={(e) => setClassicCfg(c => ({ ...c, enableMonopolyWin: e.target.checked }))}
+                    className="accent-[#E1007A]"
+                  />
+                  <span>
+                    {isVi
+                      ? 'Thắng độc quyền (1 dãy bàn cờ hoặc 3 bộ màu)'
+                      : 'Monopoly Win (1 full side or 3 color sets)'}
+                  </span>
                 </label>
               </div>
             </>
