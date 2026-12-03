@@ -9,9 +9,11 @@
   "scripts": {
     "build:shared": "npm run build --workspace=@one-monopoly/shared",
     "test:shared": "npm test --workspace=@one-monopoly/shared",
+    "build:battleship-shared": "npm run build --workspace=@one-games/battleship-shared",
+    "test:battleship-shared": "npm test --workspace=@one-games/battleship-shared",
     "build:server": "npm run build --workspace=@one-monopoly/server",
     "build:client": "npm run build --workspace=@one-monopoly/client",
-    "build": "npm run build:shared && npm run build:server && npm run build:client",
+    "build": "npm run build:shared && npm run build:battleship-shared && npm run build:server && npm run build:client",
     "dev:server": "npm run dev --workspace=@one-monopoly/server",
     "dev:client": "npm run dev --workspace=@one-monopoly/client",
     "start": "npm run start --workspace=@one-monopoly/server"

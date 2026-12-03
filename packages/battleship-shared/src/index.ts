@@ -1,0 +1,1 @@
+export const BATTLESHIP_PACKAGE_VERSION = '1.0.0';
