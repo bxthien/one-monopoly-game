@@ -13,7 +13,7 @@ test('resolveAppRoute redirects legacy /?watch=... to /monopoly?watch=...', () =
   });
 });
 
-test('resolveAppRoute matches /monopoly and /battleship routes', () => {
+test('resolveAppRoute matches /monopoly, /battleship, and /admin routes', () => {
   assert.deepEqual(resolveAppRoute('/monopoly', '?watch=ABC123'), {
     kind: 'game',
     gameId: 'monopoly',
@@ -25,6 +25,9 @@ test('resolveAppRoute matches /monopoly and /battleship routes', () => {
   assert.deepEqual(resolveAppRoute('/battleship/', ''), {
     kind: 'game',
     gameId: 'battleship',
+  });
+  assert.deepEqual(resolveAppRoute('/admin', ''), {
+    kind: 'admin',
   });
 });
 

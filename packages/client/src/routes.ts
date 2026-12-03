@@ -1,5 +1,6 @@
 export type AppRoute =
   | { kind: 'hub' }
+  | { kind: 'admin' }
   | { kind: 'redirect'; to: string }
   | { kind: 'game'; gameId: string };
 
@@ -16,6 +17,10 @@ export function resolveAppRoute(pathname: string, search: string): AppRoute {
       return { kind: 'redirect', to: `/monopoly${search}` };
     }
     return { kind: 'hub' };
+  }
+
+  if (normalized === '/admin') {
+    return { kind: 'admin' };
   }
 
   for (const [gameId, routePath] of Object.entries(GAME_ROUTE_PATHS)) {

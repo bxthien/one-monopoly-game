@@ -26,7 +26,10 @@ function serializeRoom(room: BattleshipRoom) {
   };
 }
 
-export function registerBattleshipSocket(io: Server): {
+export function registerBattleshipSocket(
+  io: Server,
+  options?: { isEnabled?: () => boolean }
+): {
   namespace: Namespace;
   roomManager: BattleshipRoomManager;
 } {
@@ -72,6 +75,10 @@ export function registerBattleshipSocket(io: Server): {
         data: { playerName: string; settings?: Partial<BattleshipSettings> },
         callback?: (res: any) => void
       ) => {
+        if (options?.isEnabled && !options.isEnabled()) {
+          callback?.({ success: false, error: 'Game is currently disabled by admin.' });
+          return;
+        }
         try {
           const { room, playerId, sessionToken } = roomManager.createRoom(
             data?.playerName ?? 'Captain ONE',
