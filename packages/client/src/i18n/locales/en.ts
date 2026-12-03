@@ -138,7 +138,7 @@ export const en: LocaleData = {
     "items": {
       "MISSION-1": {
         "title": "Vietnam – Americas Bridge",
-        "description": "Simultaneously own Cai Mep Port (VNVUT), Los Angeles Port (USLAX), and PS3 Route."
+        "description": "Simultaneously own Cai Mep Port (VNCMP), Los Angeles Port (USLAX), and PS3 Route."
       },
       "MISSION-2": {
         "title": "Japan – Singapore Heritage",
@@ -769,7 +769,7 @@ export const en: LocaleData = {
       "country": "Vietnam",
       "fact": "Cat Lai sits along the Dong Nai River, where barges shuttle containers from inland river terminals."
     },
-    "VNVUT": {
+    "VNCMP": {
       "name": "Cai Mep",
       "country": "Vietnam",
       "fact": "The Cai Mep – Thi Vai deep-water complex accommodates ultra-large vessels sailing direct to Europe and the Americas."

@@ -48,7 +48,7 @@ Bàn cờ hình vuông kích thước 11x11 ô, đánh số từ `0` đến `39`
 
 | Nhóm tuyến | Màu sắc | Các cảng thành viên (Index - Mã - Tên) | Giá mua | Chi phí nâng cấp Container |
 | :--- | :--- | :--- | :--- | :--- |
-| **INTRA_ASIA** | Nâu đất | Ô 1: `VNSGN` (Sài Gòn), Ô 3: `VNVUT` (Vũng Tàu - Cái Mép) | $60M, $60M | $50M / Container |
+| **INTRA_ASIA** | Nâu đất | Ô 1: `VNSGN` (Sài Gòn), Ô 3: `VNCMP` (Vũng Tàu - Cái Mép) | $60M, $60M | $50M / Container |
 | **MIDDLE_EAST** | Xanh biển nhạt | Ô 6: `THLCH` (Laem Chabang), Ô 8: `MYPKG` (Port Klang), Ô 9: `AEJEA` (Jebel Ali - Dubai) | $100M, $100M, $120M | $50M / Container |
 | **MEDITERRANEAN** | Tím hồng | Ô 11: `GRPIR` (Piraeus), Ô 13: `ITGOA` (Genoa), Ô 14: `ESVLC` (Valencia) | $140M, $140M, $160M | $100M / Container |
 | **NORTH_EUROPE** | Cam sáng | Ô 16: `BEANR` (Antwerp), Ô 18: `DEHAM` (Hamburg), Ô 19: `NLRTM` (Rotterdam) | $180M, $180M, $200M | $100M / Container |
@@ -142,9 +142,9 @@ Khi đang ở `CUSTOMS_HOLD`, người chơi có 3 cách để thoát:
 ### 7.3. Thẻ Hợp Đồng Chiến Lược Premier Alliance (Secret Mission Cards)
 - Đầu ván, mỗi thuyền trưởng được hệ thống phát ngẫu nhiên **1 thẻ nhiệm vụ bí mật** (giữ kín với đối thủ cho đến khi hoàn thành).
 - Giúp định hướng mục tiêu sớm và tạo bất ngờ lớn:
-  - **Hợp đồng 1 – Cầu Nối Việt Nam – Mỹ:** Sở hữu đồng thời Cảng Cái Mép (`VNVUT`), Cảng Los Angeles (`USLAX`) và Tuyến `PS3` $\rightarrow$ Thưởng ngay **$400M**.
+  - **Hợp đồng 1 – Cầu Nối Việt Nam – Mỹ:** Sở hữu đồng thời Cảng Cái Mép (`VNCMP`), Cảng Los Angeles (`USLAX`) và Tuyến `PS3` $\rightarrow$ Thưởng ngay **$400M**.
   - **Hợp đồng 2 – Di Sản Nhật – Hàn:** Sở hữu Cụm cảng Tokyo Hub (`JPTYO`), Cảng Busan (`KRPUS`) và 1 Siêu tàu ONE Innovation $\rightarrow$ Thưởng ngay **$500M**.
   - **Hợp đồng 3 – Tiên Phong Số & Xanh:** Sở hữu cả 2 nền tảng `ONE QUOTE`, `ONE Eco Calculator` và có ít nhất 1 Huy hiệu Tàu Nhiên Liệu Xanh $\rightarrow$ Thưởng ngay **$350M**.
   - **Hợp đồng 4 – Vua Tuyến Dịch Vụ Huyết Mạch:** Sở hữu ít nhất 3 trong 4 Tuyến Dịch Vụ Toàn Cầu (`VSS`, `MD2`, `FE2`, `PS3`) $\rightarrow$ Thưởng ngay **$450M**.
-  - **Hợp đồng 5 – Trục Vận Tải Châu Á Thần Tốc:** Sở hữu trọn bộ Tuyến Intra-Asia (`VNSGN`, `VNVUT`) và Cảng Port Klang (`MYPKG`) $\rightarrow$ Thưởng ngay **$350M**.
+  - **Hợp đồng 5 – Trục Vận Tải Châu Á Thần Tốc:** Sở hữu trọn bộ Tuyến Intra-Asia (`VNSGN`, `VNCMP`) và Cảng Port Klang (`MYPKG`) $\rightarrow$ Thưởng ngay **$350M**.
 - Người chơi có thể bấm "Kiểm Tra & Nhận Thưởng" bất cứ lúc nào trong ván đấu khi hoàn tất điều kiện.

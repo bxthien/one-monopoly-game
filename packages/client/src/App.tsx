@@ -62,6 +62,7 @@ export const App: React.FC = () => {
     startGame,
     addBot,
     removeBot,
+    kickPlayer,
     rematchGame,
     sendAction,
     sendReaction,
@@ -799,6 +800,7 @@ export const App: React.FC = () => {
             onStartGame={startGame}
             onAddBot={addBot}
             onRemoveBot={removeBot}
+            onKickPlayer={kickPlayer}
             onLeaveRoom={leaveRoom}
           />
         </main>
@@ -879,7 +881,7 @@ export const App: React.FC = () => {
           <aside className="table-controls">
             <PlayerSidebar gameState={gameState} myPlayerId={myPlayerId} turnTimer={turnTimer} isPawnMoving={isPawnMoving}
               onOfferForTile={openTrades} rentReceipts={rent.visible} pendingRent={rent.pending} reactions={reactions} onLocatePlayer={locatePlayer} />
-            <div className="table-actions">
+            <div className="table-actions flex flex-col gap-3">
               <Suspense fallback={null}>
                 {freightGame && <RivalDispatch state={gameState} myPlayerId={myPlayerId} subscribeBoard={subscribeBoard} onInspectPort={setSelectedTileId} />}
                 {freightGame ? <FreightDesk key={`${gameState.roomId}/${myPlayerId}`} gameState={gameState} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}

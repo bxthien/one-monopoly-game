@@ -1,5 +1,5 @@
 import React, { useLayoutEffect } from 'react';
-import { Crosshair, FastForward, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Crosshair, FastForward, Minus, Plus, RefreshCw, RotateCcw, RotateCw } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
 import { pickText, type Language } from '../i18n/translations.js';
 import { localizeBotName, localizeTileName } from '../i18n/helpers.js';
@@ -139,11 +139,13 @@ interface MovingPawnProps {
   zIndex: number;
   stackIndex: number;
   stackSize: number;
+  cameraYaw?: number;
+  cameraTilt?: number;
   advance: (id: string, frame: TravelFrame) => void;
   onCardPause?: () => void;
 }
 
-function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, isMe, isActiveTurn, pingSeq, zIndex, stackIndex, stackSize, advance, onCardPause, children }: MovingPawnProps) {
+function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, isMe, isActiveTurn, pingSeq, zIndex, stackIndex, stackSize, cameraYaw, cameraTilt, advance, onCardPause, children }: MovingPawnProps) {
   useLayoutEffect(() => {
     if (!frame) return;
     if (frame.pauseForCard) {
@@ -179,6 +181,8 @@ function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, i
         heading={heading}
         stackIndex={stackIndex}
         stackSize={stackSize}
+        cameraYaw={cameraYaw}
+        cameraTilt={cameraTilt}
       >
         {children}
       </Pawn3D>
@@ -341,7 +345,7 @@ export const Board: React.FC<Props> = ({
   const boardRoot = React.useRef<HTMLDivElement>(null);
   const [isTracking, setIsTracking] = React.useState(false);
   const stopTracking = React.useCallback(() => setIsTracking(false), []);
-  const { zoom, pan, isInteracting, canPan, stepZoom, resetZoom, focusTile } = useBoardZoom({
+  const { zoom, pan, orbit, isInteracting, isOrbiting, canPan, stepZoom, resetZoom, stepOrbit, focusTile } = useBoardZoom({
     containerRef: boardRoot,
     is3D,
     onManualOverride: stopTracking,
@@ -487,7 +491,7 @@ export const Board: React.FC<Props> = ({
   return (
     <div
       ref={boardRoot}
-      className={`board-zoom-stage relative w-full h-full flex items-center justify-center${canPan ? ' can-pan' : ''}${isInteracting && canPan ? ' is-panning' : ''}`}
+      className={`board-zoom-stage relative w-full h-full flex items-center justify-center${canPan ? ' can-pan' : ''}${isInteracting && canPan && !isOrbiting ? ' is-panning' : ''}${isOrbiting ? ' is-orbiting' : ''}`}
     >
       {/* 3D Perspective Scene Container */}
       <div
@@ -510,6 +514,12 @@ export const Board: React.FC<Props> = ({
           data-weather={sky.weather}
           data-weather-motion={idleMotion ? 'active' : 'still'}
           style={{
+            ...(is3D && orbit
+              ? {
+                  '--board-yaw': `${orbit.yaw}deg`,
+                  '--board-tilt': `${orbit.tilt}deg`,
+                }
+              : {}),
             '--cast-x': `${sky.shadowX.toFixed(2)}px`,
             '--cast-y': `${sky.shadowY.toFixed(2)}px`,
             '--cast-blur': `${sky.shadowBlur}px`,
@@ -602,30 +612,43 @@ export const Board: React.FC<Props> = ({
                     {gameState.logistics?.market?.tender && <span className="stock-tender">{pick({ en: '⚑ Tender', vi: '⚑ Mời thầu', ko: '⚑ 입찰', zh: '⚑ 招标' })}</span>}
                     {gameState.logistics?.market?.contract?.status === 'active' && <span className="stock-award">{pick({ en: '✓ Contract', vi: '✓ Bến hợp đồng', ko: '✓ 계약', zh: '✓ 合同港' })}</span>}
                   </div>
-                ) : <div
-                  className="w-full h-full flex items-center justify-center select-none z-10"
-                  style={{
-                    transform: is3D ? 'var(--board-billboard) translateZ(38px) scale(var(--model-scale))' : undefined,
-                    transformStyle: is3D ? 'preserve-3d' : undefined,
-                    transformOrigin: 'center center',
-                  }}
-                >
-                  <DiceView
-                    is3D={is3D}
-                    dice={gameState.dice}
-                    isRolling={isRolling}
-                    hasRolled={gameState.hasRolled}
-                    canRoll={
-                      !isLogistics &&
-                      !gameState.winnerId &&
-                      gameState.phase === 'WAIT_FOR_ROLL' &&
-                      gameState.players[gameState.activePlayerIndex]?.id === myPlayerId &&
-                      !isRolling &&
-                      !moving
-                    }
-                    onRoll={() => onAction({ type: 'ROLL_DICE' })}
-                  />
-                </div>}
+                ) : (
+                  <div
+                    className="w-full h-full relative flex items-center justify-center select-none z-10"
+                    style={{ transformStyle: is3D ? 'preserve-3d' : undefined }}
+                  >
+                    <div
+                      style={
+                        is3D
+                          ? {
+                              position: 'absolute',
+                              left: '50%',
+                              top: '50%',
+                              transform: 'translate(-50%, -50%) var(--board-billboard) translateZ(160px) scale(calc(var(--model-scale) * 0.92))',
+                              transformStyle: 'preserve-3d',
+                              transformOrigin: 'center center',
+                            }
+                          : undefined
+                      }
+                    >
+                      <DiceView
+                        is3D={is3D}
+                        dice={gameState.dice}
+                        isRolling={isRolling}
+                        hasRolled={gameState.hasRolled}
+                        canRoll={
+                          !isLogistics &&
+                          !gameState.winnerId &&
+                          gameState.phase === 'WAIT_FOR_ROLL' &&
+                          gameState.players[gameState.activePlayerIndex]?.id === myPlayerId &&
+                          !isRolling &&
+                          !moving
+                        }
+                        onRoll={() => onAction({ type: 'ROLL_DICE' })}
+                      />
+                    </div>
+                  </div>
+                )}
               </>
             </div>
           </div>
@@ -685,6 +708,8 @@ export const Board: React.FC<Props> = ({
                   }
                   stackIndex={Math.max(0, occupants.indexOf(player))}
                   stackSize={occupants.length || 1}
+                  cameraYaw={orbit?.yaw}
+                  cameraTilt={orbit?.tilt}
                   advance={advance}
                   onCardPause={onCardPause}
                 >
@@ -821,15 +846,54 @@ export const Board: React.FC<Props> = ({
         >
           <Plus size={14} aria-hidden="true" />
         </button>
+        {is3D && (
+          <>
+            <span className="chart-zoom-divider" aria-hidden="true" />
+            <button
+              type="button"
+              data-testid="board-orbit-left"
+              onClick={() => stepOrbit(-30, 0)}
+              title={pick({
+                en: 'Rotate 3D left [Q] · Right-drag to orbit freely',
+                vi: 'Xoay 3D sang trái [Phím Q] · Giữ chuột phải kéo để xoay tự do',
+                ko: '3D 왼쪽 회전 [Q] · 우클릭 드래그로 자유 회전',
+                zh: '向左旋转 3D [Q] · 右键拖动自由旋转视角',
+              })}
+              aria-label={pick({ en: 'Rotate 3D left', vi: 'Xoay 3D sang trái', ko: '3D 왼쪽 회전', zh: '向左旋转 3D' })}
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-testid="board-orbit-right"
+              onClick={() => stepOrbit(30, 0)}
+              title={pick({
+                en: 'Rotate 3D right [E] · Right-drag to orbit freely',
+                vi: 'Xoay 3D sang phải [Phím E] · Giữ chuột phải kéo để xoay tự do',
+                ko: '3D 오른쪽 회전 [E] · 우클릭 드래그로 자유 회전',
+                zh: '向右旋转 3D [E] · 右键拖动自由旋转视角',
+              })}
+              aria-label={pick({ en: 'Rotate 3D right', vi: 'Xoay 3D sang phải', ko: '3D 오른쪽 회전', zh: '向右旋转 3D' })}
+            >
+              <RotateCw size={13} aria-hidden="true" />
+            </button>
+          </>
+        )}
         <span className="chart-zoom-divider" aria-hidden="true" />
         <button
           type="button"
+          data-testid="board-reset-view"
           onClick={resetZoom}
-          disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
-          title={pick({ en: 'Reset 100% [0]', vi: 'Về mặc định 100% [Phím 0]', ko: '100% 초기화 [0]', zh: '重置 100% [0]' })}
-          aria-label={pick({ en: 'Reset zoom to 100%', vi: 'Đặt lại phóng to 100%', ko: '100% 초기화', zh: '重置缩放到 100%' })}
+          disabled={zoom === 1 && pan.x === 0 && pan.y === 0 && !orbit}
+          title={pick({
+            en: 'Reset view & 3D angle [0 / R]',
+            vi: 'Đặt lại góc nhìn & 100% [Phím 0 / R]',
+            ko: '시점 및 100% 초기화 [0 / R]',
+            zh: '重置视角与 100% [0 / R]',
+          })}
+          aria-label={pick({ en: 'Reset view', vi: 'Đặt lại góc nhìn', ko: '시점 초기화', zh: '重置视角' })}
         >
-          <RotateCcw size={13} aria-hidden="true" />
+          <RefreshCw size={13} aria-hidden="true" />
         </button>
         {myPlayerId && onLocatePlayer && (
           <button

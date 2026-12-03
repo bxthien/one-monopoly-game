@@ -65,7 +65,7 @@ const harbors = [
     '깟라이 항은 동나이강 변에 위치하며 내륙 터미널에서 바지선으로 컨테이너가 모입니다.',
     '吉莱港位于同奈河畔，驳船从内河码头将集装箱源源不断地转运至此。',
   ]),
-  port('VNVUT', ['Cái Mép', 'Cai Mep', '까이멥', '盖梅港'], ['Việt Nam', 'Vietnam', '베트남', '越南'], [
+  port('VNCMP', ['Cái Mép', 'Cai Mep', '까이멥', '盖梅港'], ['Việt Nam', 'Vietnam', '베트남', '越南'], [
     'Cụm cảng nước sâu Cái Mép – Thị Vải đón tàu container lớn đi thẳng từ Việt Nam sang các châu lục khác.',
     'The Cai Mep – Thi Vai deep-water complex accommodates ultra-large vessels sailing direct to Europe and the Americas.',
     '까이멥–티바이 심수항은 초대형 컨테이너선이 유럽과 미주로 직항하는 베트남 관문입니다.',

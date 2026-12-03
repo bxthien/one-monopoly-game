@@ -138,7 +138,7 @@ export const zh: LocaleData = {
     "items": {
       "MISSION-1": {
         "title": "越南–美洲桥梁",
-        "description": "同时拥有盖梅港（VNVUT）、洛杉矶港（USLAX）及 PS3 航线。"
+        "description": "同时拥有盖梅港（VNCMP）、洛杉矶港（USLAX）及 PS3 航线。"
       },
       "MISSION-2": {
         "title": "日本–新加坡传承",
@@ -769,7 +769,7 @@ export const zh: LocaleData = {
       "country": "越南",
       "fact": "吉莱港位于同奈河畔，驳船从内河码头将集装箱源源不断地转运至此。"
     },
-    "VNVUT": {
+    "VNCMP": {
       "name": "盖梅",
       "country": "越南",
       "fact": "盖梅—施威深水港群可接靠超大型集装箱船，直航欧美主要港口。"

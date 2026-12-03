@@ -138,7 +138,7 @@ export const ko: LocaleData = {
     "items": {
       "MISSION-1": {
         "title": "베트남–미주 가교",
-        "description": "까이멥항(VNVUT), 로스앤젤레스항(USLAX), PS3 노선을 동시에 보유하세요."
+        "description": "까이멥항(VNCMP), 로스앤젤레스항(USLAX), PS3 노선을 동시에 보유하세요."
       },
       "MISSION-2": {
         "title": "일본–싱가포르 유산",
@@ -769,7 +769,7 @@ export const ko: LocaleData = {
       "country": "베트남",
       "fact": "깟라이 항은 동나이강 변에 위치하며 내륙 터미널에서 바지선으로 컨테이너가 모입니다."
     },
-    "VNVUT": {
+    "VNCMP": {
       "name": "까이멥",
       "country": "베트남",
       "fact": "까이멥–티바이 심수항은 초대형 컨테이너선이 유럽과 미주로 직항하는 베트남 관문입니다."

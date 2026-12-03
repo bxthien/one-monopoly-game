@@ -3,6 +3,13 @@ import { TILE_CENTER_PERCENT } from '../components/boardCoordinates.js';
 
 export const MIN_BOARD_ZOOM = 0.75;
 export const MAX_BOARD_ZOOM = 2.2;
+export const MIN_BOARD_TILT = 15;
+export const MAX_BOARD_TILT = 68;
+
+export interface BoardOrbit {
+  yaw: number;
+  tilt: number;
+}
 
 interface UseBoardZoomOptions {
   containerRef: React.RefObject<HTMLElement | null>;
@@ -10,13 +17,28 @@ interface UseBoardZoomOptions {
   onManualOverride?: () => void;
 }
 
+function readDefaultOrbit(el: HTMLElement | null): BoardOrbit {
+  if (!el) return { yaw: -45, tilt: 46 };
+  const slab = el.querySelector<HTMLElement>('.chart-slab') ?? el;
+  const style = getComputedStyle(slab);
+  const yaw = parseFloat(style.getPropertyValue('--board-yaw'));
+  const tilt = parseFloat(style.getPropertyValue('--board-tilt'));
+  return {
+    yaw: Number.isFinite(yaw) ? yaw : -45,
+    tilt: Number.isFinite(tilt) ? tilt : 46,
+  };
+}
+
 export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZoomOptions) {
   const [zoom, setZoomState] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [orbit, setOrbitState] = useState<BoardOrbit | null>(null);
   const [isInteracting, setIsInteracting] = useState(false);
+  const [isOrbiting, setIsOrbiting] = useState(false);
 
   const zoomRef = useRef(1);
   const panRef = useRef({ x: 0, y: 0 });
+  const orbitRef = useRef<BoardOrbit | null>(null);
   const didDragRef = useRef(false);
   const onManualOverrideRef = useRef(onManualOverride);
   onManualOverrideRef.current = onManualOverride;
@@ -39,6 +61,28 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
     setPan(clampedPan);
   }, [clampPan]);
 
+  const applyOrbit = useCallback((nextYaw: number, nextTilt: number) => {
+    const clampedTilt = Math.max(MIN_BOARD_TILT, Math.min(MAX_BOARD_TILT, Number(nextTilt.toFixed(1))));
+    const roundedYaw = Number(nextYaw.toFixed(1));
+    const next = { yaw: roundedYaw, tilt: clampedTilt };
+    orbitRef.current = next;
+    setOrbitState(next);
+  }, []);
+
+  const stepOrbit = useCallback((deltaYaw: number, deltaTilt = 0) => {
+    if (!is3D) return;
+    setIsInteracting(false);
+    const current = orbitRef.current ?? readDefaultOrbit(containerRef.current);
+    applyOrbit(current.yaw + deltaYaw, current.tilt + deltaTilt);
+  }, [applyOrbit, containerRef, is3D]);
+
+  const resetOrbit = useCallback(() => {
+    setIsInteracting(false);
+    setIsOrbiting(false);
+    orbitRef.current = null;
+    setOrbitState(null);
+  }, []);
+
   const stepZoom = useCallback((delta: number) => {
     setIsInteracting(false);
     applyView(zoomRef.current + delta, panRef.current.x, panRef.current.y);
@@ -46,7 +90,10 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
 
   const resetZoom = useCallback(() => {
     setIsInteracting(false);
+    setIsOrbiting(false);
     onManualOverrideRef.current?.();
+    orbitRef.current = null;
+    setOrbitState(null);
     applyView(1, 0, 0);
   }, [applyView]);
 
@@ -70,12 +117,12 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
     let screenX: number;
     let screenY: number;
     if (is3D) {
-      // Project through rotateZ(-45deg) then rotateX(46deg)
-      const rad = -Math.PI / 4;
+      const currentOrbit = orbitRef.current ?? readDefaultOrbit(container);
+      const rad = (currentOrbit.yaw * Math.PI) / 180;
       const rx = nx * Math.cos(rad) - ny * Math.sin(rad);
       const ry = nx * Math.sin(rad) + ny * Math.cos(rad);
       screenX = rx * baseSize * 0.9;
-      screenY = ry * baseSize * 0.9 * Math.cos((46 * Math.PI) / 180);
+      screenY = ry * baseSize * 0.9 * Math.cos((currentOrbit.tilt * Math.PI) / 180);
     } else {
       screenX = nx * baseSize;
       screenY = ny * baseSize;
@@ -84,16 +131,19 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
     applyView(targetZoom, -screenX * targetZoom, -screenY * targetZoom);
   }, [applyView, containerRef, is3D]);
 
-  // Wheel zoom, pointer drag-to-pan, and two-finger pinch-to-zoom
+  // Wheel zoom, pointer drag-to-pan, right-drag (or Shift/Alt+drag) 3D orbit, and two-finger pinch-to-zoom
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
-    let dragging = false;
+    let dragMode: 'none' | 'pan' | 'orbit' = 'none';
     let startX = 0;
     let startY = 0;
     let startPanX = 0;
     let startPanY = 0;
+    let startYaw = -45;
+    let startTilt = 46;
+    let suppressContextMenu = false;
     let wheelIdleTimer: ReturnType<typeof setTimeout> | null = null;
 
     const activePointers = new Map<number, { x: number; y: number }>();
@@ -116,20 +166,41 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
       const target = event.target as HTMLElement | null;
       if (target?.closest('.chart-zoom-hud, .chart-fast-forward, .world-port-atlas')) return;
 
+      // Right-click drag (or Shift/Alt + left-click drag) orbits the 3D board
+      const wantsOrbit =
+        is3D &&
+        event.pointerType === 'mouse' &&
+        (event.button === 2 || (event.button === 0 && (event.shiftKey || event.altKey)));
+
+      if (wantsOrbit) {
+        event.preventDefault();
+        const current = orbitRef.current ?? readDefaultOrbit(el);
+        dragMode = 'orbit';
+        didDragRef.current = false;
+        suppressContextMenu = event.button === 2;
+        startX = event.clientX;
+        startY = event.clientY;
+        startYaw = current.yaw;
+        startTilt = current.tilt;
+        setIsInteracting(true);
+        setIsOrbiting(true);
+        return;
+      }
+
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
       if (activePointers.size === 2) {
         const pts = Array.from(activePointers.values());
         pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
         pinchStartZoom = zoomRef.current;
-        dragging = false;
+        dragMode = 'none';
         didDragRef.current = true;
         setIsInteracting(true);
         return;
       }
 
       if (event.button !== 0 && event.pointerType === 'mouse') return;
-      dragging = true;
+      dragMode = 'pan';
       didDragRef.current = false;
       startX = event.clientX;
       startY = event.clientY;
@@ -138,6 +209,17 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
     };
 
     const onPointerMove = (event: PointerEvent) => {
+      if (dragMode === 'orbit') {
+        const dx = event.clientX - startX;
+        const dy = event.clientY - startY;
+        if (Math.hypot(dx, dy) > 3) {
+          didDragRef.current = true;
+        }
+        // Horizontal drag rotates 360° around Z; vertical drag tilts camera angle
+        applyOrbit(startYaw - dx * 0.45, startTilt - dy * 0.35);
+        return;
+      }
+
       if (activePointers.has(event.pointerId)) {
         activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       }
@@ -150,7 +232,7 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
         return;
       }
 
-      if (!dragging) return;
+      if (dragMode !== 'pan') return;
       const dx = event.clientX - startX;
       const dy = event.clientY - startY;
       if (Math.hypot(dx, dy) > 6 && zoomRef.current > 1.01) {
@@ -168,16 +250,27 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
       if (activePointers.size < 2) {
         pinchStartDist = 0;
       }
-      if (dragging) {
-        dragging = false;
+      if (dragMode !== 'none') {
+        dragMode = 'none';
         setIsInteracting(false);
+        setIsOrbiting(false);
         setTimeout(() => {
           didDragRef.current = false;
+          suppressContextMenu = false;
         }, 0);
       }
     };
 
-    // Suppress accidental tile clicks right after dragging to pan
+    const onContextMenu = (event: MouseEvent) => {
+      if (!is3D) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.chart-zoom-hud, .chart-fast-forward, .world-port-atlas')) return;
+      if (suppressContextMenu || dragMode === 'orbit') {
+        event.preventDefault();
+      }
+    };
+
+    // Suppress accidental tile clicks right after dragging to pan or orbit
     const onClickCapture = (event: MouseEvent) => {
       if (didDragRef.current) {
         event.stopPropagation();
@@ -187,6 +280,7 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
 
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
@@ -196,14 +290,15 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
       if (wheelIdleTimer) clearTimeout(wheelIdleTimer);
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
       el.removeEventListener('click', onClickCapture, true);
     };
-  }, [applyView, containerRef]);
+  }, [applyOrbit, applyView, containerRef, is3D]);
 
-  // Keyboard shortcuts: +, -, 0
+  // Keyboard shortcuts: +, -, 0 (zoom) and Q, E, R (3D orbit)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -220,19 +315,32 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
       } else if (event.key === '0') {
         event.preventDefault();
         resetZoom();
+      } else if (is3D && (event.key === 'q' || event.key === 'Q')) {
+        event.preventDefault();
+        stepOrbit(-30, 0);
+      } else if (is3D && (event.key === 'e' || event.key === 'E')) {
+        event.preventDefault();
+        stepOrbit(30, 0);
+      } else if (is3D && (event.key === 'r' || event.key === 'R')) {
+        event.preventDefault();
+        resetOrbit();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stepZoom, resetZoom]);
+  }, [is3D, stepZoom, resetZoom, stepOrbit, resetOrbit]);
 
   return {
     zoom,
     pan,
+    orbit,
     isInteracting,
+    isOrbiting,
     canPan: zoom > 1.01,
     stepZoom,
     resetZoom,
+    stepOrbit,
+    resetOrbit,
     focusTile,
   };
 }

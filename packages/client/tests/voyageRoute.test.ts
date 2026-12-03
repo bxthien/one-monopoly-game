@@ -5,7 +5,7 @@ import { atlasPoint, unwrapAtlasX } from '../src/components/ports/atlasGeometry.
 import { voyageRoute } from '../src/components/ports/voyageRoute.js';
 
 test('trans-Pacific replay takes the short date-line crossing both ways and frames both harbors', () => {
-  for (const [start, finish] of [['JPTYO', 'USLAX'], ['USLAX', 'JPTYO'], ['SGSIN', 'VNVUT'], ['HKHKG', 'CNYTN']]) {
+  for (const [start, finish] of [['JPTYO', 'USLAX'], ['USLAX', 'JPTYO'], ['SGSIN', 'VNCMP'], ['HKHKG', 'CNYTN']]) {
     const a = portGuide[start], b = portGuide[finish];
     const route = voyageRoute(a, b);
     const origin = atlasPoint(a), destination = atlasPoint(b);

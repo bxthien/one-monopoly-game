@@ -31,7 +31,7 @@ export type CardId =
 export type MissionId = 'MISSION-1' | 'MISSION-2' | 'MISSION-3' | 'MISSION-4' | 'MISSION-5';
 
 export type PortCode =
-  | 'SGSIN' | 'VNSGN' | 'VNVUT' | 'THLCH' | 'AEJEA' | 'KRPUS'
+  | 'SGSIN' | 'VNSGN' | 'VNCMP' | 'THLCH' | 'AEJEA' | 'KRPUS'
   | 'GRPIR' | 'ITGOA' | 'ESVLC' | 'DEHAM' | 'NLRTM' | 'CNYTN'
   | 'USOAK' | 'USLAX' | 'USSAV' | 'BRSSZ' | 'HKHKG' | 'JPTYO';
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
-import { GameAction, GameEvent, type GameSettings, GameState, VesselToken, type FreightRivalStyle } from '@one-monopoly/shared';
+import { GameAction, GameEvent, type GameSettings, GameState, getReactionWireKey, isValidReaction, REACTION_ITEMS, VesselToken, type FreightRivalStyle } from '@one-monopoly/shared';
 import { getLocale, isSupportedLanguage, locales, type Language } from '../i18n/locales/index.js';
 
 function getCurrentLang(): Language {
@@ -34,10 +34,9 @@ export interface RoomState {
   hasActiveGame: boolean;
 }
 
-export const cabinReactions = new Map([
-  ['🚢', 'tàu biển'], ['📦', 'kiện hàng'], ['💸', 'tiền bay'],
-  ['👏', 'tràng pháo tay'], ['🔥', 'ngọn lửa'], ['🛟', 'phao cứu sinh'],
-]);
+export const cabinReactions = new Map(
+  REACTION_ITEMS.map((item) => [getReactionWireKey(item), item.label.vi] as const)
+);
 
 export const QUICK_CHAT_PRESETS = (['charter', 'trade', 'storm', 'hurry', 'nice', 'gg'] as const).map((id) => ({
   id,
@@ -222,7 +221,7 @@ export function useSocket() {
     });
 
     socket.on('game:reaction', (data: { playerId: string; emoji: string }) => {
-      if (document.hidden || !data?.playerId || !cabinReactions.has(data.emoji)) return;
+      if (document.hidden || !data?.playerId || !isValidReaction(data.emoji)) return;
       const now = performance.now();
       const reaction = { id: ++reactionSequence, playerId: data.playerId, emoji: data.emoji, expiresAt: now + REACTION_LIFETIME_MS };
       setReactions(current => [
@@ -244,6 +243,22 @@ export function useSocket() {
         ...current.filter(item => item.playerId !== chat.playerId && item.expiresAt > now).slice(-2),
         chat,
       ]);
+    });
+
+    socket.on('room:kicked', () => {
+      localStorage.removeItem('one_monopoly_room_id');
+      localStorage.removeItem('one_monopoly_session_token');
+      setRoom(null);
+      setGameState(null);
+      setMyPlayerId(null);
+      const lang = getCurrentLang();
+      const kickedMessages: Record<Language, string> = {
+        en: 'You were removed from the room by the host.',
+        vi: 'Bạn đã bị chủ phòng mời ra khỏi phòng.',
+        ko: '방장에 의해 방에서 내보내졌습니다.',
+        zh: '您已被房主移出房间。',
+      };
+      setErrorMsg(kickedMessages[lang]);
     });
 
     return () => {
@@ -363,7 +378,7 @@ export function useSocket() {
 
   const sendReaction = useCallback(
     (emoji: string) => {
-      if (!socketRef.current?.connected || !room || !myPlayerId || !cabinReactions.has(emoji)) return;
+      if (!socketRef.current?.connected || !room || !myPlayerId || !isValidReaction(emoji)) return;
       socketRef.current.volatile.emit('game:reaction', {
         roomId: room.id,
         playerId: myPlayerId,
@@ -403,6 +418,19 @@ export function useSocket() {
     socketRef.current.emit(
       'room:remove-bot',
       { roomId: room.id, playerId: myPlayerId, botId },
+      (res: { success: boolean; error?: string }) => {
+        if (!res?.success && res?.error) {
+          setErrorMsg(res.error);
+        }
+      }
+    );
+  }, [room, myPlayerId]);
+
+  const kickPlayer = useCallback((targetPlayerId: string) => {
+    if (!socketRef.current || !room || !myPlayerId) return;
+    socketRef.current.emit(
+      'room:kick-player',
+      { roomId: room.id, playerId: myPlayerId, targetPlayerId },
       (res: { success: boolean; error?: string }) => {
         if (!res?.success && res?.error) {
           setErrorMsg(res.error);
@@ -453,6 +481,7 @@ export function useSocket() {
     startGame,
     addBot,
     removeBot,
+    kickPlayer,
     rematchGame,
     sendAction,
     sendReaction,

@@ -138,7 +138,7 @@ export const vi: LocaleData = {
     "items": {
       "MISSION-1": {
         "title": "Cầu Nối Việt Nam – Mỹ",
-        "description": "Sở hữu đồng thời Cảng Cái Mép (VNVUT), Cảng Los Angeles (USLAX) và Tuyến PS3."
+        "description": "Sở hữu đồng thời Cảng Cái Mép (VNCMP), Cảng Los Angeles (USLAX) và Tuyến PS3."
       },
       "MISSION-2": {
         "title": "Di Sản Nhật – Singapore",
@@ -769,7 +769,7 @@ export const vi: LocaleData = {
       "country": "Việt Nam",
       "fact": "Cát Lái nằm bên sông Đồng Nai. Các sà lan đưa container từ nhiều bến sông đến cảng."
     },
-    "VNVUT": {
+    "VNCMP": {
       "name": "Cái Mép",
       "country": "Việt Nam",
       "fact": "Cụm cảng nước sâu Cái Mép – Thị Vải đón tàu container lớn đi thẳng từ Việt Nam sang các châu lục khác."

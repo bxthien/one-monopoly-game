@@ -394,6 +394,34 @@ export class RoomManager {
     return { success: true };
   }
 
+  public kickPlayer(
+    roomId: string,
+    callerId: string,
+    targetPlayerId: string
+  ): { success: boolean; error?: string; kickedSocketId?: string } {
+    const room = this.getRoom(roomId);
+    if (!room) return { success: false, error: 'Phòng không tồn tại!' };
+    if (room.hostId !== callerId) return { success: false, error: 'Chỉ chủ phòng mới có quyền kick người chơi!' };
+    if (callerId === targetPlayerId) return { success: false, error: 'Không thể tự kick chính mình!' };
+    if (room.isGameStarted) return { success: false, error: 'Không thể kick khi ván đấu đã bắt đầu!' };
+
+    const target = room.players.find((p) => p.id === targetPlayerId);
+    if (!target) return { success: false, error: 'Không tìm thấy người chơi trong phòng!' };
+
+    const kickedSocketId = room.playerToSocket.get(targetPlayerId);
+    room.players = room.players.filter((p) => p.id !== targetPlayerId);
+    room.playerToSocket.delete(targetPlayerId);
+    if (kickedSocketId) {
+      room.socketToPlayer.delete(kickedSocketId);
+    }
+
+    room.lastActivityAt = Date.now();
+    if (this.onLobbyUpdate) {
+      this.onLobbyUpdate(room.id);
+    }
+    return { success: true, kickedSocketId };
+  }
+
   public startGame(
     roomId: string, callerId: string, mode: 'classic' | 'logistics' = 'logistics', rivalStyle?: FreightRivalStyle, rawSettings?: GameSettings
   ): { success: boolean; error?: string } {

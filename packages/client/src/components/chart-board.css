@@ -474,6 +474,11 @@
   cursor: grabbing;
 }
 
+.board-zoom-stage.is-orbiting {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .chart-zoom-hud {
   position: absolute;
   bottom: 12px;

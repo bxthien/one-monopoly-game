@@ -21,6 +21,8 @@ interface Props {
   heading: number;
   idle: boolean;
   exposure: number;
+  cameraYaw?: number;
+  cameraTilt?: number;
 }
 
 function GantryIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -58,6 +60,8 @@ export const Pawn3D: React.FC<Props> = ({
   heading,
   idle,
   exposure,
+  cameraYaw,
+  cameraTilt,
   children,
 }) => {
   const { lang, locale, pick } = useI18n();
@@ -95,12 +99,14 @@ export const Pawn3D: React.FC<Props> = ({
   const rowLength = Math.min(columns, stackSize - row * columns);
   const x = stackIndex % columns - (rowLength - 1) / 2;
   const y = row - (Math.ceil(stackSize / columns) - 1) / 2;
+  const effectiveYaw = cameraYaw ?? camera.yaw;
+  const effectiveTilt = cameraTilt ?? camera.tilt;
   const { Icon, idleMotion } = counterArt[player.token] || counterArt.ONE_APUS;
-  const azimuth = heading + (is3D ? camera.yaw : 0);
+  const azimuth = heading + (is3D ? effectiveYaw : 0);
   const radians = Math.PI / 180;
   // The tilted board compresses its vertical screen axis. Keep the fallback arrow on that path.
   const screenBearing = is3D
-    ? Math.atan2(Math.sin(azimuth * radians) * Math.cos(camera.tilt * radians), Math.cos(azimuth * radians)) / radians
+    ? Math.atan2(Math.sin(azimuth * radians) * Math.cos(effectiveTilt * radians), Math.cos(azimuth * radians)) / radians
     : heading;
   // CSS interpolates rotation matrices along the short arc, including north to east.
   const cos = Math.cos(screenBearing * radians);
@@ -137,7 +143,7 @@ export const Pawn3D: React.FC<Props> = ({
       {is3D
         ? <TokenModel
             token={player.token}
-            cameraOrbit={`${player.token === 'WOODLAND_SPRITE' ? azimuth - 90 : azimuth}deg ${camera.tilt}deg auto`}
+            cameraOrbit={`${player.token === 'WOODLAND_SPRITE' ? azimuth - 90 : azimuth}deg ${effectiveTilt}deg auto`}
             idle={idle}
             exposure={exposure}
           />

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { Player } from '@one-monopoly/shared';
+import { getReactionItem, type Player } from '@one-monopoly/shared';
 import { QUICK_CHAT_PRESETS, type QuickChatEvent, type ReactionEvent } from '../hooks/useSocket.js';
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { soundEngine } from '../utils/soundEngine.js';
@@ -99,35 +99,80 @@ export const BoardReactionOverlay: React.FC<Props> = ({ reactions, quickChats = 
               />
             ))}
             <div className="board-reaction-arc">
-              <span className="board-reaction-emoji">{reaction.emoji}</span>
-              <span className="board-reaction-pill">{senderName}</span>
+              {(() => {
+                const item = getReactionItem(reaction.emoji);
+                if (item?.kind === 'sticker') {
+                  return (
+                    <img
+                      src={item.value}
+                      alt={item.label[lang]}
+                      className="board-reaction-sticker"
+                      draggable={false}
+                    />
+                  );
+                }
+                return <span className="board-reaction-emoji">{item?.value ?? reaction.emoji}</span>;
+              })()}
+              <span className="board-reaction-pill">{localizeBotName(senderName, lang)}</span>
             </div>
           </div>
         );
       })}
 
-      {quickChats.length > 0 && (
-        <div className="board-quick-chat-stack">
-          {quickChats.map((chat) => {
-            const sender = players.find(p => p.id === chat.playerId);
-            const color = sender ? (TOKEN_CONFIG[sender.token]?.color ?? '#E1007A') : '#E1007A';
-            const senderName = sender?.name ?? 'Captain';
-            const preset = QUICK_CHAT_PRESETS.find(p => p.id === chat.phraseId);
-            if (!preset) return null;
-            return (
-              <div
-                key={chat.id}
-                data-testid="board-quick-chat-toast"
-                className="board-quick-chat-bubble"
-                style={{ '--rx-color': color } as React.CSSProperties}
-              >
-                <span className="board-quick-chat-sender">{localizeBotName(senderName, lang)}</span>
+      {quickChats.map((chat) => {
+        const sender = players.find(p => p.id === chat.playerId);
+        const color = sender ? (TOKEN_CONFIG[sender.token]?.color ?? '#E1007A') : '#E1007A';
+        const senderName = sender?.name ?? 'Captain';
+        const preset = QUICK_CHAT_PRESETS.find(p => p.id === chat.phraseId);
+        if (!preset) return null;
+
+        // Deterministic scatter across left & right sides of the board, matching reactions
+        const hash = Math.imul((chat.id + 17) * 2654435761, 1597334677) >>> 0;
+        const onRight = chat.id % 2 === 0;
+        const xOffset = (hash % 80) / 10; // 0% .. 8%
+        const leftPct = onRight ? 72 + xOffset : 20 + xOffset;
+        const topPct = 18 + (((hash >>> 8) % 58)); // 18% .. 75%
+        const startX = onRight ? 64 + (hash % 44) : -(64 + (hash % 44));
+
+        return (
+          <div
+            key={`chat-${chat.id}`}
+            className="board-reaction-item board-quick-chat-item"
+            data-testid="board-quick-chat-toast"
+            data-side={onRight ? 'right' : 'left'}
+            style={
+              {
+                left: `${leftPct.toFixed(1)}%`,
+                top: `${topPct}%`,
+                '--rx-color': color,
+                '--rx-start-x': `${startX}px`,
+              } as React.CSSProperties
+            }
+          >
+            <div className="board-reaction-ripple" />
+            <div className="board-reaction-ripple board-reaction-ripple-2" />
+            {SPARK_VECTORS.map((vec, i) => (
+              <span
+                key={i}
+                className="board-reaction-spark"
+                style={
+                  {
+                    '--dx': `${vec.dx}px`,
+                    '--dy': `${vec.dy}px`,
+                    '--spark-bg': vec.alt ? '#fde047' : color,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+            <div className="board-quick-chat-arc">
+              <div className="board-quick-chat-bubble">
                 <span className="board-quick-chat-text">{preset[lang]}</span>
               </div>
-            );
-          })}
-        </div>
-      )}
+              <span className="board-reaction-pill">{localizeBotName(senderName, lang)}</span>
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 };

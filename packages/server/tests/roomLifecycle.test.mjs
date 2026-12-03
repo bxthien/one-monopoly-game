@@ -74,3 +74,27 @@ test('host can add and remove AI bots in multiplayer lobby up to 4 seats', (t) =
   // Cannot remove human guest via removeBot
   assert.equal(manager.removeBot(room.id, hostId, guestId).success, false);
 });
+
+test('host can kick a human guest from lobby and cleans up socket mappings', () => {
+  const manager = new RoomManager();
+  const { room, playerId: hostId } = manager.createRoom('Host', 'ONE_APUS', 'host-sock');
+  const { playerId: guestId } = manager.joinRoom(room.id, 'Guest', 'ONE_MAGENTA', 'guest-sock');
+
+  // Guest cannot kick host
+  assert.equal(manager.kickPlayer(room.id, guestId, hostId).success, false);
+  // Host cannot kick self
+  assert.equal(manager.kickPlayer(room.id, hostId, hostId).success, false);
+
+  // Host kicks guest
+  const res = manager.kickPlayer(room.id, hostId, guestId);
+  assert.equal(res.success, true);
+  assert.equal(res.kickedSocketId, 'guest-sock');
+  assert.equal(room.players.length, 1);
+  assert.equal(room.socketToPlayer.has('guest-sock'), false);
+  assert.equal(room.playerToSocket.has(guestId), false);
+
+  // Cannot kick after game has started
+  const { playerId: guest2Id } = manager.joinRoom(room.id, 'Guest2', 'PILOT_BOAT', 'guest2-sock');
+  manager.startGame(room.id, hostId, 'classic');
+  assert.equal(manager.kickPlayer(room.id, hostId, guest2Id).success, false);
+});

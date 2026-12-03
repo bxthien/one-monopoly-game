@@ -3,7 +3,7 @@ import {
   FREIGHT_RIVALS, FREIGHT_RIVAL_STYLES, VESSEL_TOKENS,
   type FreightRivalStyle, type GameSettings, type VesselToken,
 } from '@one-monopoly/shared';
-import { ArrowRight, BookOpen, Bot, Check, Compass, Copy, KeyRound, Link2, Plus, QrCode, SlidersHorizontal, Users, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, Check, Compass, Copy, KeyRound, Link2, Plus, QrCode, SlidersHorizontal, UserMinus, Users, X } from 'lucide-react';
 import { RoomState } from '../hooks/useSocket.js';
 import { getTokenLocalized } from './TokenBadge.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
@@ -23,6 +23,7 @@ interface Props {
   onStartGame: (mode: 'classic' | 'logistics', style?: FreightRivalStyle, settings?: GameSettings) => void;
   onAddBot?: () => void;
   onRemoveBot?: (botId: string) => void;
+  onKickPlayer?: (playerId: string) => void;
   isStarting?: boolean;
   onLeaveRoom: () => void;
 }
@@ -439,7 +440,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 }
 
 export const Lobby: React.FC<Props> = ({
-  room, myPlayerId, onCreateRoom, onJoinRoom, onToggleReady, onStartGame, onAddBot, onRemoveBot, isStarting = false, onLeaveRoom,
+  room, myPlayerId, onCreateRoom, onJoinRoom, onToggleReady, onStartGame, onAddBot, onRemoveBot, onKickPlayer, isStarting = false, onLeaveRoom,
 }) => {
   const { lang, t, pick } = useI18n();
   const idleMotion = useIdleMotion();
@@ -607,6 +608,8 @@ export const Lobby: React.FC<Props> = ({
                           ? pick({ en: 'Host', vi: 'Chủ phòng', ko: '방장', zh: '房主' })
                           : player.isBot
                           ? 'AI Bot'
+                          : !player.isOnline
+                          ? pick({ en: 'Offline', vi: 'Ngoại tuyến', ko: '오프라인', zh: '离线' })
                           : player.isReady
                           ? t('lobby.ready')
                           : t('lobby.notReady')}
@@ -621,6 +624,28 @@ export const Lobby: React.FC<Props> = ({
                           className="ml-1 p-1 rounded text-rose-700 hover:bg-rose-100 transition-colors"
                         >
                           <X size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                      {isHost && !player.isBot && player.id !== room.hostId && onKickPlayer && (
+                        <button
+                          type="button"
+                          data-testid="lobby-kick-player-btn"
+                          onClick={() => onKickPlayer(player.id)}
+                          aria-label={pick({
+                            en: `Kick ${playerNameLabel}`,
+                            vi: `Mời ${playerNameLabel} ra khỏi phòng`,
+                            ko: `${playerNameLabel} 내보내기`,
+                            zh: `移出 ${playerNameLabel}`,
+                          })}
+                          title={pick({
+                            en: 'Kick player',
+                            vi: 'Kick khỏi phòng',
+                            ko: '강퇴',
+                            zh: '移出房间',
+                          })}
+                          className="ml-1 p-1 rounded text-rose-700 hover:bg-rose-100 transition-colors"
+                        >
+                          <UserMinus size={14} aria-hidden="true" />
                         </button>
                       )}
                     </li>

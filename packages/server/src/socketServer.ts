@@ -1,6 +1,6 @@
 import { Server as HttpServer } from 'node:http';
 import { Server, Socket } from 'socket.io';
-import { type FreightRivalStyle, GameAction, type GameSettings, VesselToken } from '@one-monopoly/shared';
+import { type FreightRivalStyle, GameAction, type GameSettings, isValidReaction, VesselToken } from '@one-monopoly/shared';
 import { gameStateForPlayer, getTimerPlayerId, publicGameEvents, Room, RoomManager } from './roomManager.js';
 
 // Kept public here for callers consuming the socket projection directly.
@@ -225,6 +225,35 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       }
     );
 
+    socket.on(
+      'room:kick-player',
+      (
+        data: { roomId: string; playerId: string; targetPlayerId: string },
+        callback?: (res: any) => void
+      ) => {
+        const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
+        const callerId = room?.socketToPlayer.get(socket.id);
+        if (
+          !room ||
+          !callerId ||
+          callerId !== data.playerId ||
+          typeof data.targetPlayerId !== 'string'
+        ) {
+          callback?.({ success: false, error: 'Kết nối này không đại diện cho chủ phòng.' });
+          return;
+        }
+        const res = roomManager.kickPlayer(room.id, callerId, data.targetPlayerId);
+        if (res.success && res.kickedSocketId) {
+          const kickedSocket = io.sockets.sockets.get(res.kickedSocketId);
+          if (kickedSocket) {
+            kickedSocket.leave(room.id);
+            kickedSocket.emit('room:kicked', { roomId: room.id });
+          }
+        }
+        callback?.({ success: res.success, error: res.error });
+      }
+    );
+
     // 5. Game Action
     socket.on(
       'game:action',
@@ -243,7 +272,7 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       (data: { roomId: string; playerId: string; emoji: string }) => {
         const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
         const sender = room?.socketToPlayer.get(socket.id);
-        if (!room || !sender || typeof data.emoji !== 'string' || data.emoji.length === 0 || data.emoji.length > 8) return;
+        if (!room || !sender || typeof data.emoji !== 'string' || !isValidReaction(data.emoji)) return;
         io.to(room.id).emit('game:reaction', { playerId: sender, emoji: data.emoji });
       }
     );

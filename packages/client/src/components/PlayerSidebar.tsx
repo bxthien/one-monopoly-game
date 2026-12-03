@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { BOARD_TILES, getLogisticsDeliveryTarget, isFinalLogisticsRound, type GameState } from '@one-monopoly/shared';
 import { Anchor, BriefcaseBusiness, ChevronRight, Gavel, LocateFixed, Timer } from 'lucide-react';
-import { cabinReactions, type ReactionEvent } from '../hooks/useSocket.js';
+import { getReactionItem } from '@one-monopoly/shared';
+import { type ReactionEvent } from '../hooks/useSocket.js';
 import './fleet-reactions.css';
 import { FleetPortfolio } from './FleetPortfolio.js';
 import { portGuide } from './ports/portGuide.js';
@@ -182,7 +183,8 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
         <div className="sr-only" role="log" aria-label={pick({ en: 'Fleet reactions', vi: 'Biểu cảm của đội tàu', ko: '선단 반응', zh: '船队互动' })} aria-relevant="additions">
           {reactions.map(reaction => {
             const sender = gameState.players.find(player => player.id === reaction.playerId);
-            return sender && <p key={reaction.id}>{localizePlayerName(sender.name, lang)} {cabinReactions.get(reaction.emoji)}.</p>;
+            const item = getReactionItem(reaction.emoji);
+            return sender && <p key={reaction.id}>{localizePlayerName(sender.name, lang)} {item?.label[lang] ?? reaction.emoji}.</p>;
           })}
         </div>
       </div>
