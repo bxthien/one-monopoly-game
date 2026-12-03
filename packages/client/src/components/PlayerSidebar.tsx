@@ -184,7 +184,12 @@ export const PlayerSidebar: React.FC<Props> = ({ gameState, myPlayerId, turnTime
           {reactions.map(reaction => {
             const sender = gameState.players.find(player => player.id === reaction.playerId);
             const item = getReactionItem(reaction.emoji);
-            return sender && <p key={reaction.id}>{localizePlayerName(sender.name, lang)} {item?.label[lang] ?? reaction.emoji}.</p>;
+            const name = reaction.isSpectator
+              ? (reaction.senderName || 'Spectator')
+              : sender
+                ? localizePlayerName(sender.name, lang)
+                : null;
+            return name && <p key={reaction.id}>{name} {item?.label[lang] ?? reaction.emoji}.</p>;
           })}
         </div>
       </div>

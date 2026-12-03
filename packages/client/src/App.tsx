@@ -17,7 +17,7 @@ import { pickText } from './i18n/translations.js';
 import { localizeBotName, localizeMission, localizeServerReason, localizeSideName, localizeTileName } from './i18n/helpers.js';
 import { LanguageToggle } from './components/LanguageToggle.js';
 import { soundEngine } from './utils/soundEngine.js';
-import { AlertCircle, BookOpen, Box, CloudLightning, CloudRain, Compass, Gavel, Handshake, HelpCircle, LifeBuoy, LogOut, Map, MapPin, MessageSquarePlus, Moon, Radio, Route, Store, Sun, Truck, Volume2, VolumeX, X } from 'lucide-react';
+import { AlertCircle, BookOpen, Box, Check, CloudLightning, CloudRain, Compass, Eye, Gavel, Handshake, HelpCircle, LifeBuoy, LogOut, Map, MapPin, MessageSquarePlus, Moon, Radio, Route, Store, Sun, Truck, Volume2, VolumeX, X } from 'lucide-react';
 
 const TradeDesk = lazy(() => import('./components/TradeDesk.js').then((m) => ({ default: m.TradeDesk })));
 const FreightDesk = lazy(() => import('./components/CargoManifest.js').then((m) => ({ default: m.FreightDesk })));
@@ -45,6 +45,7 @@ export const App: React.FC = () => {
   const {
     isConnected,
     isStarting,
+    isSpectator,
     subscribeBoard,
     room,
     gameState,
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
     clearError,
     createRoom,
     joinRoom,
+    spectateRoom,
     toggleReady,
     startGame,
     addBot,
@@ -69,6 +71,19 @@ export const App: React.FC = () => {
     sendQuickChat,
     leaveRoom,
   } = useSocket();
+
+  const [copiedWatchLink, setCopiedWatchLink] = useState(false);
+  const handleCopyWatchLink = async () => {
+    if (!room) return;
+    const url = `${window.location.origin}/?watch=${encodeURIComponent(room.id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedWatchLink(true);
+      window.setTimeout(() => setCopiedWatchLink(false), 2000);
+    } catch {
+      window.prompt('Watch link:', url);
+    }
+  };
 
   const [activeCard, setActiveCard] = useState<GameCard | null>(null);
   const [cardDismissSeq, setCardDismissSeq] = useState(0);
@@ -749,6 +764,34 @@ export const App: React.FC = () => {
             <MessageSquarePlus size={17} aria-hidden="true" />
           </a>
           {room && <span className="chart-room">{t('common.room')} <b>{room.id}</b></span>}
+          {room && (isSpectator || (room.spectatorCount ?? 0) > 0) && (
+            <span
+              data-testid="live-spectator-badge"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-600/25 border border-rose-400/60 text-rose-100"
+              title={pick({ en: 'Live spectators watching', vi: 'Khán giả đang xem trực tiếp', ko: '실시간 관전자 수', zh: '正在实时观战人数' })}
+            >
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" aria-hidden="true" />
+              <span>LIVE</span>
+              <Eye size={12} aria-hidden="true" />
+              <span>{room.spectatorCount ?? 0}</span>
+            </span>
+          )}
+          {room && (
+            <button
+              type="button"
+              data-testid="header-copy-watch-btn"
+              className="chart-nav-icon hover:text-[#f5a3c5] transition-colors"
+              onClick={handleCopyWatchLink}
+              title={
+                copiedWatchLink
+                  ? pick({ en: 'Watch link copied!', vi: 'Đã chép link xem trực tiếp!', ko: '관전 링크 복사됨!', zh: '已复制观战链接！' })
+                  : pick({ en: 'Copy live spectator link', vi: 'Sao chép link xem trực tiếp', ko: '실시간 관전 링크 복사', zh: '复制实时观战链接' })
+              }
+              aria-label={pick({ en: 'Copy live spectator link', vi: 'Sao chép link xem trực tiếp', ko: '실시간 관전 링크 복사', zh: '复制实时观战链接' })}
+            >
+              {copiedWatchLink ? <Check size={16} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
+            </button>
+          )}
           <span className={`chart-connection ${isConnected ? 'online' : ''}`} title={isConnected ? t('common.online') : t('common.connecting')}>
             <Radio size={16} aria-hidden="true" />
             <span>{isConnected ? t('common.online') : t('common.connecting')}</span>
@@ -793,9 +836,11 @@ export const App: React.FC = () => {
           <Lobby
             room={room}
             isStarting={isStarting}
+            isSpectator={isSpectator}
             myPlayerId={myPlayerId}
             onCreateRoom={createRoom}
             onJoinRoom={joinRoom}
+            onSpectateRoom={spectateRoom}
             onToggleReady={toggleReady}
             onStartGame={startGame}
             onAddBot={addBot}
@@ -880,29 +925,62 @@ export const App: React.FC = () => {
           </section>
           <aside className="table-controls">
             <PlayerSidebar gameState={gameState} myPlayerId={myPlayerId} turnTimer={turnTimer} isPawnMoving={isPawnMoving}
-              onOfferForTile={openTrades} rentReceipts={rent.visible} pendingRent={rent.pending} reactions={reactions} onLocatePlayer={locatePlayer} />
+              onOfferForTile={isSpectator ? () => {} : openTrades} rentReceipts={rent.visible} pendingRent={rent.pending} reactions={reactions} onLocatePlayer={locatePlayer} />
             <div className="table-actions flex flex-col gap-3">
-              <Suspense fallback={null}>
-                {freightGame && <RivalDispatch state={gameState} myPlayerId={myPlayerId} subscribeBoard={subscribeBoard} onInspectPort={setSelectedTileId} />}
-                {freightGame ? <FreightDesk key={`${gameState.roomId}/${myPlayerId}`} gameState={gameState} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}
-                  remainingSeconds={turnTimer?.playerId === activePlayer.id ? turnTimer.seconds : undefined}
-                  isPawnMoving={isPawnMoving}
-                  onOpenFeederChart={openFeederChart} marketOpen={freightTool === 'market'} onOpenMarket={() => setFreightTool('market')}
-                  onCloseMarket={() => setFreightTool(null)} onInspectPort={setSelectedTileId} /> : <ActionControls
-                  gameState={gameState}
-                  myPlayerId={myPlayerId}
-                  onAction={sendAction}
-                  onOpenTrades={() => openTrades()}
-                  isRolling={isRolling}
-                  isPawnMoving={isPawnMoving}
-                  isAutoEndingTurn={isAutoEndingTurn}
-                  onHighlightTile={setHighlightedTileId}
-                />}
-              </Suspense>
-              {captain && mission && (!captain.isBankrupt || captain.secretMission?.isCompleted) && (
-                <SecretMissionCardView gameState={gameState} player={captain} progress={mission}
-                  showTargets={showMissionTargets} onToggleTargets={() => setShowMissionTargets(value => !value)}
-                  onInspectTile={setSelectedTileId} />
+              {isSpectator ? (
+                <div
+                  data-testid="spectator-banner"
+                  className="rounded-md border border-[#8ba29a] bg-[#faf8ee] p-3.5 shadow-sm flex flex-col gap-2"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#be165e]">
+                      <span className="inline-block w-2 h-2 rounded-full bg-[#be165e] animate-pulse" aria-hidden="true" />
+                      {pick({
+                        en: 'Live Spectator Mode',
+                        vi: 'Đang xem trực tiếp',
+                        ko: '실시간 관전 모드',
+                        zh: '实时观战模式',
+                      })}
+                    </span>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#e9ecde] text-[#103c4d]">
+                      <Eye size={12} aria-hidden="true" />
+                      {room.spectatorCount ?? 1}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-[#335259]">
+                    {pick({
+                      en: 'You are watching this match live. Orbit/zoom the 3D board, inspect ports, or cheer with reactions below!',
+                      vi: 'Bạn đang xem trực tiếp trận đấu này. Bạn có thể xoay/zoom bàn cờ 3D, bấm xem thông tin cảng và gửi biểu cảm cổ vũ bên dưới!',
+                      ko: '이 경기를 실시간으로 관전 중입니다. 3D 보드를 회전/확대하고 항구 정보를 보며 아래에서 응원을 보낼 수 있습니다!',
+                      zh: '您正在实时观看本场对局。可自由旋转/缩放 3D 棋盘、查看港口信息，并在下方发送表情加油！',
+                    })}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <Suspense fallback={null}>
+                    {freightGame && <RivalDispatch state={gameState} myPlayerId={myPlayerId} subscribeBoard={subscribeBoard} onInspectPort={setSelectedTileId} />}
+                    {freightGame ? <FreightDesk key={`${gameState.roomId}/${myPlayerId}`} gameState={gameState} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}
+                      remainingSeconds={turnTimer?.playerId === activePlayer.id ? turnTimer.seconds : undefined}
+                      isPawnMoving={isPawnMoving}
+                      onOpenFeederChart={openFeederChart} marketOpen={freightTool === 'market'} onOpenMarket={() => setFreightTool('market')}
+                      onCloseMarket={() => setFreightTool(null)} onInspectPort={setSelectedTileId} /> : <ActionControls
+                      gameState={gameState}
+                      myPlayerId={myPlayerId}
+                      onAction={sendAction}
+                      onOpenTrades={() => openTrades()}
+                      isRolling={isRolling}
+                      isPawnMoving={isPawnMoving}
+                      isAutoEndingTurn={isAutoEndingTurn}
+                      onHighlightTile={setHighlightedTileId}
+                    />}
+                  </Suspense>
+                  {captain && mission && (!captain.isBankrupt || captain.secretMission?.isCompleted) && (
+                    <SecretMissionCardView gameState={gameState} player={captain} progress={mission}
+                      showTargets={showMissionTargets} onToggleTargets={() => setShowMissionTargets(value => !value)}
+                      onInspectTile={setSelectedTileId} />
+                  )}
+                </>
               )}
             </div>
             <ReactionFloatingBar

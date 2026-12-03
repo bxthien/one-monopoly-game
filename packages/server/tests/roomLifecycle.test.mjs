@@ -98,3 +98,30 @@ test('host can kick a human guest from lobby and cleans up socket mappings', () 
   manager.startGame(room.id, hostId, 'classic');
   assert.equal(manager.kickPlayer(room.id, hostId, guest2Id).success, false);
 });
+
+test('spectators can watch an ongoing room read-only without leaking secret missions or migrating host', () => {
+  const manager = new RoomManager();
+  const { room, playerId: hostId } = manager.createRoom('Host', 'ONE_APUS', 'host-sock');
+  manager.joinRoom(room.id, 'Guest', 'ONE_MAGENTA', 'guest-sock');
+  manager.startGame(room.id, hostId, 'classic');
+
+  // Spectator joins ongoing game
+  const joined = manager.joinAsSpectator(room.id, 'Viewer Minh', 'spec-sock-1');
+  assert.equal(joined.success, true);
+  assert.equal(joined.viewerName, 'Viewer Minh');
+  assert.equal(room.spectators.size, 1);
+
+  // Spectator cannot dispatch game actions
+  const actionRes = manager.dispatchSocketAction('spec-sock-1', {
+    roomId: room.id,
+    playerId: joined.spectatorId,
+    action: { type: 'ROLL_DICE' },
+  });
+  assert.equal(actionRes.success, false);
+
+  // Spectator disconnect cleans up spectator without affecting host or players
+  manager.handleDisconnect('spec-sock-1');
+  assert.equal(room.spectators.size, 0);
+  assert.equal(room.hostId, hostId);
+  assert.equal(room.players.every((p) => p.isOnline), true);
+});

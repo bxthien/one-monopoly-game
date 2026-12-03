@@ -32,6 +32,7 @@ export interface RoomState {
   }>;
   isGameStarted: boolean;
   hasActiveGame: boolean;
+  spectatorCount?: number;
 }
 
 export const cabinReactions = new Map(
@@ -57,6 +58,8 @@ export interface ReactionEvent {
   id: number;
   expiresAt: number;
   playerId: string;
+  senderName?: string;
+  isSpectator?: boolean;
   emoji: string;
 }
 
@@ -64,6 +67,8 @@ export interface QuickChatEvent {
   id: number;
   expiresAt: number;
   playerId: string;
+  senderName?: string;
+  isSpectator?: boolean;
   phraseId: QuickChatPhraseId;
 }
 
@@ -75,6 +80,7 @@ export function useSocket() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [gameState, setGameState] = useState<GameState | null>(null);
   const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
+  const [isSpectator, setIsSpectator] = useState(false);
   const [turnTimer, setTurnTimer] = useState<{ seconds: number; playerId: string } | null>(null);
   const [reactions, setReactions] = useState<ReactionEvent[]>([]);
   const [quickChats, setQuickChats] = useState<QuickChatEvent[]>([]);
@@ -142,6 +148,22 @@ export function useSocket() {
 
     socket.on('connect', () => {
       setIsConnected(true);
+      const watchCode = new URLSearchParams(window.location.search).get('watch')?.trim().toUpperCase();
+      if (watchCode) {
+        const viewerName = localStorage.getItem('one_monopoly_player_name') || '';
+        socket.emit('room:spectate', { roomId: watchCode, viewerName }, (res: any) => {
+          if (res?.success) {
+            setRoom(res.room);
+            setMyPlayerId(res.spectatorId);
+            setIsSpectator(true);
+            setErrorMsg(null);
+          } else if (res?.error) {
+            setErrorMsg(res.error);
+          }
+        });
+        return;
+      }
+
       // Check auto-reconnect from localStorage
       const savedRoomId = localStorage.getItem('one_monopoly_room_id');
       const savedSessionToken = localStorage.getItem('one_monopoly_session_token');
@@ -220,22 +242,31 @@ export function useSocket() {
       setTurnTimer({ seconds: data.remainingSeconds, playerId: data.playerId });
     });
 
-    socket.on('game:reaction', (data: { playerId: string; emoji: string }) => {
+    socket.on('game:reaction', (data: { playerId: string; senderName?: string; isSpectator?: boolean; emoji: string }) => {
       if (document.hidden || !data?.playerId || !isValidReaction(data.emoji)) return;
       const now = performance.now();
-      const reaction = { id: ++reactionSequence, playerId: data.playerId, emoji: data.emoji, expiresAt: now + REACTION_LIFETIME_MS };
+      const reaction: ReactionEvent = {
+        id: ++reactionSequence,
+        playerId: data.playerId,
+        senderName: data.senderName,
+        isSpectator: data.isSpectator,
+        emoji: data.emoji,
+        expiresAt: now + REACTION_LIFETIME_MS,
+      };
       setReactions(current => [
         ...current.filter(item => item.expiresAt > now).slice(-15),
         reaction,
       ]);
     });
 
-    socket.on('game:quick-chat', (data: { playerId: string; phraseId: string }) => {
+    socket.on('game:quick-chat', (data: { playerId: string; senderName?: string; isSpectator?: boolean; phraseId: string }) => {
       if (document.hidden || !data?.playerId || !QUICK_CHAT_IDS.has(data.phraseId)) return;
       const now = performance.now();
       const chat: QuickChatEvent = {
         id: ++reactionSequence,
         playerId: data.playerId,
+        senderName: data.senderName,
+        isSpectator: data.isSpectator,
         phraseId: data.phraseId as QuickChatPhraseId,
         expiresAt: now + QUICK_CHAT_LIFETIME_MS,
       };
@@ -452,18 +483,58 @@ export function useSocket() {
     );
   }, [room, myPlayerId]);
 
+  const spectateRoom = useCallback((roomId: string, viewerName?: string) => {
+    if (!socketRef.current) return;
+    socketRef.current.emit(
+      'room:spectate',
+      { roomId: roomId.trim().toUpperCase(), viewerName: viewerName?.trim() || '' },
+      (res: any) => {
+        if (res?.success) {
+          setRoom(res.room);
+          setMyPlayerId(res.spectatorId);
+          setIsSpectator(true);
+          setErrorMsg(null);
+        } else {
+          setErrorMsg(
+            res?.error ||
+              {
+                en: 'Unable to watch this room.',
+                vi: 'Không thể vào xem phòng này.',
+                ko: '이 방을 관전할 수 없습니다.',
+                zh: '无法观战该房间。',
+              }[getCurrentLang()]
+          );
+        }
+      }
+    );
+  }, []);
+
   const leaveRoom = useCallback(() => {
+    if (isSpectator) {
+      socketRef.current?.emit('room:leave-spectate');
+      setIsSpectator(false);
+      setRoom(null);
+      setGameState(null);
+      setMyPlayerId(null);
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('watch')) {
+        url.searchParams.delete('watch');
+        window.history.replaceState({}, '', url.pathname + url.search);
+      }
+      return;
+    }
     localStorage.removeItem('one_monopoly_room_id');
     localStorage.removeItem('one_monopoly_session_token');
     setRoom(null);
     setGameState(null);
     setMyPlayerId(null);
     window.location.reload();
-  }, []);
+  }, [isSpectator]);
 
   return {
     isConnected,
     isStarting,
+    isSpectator,
     subscribeBoard,
     room,
     gameState,
@@ -477,6 +548,7 @@ export function useSocket() {
     clearError: () => setErrorMsg(null),
     createRoom,
     joinRoom,
+    spectateRoom,
     toggleReady,
     startGame,
     addBot,
