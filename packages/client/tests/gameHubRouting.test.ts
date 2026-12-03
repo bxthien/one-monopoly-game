@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { resolveAppRoute } from '../src/routes.js';
+
+test('resolveAppRoute returns hub for root path without watch param', () => {
+  assert.deepEqual(resolveAppRoute('/', ''), { kind: 'hub' });
+});
+
+test('resolveAppRoute redirects legacy /?watch=... to /monopoly?watch=...', () => {
+  assert.deepEqual(resolveAppRoute('/', '?watch=ABC123'), {
+    kind: 'redirect',
+    to: '/monopoly?watch=ABC123',
+  });
+});
+
+test('resolveAppRoute matches /monopoly and /battleship routes', () => {
+  assert.deepEqual(resolveAppRoute('/monopoly', '?watch=ABC123'), {
+    kind: 'game',
+    gameId: 'monopoly',
+  });
+  assert.deepEqual(resolveAppRoute('/battleship', '?room=XYZ789'), {
+    kind: 'game',
+    gameId: 'battleship',
+  });
+  assert.deepEqual(resolveAppRoute('/battleship/', ''), {
+    kind: 'game',
+    gameId: 'battleship',
+  });
+});
+
+test('resolveAppRoute falls back to hub for unknown paths', () => {
+  assert.deepEqual(resolveAppRoute('/unknown', ''), { kind: 'hub' });
+});

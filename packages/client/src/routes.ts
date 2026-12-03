@@ -1,0 +1,28 @@
+export type AppRoute =
+  | { kind: 'hub' }
+  | { kind: 'redirect'; to: string }
+  | { kind: 'game'; gameId: string };
+
+export const GAME_ROUTE_PATHS: Record<string, string> = {
+  monopoly: '/monopoly',
+  battleship: '/battleship',
+};
+
+export function resolveAppRoute(pathname: string, search: string): AppRoute {
+  const normalized = pathname.replace(/\/+$/, '') || '/';
+  if (normalized === '/') {
+    const params = new URLSearchParams(search);
+    if (params.get('watch')) {
+      return { kind: 'redirect', to: `/monopoly${search}` };
+    }
+    return { kind: 'hub' };
+  }
+
+  for (const [gameId, routePath] of Object.entries(GAME_ROUTE_PATHS)) {
+    if (normalized === routePath) {
+      return { kind: 'game', gameId };
+    }
+  }
+
+  return { kind: 'hub' };
+}
