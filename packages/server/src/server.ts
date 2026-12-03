@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setupSocketServer } from './socketServer.js';
+import { registerBattleshipSocket } from './battleship/socketNamespace.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -83,7 +84,8 @@ async function start() {
   }
 
   // Setup Socket.io on Fastify's raw http server
-  setupSocketServer(app.server);
+  const { io } = setupSocketServer(app.server);
+  registerBattleshipSocket(io);
 
   const PORT = Number(process.env.PORT) || 3000;
   const HOST = process.env.HOST || '0.0.0.0';
