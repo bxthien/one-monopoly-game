@@ -3,12 +3,13 @@ import {
   FREIGHT_RIVALS, FREIGHT_RIVAL_STYLES, VESSEL_TOKENS,
   type FreightRivalStyle, type GameSettings, type VesselToken,
 } from '@one-monopoly/shared';
-import { ArrowRight, BookOpen, Bot, Check, Compass, Copy, KeyRound, Link2, Plus, QrCode, SlidersHorizontal, Users, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, Check, Compass, Copy, KeyRound, Link2, Plus, QrCode, SlidersHorizontal, UserMinus, Users, X } from 'lucide-react';
 import { RoomState } from '../hooks/useSocket.js';
-import { TOKEN_CONFIG } from './TokenBadge.js';
+import { getTokenLocalized } from './TokenBadge.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
 import { TokenModel, tokenPosterUrl } from './TokenModel.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizeBotName, localizeFreightRival } from '../i18n/helpers.js';
 import { ModeGuideModal } from './ModeGuideModal.js';
 import './chart-lobby.css';
 import './lobby-rival-picker.css';
@@ -22,6 +23,7 @@ interface Props {
   onStartGame: (mode: 'classic' | 'logistics', style?: FreightRivalStyle, settings?: GameSettings) => void;
   onAddBot?: () => void;
   onRemoveBot?: (botId: string) => void;
+  onKickPlayer?: (playerId: string) => void;
   isStarting?: boolean;
   onLeaveRoom: () => void;
 }
@@ -52,8 +54,7 @@ const DEFAULT_LOGISTICS_SETTINGS: Required<Pick<
 };
 
 function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' | 'isStarting'> & { room: RoomState }) {
-  const { lang } = useI18n();
-  const isVi = lang === 'vi';
+  const { lang, pick } = useI18n();
   const [gameMode, setGameMode] = useState<'classic' | 'logistics'>('classic');
   const [guideMode, setGuideMode] = useState<'classic' | 'logistics' | null>(null);
   const [selected, setSelected] = useState<FreightRivalStyle>('standard');
@@ -85,14 +86,14 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
   };
 
   const summaryText = gameMode === 'classic'
-    ? `$${classicCfg.startingBalance}M · ${classicCfg.auctionOnSkip ? (isVi ? 'Đấu giá' : 'Auction') : (isVi ? 'Bỏ qua trống' : 'Skip empty')} · ${classicCfg.turnTimeSeconds ? `${classicCfg.turnTimeSeconds}s` : '∞'}`
-    : `${logisticsCfg.deliveryTarget} ${isVi ? 'chuyến' : 'trips'} / ${logisticsCfg.roundLimit} ${isVi ? 'vòng' : 'rds'} · ${logisticsCfg.turnTimeSeconds ? `${logisticsCfg.turnTimeSeconds}s` : '∞'}`;
+    ? `$${classicCfg.startingBalance}M · ${classicCfg.auctionOnSkip ? pick({ en: 'Auction', vi: 'Đấu giá', ko: '경매', zh: '拍卖' }) : pick({ en: 'Skip empty', vi: 'Bỏ qua trống', ko: '미소유 유지', zh: '跳过留空' })} · ${classicCfg.turnTimeSeconds ? `${classicCfg.turnTimeSeconds}s` : '∞'}`
+    : `${logisticsCfg.deliveryTarget} ${pick({ en: 'trips', vi: 'chuyến', ko: '건', zh: '趟' })} / ${logisticsCfg.roundLimit} ${pick({ en: 'rds', vi: 'vòng', ko: 'R', zh: '回合' })} · ${logisticsCfg.turnTimeSeconds ? `${logisticsCfg.turnTimeSeconds}s` : '∞'}`;
 
   return (
     <>
       <div className="mb-3">
         <span className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">
-          {lang === 'vi' ? 'Chế độ chơi' : 'Game Mode'}
+          {pick({ en: 'Game Mode', vi: 'Chế độ chơi', ko: '게임 모드', zh: '游戏模式' })}
         </span>
         <div className="grid grid-cols-2 gap-2">
           <div
@@ -107,9 +108,9 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
               className="py-2 px-3 text-xs font-bold text-left w-full"
               onClick={() => setGameMode('classic')}
             >
-              <span className="text-sm block">🎲 {lang === 'vi' ? 'Cờ Tỷ Phú Cổ Điển' : 'Classic Monopoly'}</span>
+              <span className="text-sm block">🎲 {pick({ en: 'Classic Monopoly', vi: 'Cờ Tỷ Phú Cổ Điển', ko: '클래식 모노폴리', zh: '经典大富翁' })}</span>
               <span className="text-[10px] font-normal opacity-80 block mt-0.5">
-                {lang === 'vi' ? 'Thâu tóm cảng, kênh đào, nhiệm vụ' : 'Port buyout, canal transit, missions'}
+                {pick({ en: 'Port buyout, canal transit, missions', vi: 'Thâu tóm cảng, kênh đào, nhiệm vụ', ko: '항만 인수, 운하 통항, 미션', zh: '购港、运河过境、秘密任务' })}
               </span>
             </button>
             <div className="px-3 pb-2 pt-1 border-t border-current/10 flex justify-end">
@@ -120,7 +121,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                 className="inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 opacity-85 hover:opacity-100"
               >
                 <BookOpen size={12} aria-hidden="true" />
-                {lang === 'vi' ? 'Hướng dẫn & Luật chơi' : 'Guide & Rules'}
+                {pick({ en: 'Guide & Rules', vi: 'Hướng dẫn & Luật chơi', ko: '가이드 및 규칙', zh: '指南与规则' })}
               </button>
             </div>
           </div>
@@ -137,9 +138,9 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
               className="py-2 px-3 text-xs font-bold text-left w-full"
               onClick={() => setGameMode('logistics')}
             >
-              <span className="text-sm block">🚢 {lang === 'vi' ? 'Vận Tải Toàn Cầu' : 'Global Logistics'}</span>
+              <span className="text-sm block">🚢 {pick({ en: 'Global Logistics', vi: 'Vận Tải Toàn Cầu', ko: '글로벌 물류', zh: '全球物流' })}</span>
               <span className="text-[10px] font-normal opacity-80 block mt-0.5">
-                {lang === 'vi' ? 'Vận chuyển container, tuyến gom feeder' : 'Container cargo, feeder routes'}
+                {pick({ en: 'Container cargo, feeder routes', vi: 'Vận chuyển container, tuyến gom feeder', ko: '컨테이너 화물, 피더 항로', zh: '集装箱货运、支线航线' })}
               </span>
             </button>
             <div className="px-3 pb-2 pt-1 border-t border-current/10 flex justify-end">
@@ -150,7 +151,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                 className="inline-flex items-center gap-1 text-[11px] font-semibold underline underline-offset-2 opacity-85 hover:opacity-100"
               >
                 <BookOpen size={12} aria-hidden="true" />
-                {lang === 'vi' ? 'Hướng dẫn & Luật chơi' : 'Guide & Rules'}
+                {pick({ en: 'Guide & Rules', vi: 'Hướng dẫn & Luật chơi', ko: '가이드 및 규칙', zh: '指南与规则' })}
               </button>
             </div>
           </div>
@@ -164,7 +165,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
         <summary className="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none font-bold text-slate-800 hover:bg-slate-50 rounded-lg">
           <span className="inline-flex items-center gap-1.5">
             <SlidersHorizontal size={14} className="text-[#E1007A]" aria-hidden="true" />
-            {isVi ? 'Tùy chỉnh luật chơi' : 'Custom Game Rules'}
+            {pick({ en: 'Custom Game Rules', vi: 'Tùy chỉnh luật chơi', ko: '사용자 지정 규칙', zh: '自定义规则' })}
           </span>
           <span className="font-mono text-[10px] font-semibold text-slate-500 truncate">{summaryText}</span>
         </summary>
@@ -177,27 +178,29 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
               onClick={() => gameMode === 'classic' ? applyClassicPreset('fast') : applyLogisticsPreset('fast')}
               className="py-1 px-2 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold"
             >
-              ⚡ {isVi ? 'Nhanh' : 'Fast'}
+              ⚡ {pick({ en: 'Fast', vi: 'Nhanh', ko: '빠르게', zh: '快速' })}
             </button>
             <button
               type="button"
               onClick={() => gameMode === 'classic' ? applyClassicPreset('standard') : applyLogisticsPreset('standard')}
               className="py-1 px-2 rounded border border-[#E1007A]/40 bg-[#E1007A]/5 hover:bg-[#E1007A]/10 text-[#a30058] text-[11px] font-bold"
             >
-              ⚖️ {isVi ? 'Chuẩn' : 'Standard'}
+              ⚖️ {pick({ en: 'Standard', vi: 'Chuẩn', ko: '표준', zh: '标准' })}
             </button>
             <button
               type="button"
               onClick={() => gameMode === 'classic' ? applyClassicPreset('tycoon') : applyLogisticsPreset('long')}
               className="py-1 px-2 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold"
             >
-              👑 {gameMode === 'classic' ? (isVi ? 'Đại gia' : 'Tycoon') : (isVi ? 'Đường dài' : 'Long Haul')}
+              👑 {gameMode === 'classic'
+                ? pick({ en: 'Tycoon', vi: 'Đại gia', ko: '재벌', zh: '大亨' })
+                : pick({ en: 'Long Haul', vi: 'Đường dài', ko: '장거리', zh: '长航线' })}
             </button>
           </div>
 
           {/* Turn Timer (Common) */}
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold">{isVi ? 'Thời gian lượt' : 'Turn Timer'}</span>
+            <span className="font-semibold">{pick({ en: 'Turn Timer', vi: 'Thời gian lượt', ko: '턴 제한 시간', zh: '回合计时' })}</span>
             <div className="flex gap-1">
               {[30, 45, 60, 0].map((sec) => {
                 const current = gameMode === 'classic' ? classicCfg.turnTimeSeconds : logisticsCfg.turnTimeSeconds;
@@ -224,7 +227,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
             <>
               {/* Starting Balance */}
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{isVi ? 'Vốn khởi đầu' : 'Starting Cash'}</span>
+                <span className="font-semibold">{pick({ en: 'Starting Cash', vi: 'Vốn khởi đầu', ko: '초기 자금', zh: '初始资金' })}</span>
                 <div className="flex gap-1">
                   {[1000, 1500, 2500].map((val) => (
                     <button
@@ -243,7 +246,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 
               {/* GO Reward */}
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{isVi ? 'Thưởng qua GO' : 'Pass GO Bonus'}</span>
+                <span className="font-semibold">{pick({ en: 'Pass GO Bonus', vi: 'Thưởng qua GO', ko: '출발지 통과 보너스', zh: '经过起点奖励' })}</span>
                 <div className="flex gap-1">
                   {[150, 200, 300].map((val) => (
                     <button
@@ -269,7 +272,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                     onChange={(e) => setClassicCfg(c => ({ ...c, auctionOnSkip: e.target.checked }))}
                     className="accent-[#E1007A]"
                   />
-                  <span>{isVi ? 'Đấu giá khi bỏ qua' : 'Auction on skip'}</span>
+                  <span>{pick({ en: 'Auction on skip', vi: 'Đấu giá khi bỏ qua', ko: '건너뛰기 시 경매', zh: '跳过时拍卖' })}</span>
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer select-none">
                   <input
@@ -278,7 +281,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                     onChange={(e) => setClassicCfg(c => ({ ...c, enableTakeover: e.target.checked }))}
                     className="accent-[#E1007A]"
                   />
-                  <span>{isVi ? 'Thâu tóm (1.3×)' : 'Port takeover'}</span>
+                  <span>{pick({ en: 'Port takeover', vi: 'Thâu tóm (1.3×)', ko: '항만 인수 (1.3×)', zh: '港口收购 (1.3×)' })}</span>
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer select-none">
                   <input
@@ -287,7 +290,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                     onChange={(e) => setClassicCfg(c => ({ ...c, enableCanalTransit: e.target.checked }))}
                     className="accent-[#E1007A]"
                   />
-                  <span>{isVi ? 'Kênh đào ($50M)' : 'Canal transit'}</span>
+                  <span>{pick({ en: 'Canal transit', vi: 'Kênh đào ($50M)', ko: '운하 통항 ($50M)', zh: '运河过境 ($50M)' })}</span>
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer select-none">
                   <input
@@ -296,7 +299,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                     onChange={(e) => setClassicCfg(c => ({ ...c, enableSecretMissions: e.target.checked }))}
                     className="accent-[#E1007A]"
                   />
-                  <span>{isVi ? 'Hợp đồng bí mật' : 'Secret missions'}</span>
+                  <span>{pick({ en: 'Secret missions', vi: 'Hợp đồng bí mật', ko: '비밀 계약', zh: '秘密合同' })}</span>
                 </label>
                 <label className="col-span-2 flex items-center gap-1.5 cursor-pointer select-none pt-0.5">
                   <input
@@ -307,9 +310,12 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                     className="accent-[#E1007A]"
                   />
                   <span>
-                    {isVi
-                      ? 'Thắng độc quyền (1 dãy bàn cờ hoặc 3 bộ màu)'
-                      : 'Monopoly Win (1 full side or 3 color sets)'}
+                    {pick({
+                      en: 'Monopoly Win (1 full side or 3 color sets)',
+                      vi: 'Thắng độc quyền (1 dãy bàn cờ hoặc 3 bộ màu)',
+                      ko: '독점 승리 (보드 1면 또는 색상 3세트)',
+                      zh: '垄断胜利（整边独占或 3 组同色）',
+                    })}
                   </span>
                 </label>
               </div>
@@ -318,7 +324,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
             <>
               {/* Delivery Target */}
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{isVi ? 'Mục tiêu giao' : 'Delivery Target'}</span>
+                <span className="font-semibold">{pick({ en: 'Delivery Target', vi: 'Mục tiêu giao', ko: '목표 배송 수', zh: '目标交付数' })}</span>
                 <div className="flex gap-1">
                   {[2, 3, 5].map((val) => (
                     <button
@@ -329,7 +335,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                         logisticsCfg.deliveryTarget === val ? 'bg-[#153e43] text-white border-[#153e43]' : 'bg-white text-slate-600 border-slate-300'
                       }`}
                     >
-                      {val} {isVi ? 'chuyến' : 'trips'}
+                      {val} {pick({ en: 'trips', vi: 'chuyến', ko: '건', zh: '趟' })}
                     </button>
                   ))}
                 </div>
@@ -337,7 +343,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 
               {/* Round Limit */}
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{isVi ? 'Số vòng tối đa' : 'Max Rounds'}</span>
+                <span className="font-semibold">{pick({ en: 'Max Rounds', vi: 'Số vòng tối đa', ko: '최대 라운드', zh: '最大回合数' })}</span>
                 <div className="flex gap-1">
                   {[6, 8, 12].map((val) => (
                     <button
@@ -348,7 +354,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                         logisticsCfg.roundLimit === val ? 'bg-[#153e43] text-white border-[#153e43]' : 'bg-white text-slate-600 border-slate-300'
                       }`}
                     >
-                      {val} {isVi ? 'vòng' : 'rds'}
+                      {val} {pick({ en: 'rds', vi: 'vòng', ko: 'R', zh: '回合' })}
                     </button>
                   ))}
                 </div>
@@ -363,7 +369,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                     onChange={(e) => setLogisticsCfg(c => ({ ...c, enableTenders: e.target.checked }))}
                     className="accent-[#E1007A]"
                   />
-                  <span>{isVi ? 'Đấu thầu kín' : 'Sealed tenders'}</span>
+                  <span>{pick({ en: 'Sealed tenders', vi: 'Đấu thầu kín', ko: '비공개 입찰', zh: '密封投标' })}</span>
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer select-none">
                   <input
@@ -372,7 +378,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
                     onChange={(e) => setLogisticsCfg(c => ({ ...c, enableFeeder: e.target.checked }))}
                     className="accent-[#E1007A]"
                   />
-                  <span>{isVi ? 'Tuyến gom Feeder' : 'Feeder routes'}</span>
+                  <span>{pick({ en: 'Feeder routes', vi: 'Tuyến gom Feeder', ko: '피더 항로', zh: '支线航线' })}</span>
                 </label>
               </div>
             </>
@@ -382,10 +388,10 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 
       {gameMode === 'logistics' && solo && !room.isGameStarted && (
         <fieldset className="lobby-rival-picker" data-rival-picker disabled={isStarting}>
-          <legend>{lang === 'vi' ? 'Chọn đối thủ máy' : 'Select Rival Captain'}</legend>
+          <legend>{pick({ en: 'Select Rival Captain', vi: 'Chọn đối thủ máy', ko: 'AI 상대 선택', zh: '选择 AI 对手' })}</legend>
           <div className="lobby-rival-options">
             {FREIGHT_RIVAL_STYLES.map(style => {
-              const rival = FREIGHT_RIVALS[style];
+              const rival = localizeFreightRival(style, lang);
               const id = `${groupId}-${style}`;
               return (
                 <label key={style} className="lobby-rival-option">
@@ -419,10 +425,14 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
         onClick={() => (gameMode === 'logistics' && solo) ? onStartGame('logistics', selected, activeSettings) : onStartGame(gameMode, undefined, activeSettings)}
       >
         {isStarting
-          ? (lang === 'vi' ? 'Đang mở ván…' : 'Starting voyage...')
+          ? pick({ en: 'Starting voyage...', vi: 'Đang mở ván…', ko: '항해 시작 중...', zh: '正在开启航程...' })
           : solo
-          ? (lang === 'vi' ? `Bắt đầu ${gameMode === 'classic' ? 'Cổ Điển' : 'Logistics'} (cùng bot)` : `Start ${gameMode === 'classic' ? 'Classic' : 'Logistics'} (with bot)`)
-          : (lang === 'vi' ? `Bắt đầu ván ${gameMode === 'classic' ? 'Cổ Điển' : 'Logistics'}` : `Start ${gameMode === 'classic' ? 'Classic' : 'Logistics'} Voyage`)}
+            ? (gameMode === 'classic'
+                ? pick({ en: 'Start Classic (with bot)', vi: 'Bắt đầu Cổ Điển (cùng bot)', ko: '클래식 시작 (봇 대전)', zh: '开始经典模式（含机器人）' })
+                : pick({ en: 'Start Logistics (with bot)', vi: 'Bắt đầu Logistics (cùng bot)', ko: '물류 시작 (봇 대전)', zh: '开始物流模式（含机器人）' }))
+            : (gameMode === 'classic'
+                ? pick({ en: 'Start Classic Voyage', vi: 'Bắt đầu ván Cổ Điển', ko: '클래식 항해 시작', zh: '开始经典航程' })
+                : pick({ en: 'Start Logistics Voyage', vi: 'Bắt đầu ván Logistics', ko: '물류 항해 시작', zh: '开始物流航程' }))}
         <ArrowRight />
       </button>
     </>
@@ -430,9 +440,9 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 }
 
 export const Lobby: React.FC<Props> = ({
-  room, myPlayerId, onCreateRoom, onJoinRoom, onToggleReady, onStartGame, onAddBot, onRemoveBot, isStarting = false, onLeaveRoom,
+  room, myPlayerId, onCreateRoom, onJoinRoom, onToggleReady, onStartGame, onAddBot, onRemoveBot, onKickPlayer, isStarting = false, onLeaveRoom,
 }) => {
-  const { lang, t } = useI18n();
+  const { lang, t, pick } = useI18n();
   const idleMotion = useIdleMotion();
   const [tab, setTab] = useState<'create' | 'join'>('create');
   const [playerName, setPlayerName] = useState('ONE 01');
@@ -473,7 +483,7 @@ export const Lobby: React.FC<Props> = ({
   const isHost = room?.hostId === myPlayerId;
   const myPlayer = room?.players.find((player) => player.id === myPlayerId);
   const creating = tab === 'create';
-  const selectedConfig = TOKEN_CONFIG[selectedToken];
+  const selectedTokenInfo = getTokenLocalized(selectedToken, lang);
 
   async function copyRoomCode() {
     if (!room) return;
@@ -511,7 +521,7 @@ export const Lobby: React.FC<Props> = ({
         </div>
 
         <section className="chart-lobby-panel" aria-labelledby="lobby-panel-title">
-          <h2 id="lobby-panel-title">{room ? t('lobby.roomTitle') : (lang === 'vi' ? 'Phòng chơi' : 'Game Lobby')}</h2>
+          <h2 id="lobby-panel-title">{room ? t('lobby.roomTitle') : pick({ en: 'Game Lobby', vi: 'Phòng chơi', ko: '게임 로비', zh: '游戏大厅' })}</h2>
 
           {room ? (
             <>
@@ -527,10 +537,12 @@ export const Lobby: React.FC<Props> = ({
                     data-testid="copy-invite-link-btn"
                     className="chart-link-button"
                     onClick={copyInviteLink}
-                    title={lang === 'vi' ? 'Sao chép đường dẫn mời vào phòng' : 'Copy direct invite URL'}
+                    title={pick({ en: 'Copy direct invite URL', vi: 'Sao chép đường dẫn mời vào phòng', ko: '초대 링크 복사', zh: '复制房间邀请链接' })}
                   >
                     {copied === 'link' ? <Check size={14} /> : <Link2 size={14} />}
-                    {copied === 'link' ? (lang === 'vi' ? 'Đã chép link' : 'Link copied') : (lang === 'vi' ? 'Link mời' : 'Invite link')}
+                    {copied === 'link'
+                      ? pick({ en: 'Link copied', vi: 'Đã chép link', ko: '링크 복사됨', zh: '已复制链接' })
+                      : pick({ en: 'Invite link', vi: 'Link mời', ko: '초대 링크', zh: '邀请链接' })}
                   </button>
                   <button
                     type="button"
@@ -538,7 +550,7 @@ export const Lobby: React.FC<Props> = ({
                     aria-pressed={showQr}
                     className="chart-link-button"
                     onClick={() => setShowQr((v) => !v)}
-                    title={lang === 'vi' ? 'Hiện mã QR mời bạn bằng điện thoại' : 'Show invite QR code'}
+                    title={pick({ en: 'Show invite QR code', vi: 'Hiện mã QR mời bạn bằng điện thoại', ko: '초대 QR 코드 표시', zh: '显示邀请二维码' })}
                   >
                     <QrCode size={14} />
                     QR
@@ -552,7 +564,12 @@ export const Lobby: React.FC<Props> = ({
                 >
                   <img src={qrDataUrl} alt={`QR ${room.id}`} width={144} height={144} className="rounded" />
                   <span className="text-[11px] font-semibold text-[#234f54]">
-                    {lang === 'vi' ? `Quét mã để vào nhanh phòng ${room.id}` : `Scan to join room ${room.id}`}
+                    {pick({
+                      en: `Scan to join room ${room.id}`,
+                      vi: `Quét mã để vào nhanh phòng ${room.id}`,
+                      ko: `스캔하여 방 ${room.id}에 참가`,
+                      zh: `扫码快速加入房间 ${room.id}`,
+                    })}
                   </span>
                 </div>
               )}
@@ -568,29 +585,31 @@ export const Lobby: React.FC<Props> = ({
                     className="ml-auto inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-[#103c4d] text-white hover:bg-[#195369] transition-colors"
                   >
                     <Bot size={13} aria-hidden="true" />
-                    {lang === 'vi' ? '+ Thêm Bot' : '+ Add Bot'}
+                    {pick({ en: '+ Add Bot', vi: '+ Thêm Bot', ko: '+ 봇 추가', zh: '+ 添加机器人' })}
                   </button>
                 )}
               </div>
               <ul className="chart-crew">
                 {room.players.map((player) => {
-                  const cfg = TOKEN_CONFIG[player.token];
-                  const label = lang === 'vi' ? cfg.labelVi : cfg.label;
+                  const tokenInfo = getTokenLocalized(player.token, lang);
+                  const playerNameLabel = localizeBotName(player.name, lang);
                   return (
                     <li key={player.id}>
                       <img className="chart-crew-token" src={tokenPosterUrl(player.token)} alt="" />
                       <div className="chart-crew-name">
                         <strong>
-                          {player.name}
-                          {player.id === myPlayerId && (lang === 'vi' ? ' (bạn)' : ' (you)')}
+                          {playerNameLabel}
+                          {player.id === myPlayerId && pick({ en: ' (you)', vi: ' (bạn)', ko: ' (나)', zh: '（你）' })}
                         </strong>
-                        <small>{label}</small>
+                        <small>{tokenInfo.label}</small>
                       </div>
                       <span className="chart-crew-status">
                         {player.id === room.hostId
-                          ? (lang === 'vi' ? 'Chủ phòng' : 'Host')
+                          ? pick({ en: 'Host', vi: 'Chủ phòng', ko: '방장', zh: '房主' })
                           : player.isBot
                           ? 'AI Bot'
+                          : !player.isOnline
+                          ? pick({ en: 'Offline', vi: 'Ngoại tuyến', ko: '오프라인', zh: '离线' })
                           : player.isReady
                           ? t('lobby.ready')
                           : t('lobby.notReady')}
@@ -600,11 +619,33 @@ export const Lobby: React.FC<Props> = ({
                           type="button"
                           data-testid="lobby-remove-bot-btn"
                           onClick={() => onRemoveBot(player.id)}
-                          aria-label={lang === 'vi' ? `Xóa ${player.name}` : `Remove ${player.name}`}
-                          title={lang === 'vi' ? 'Xóa Bot' : 'Remove Bot'}
+                          aria-label={pick({ en: `Remove ${playerNameLabel}`, vi: `Xóa ${playerNameLabel}`, ko: `${playerNameLabel} 제거`, zh: `移除 ${playerNameLabel}` })}
+                          title={pick({ en: 'Remove Bot', vi: 'Xóa Bot', ko: '봇 제거', zh: '移除机器人' })}
                           className="ml-1 p-1 rounded text-rose-700 hover:bg-rose-100 transition-colors"
                         >
                           <X size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                      {isHost && !player.isBot && player.id !== room.hostId && onKickPlayer && (
+                        <button
+                          type="button"
+                          data-testid="lobby-kick-player-btn"
+                          onClick={() => onKickPlayer(player.id)}
+                          aria-label={pick({
+                            en: `Kick ${playerNameLabel}`,
+                            vi: `Mời ${playerNameLabel} ra khỏi phòng`,
+                            ko: `${playerNameLabel} 내보내기`,
+                            zh: `移出 ${playerNameLabel}`,
+                          })}
+                          title={pick({
+                            en: 'Kick player',
+                            vi: 'Kick khỏi phòng',
+                            ko: '강퇴',
+                            zh: '移出房间',
+                          })}
+                          className="ml-1 p-1 rounded text-rose-700 hover:bg-rose-100 transition-colors"
+                        >
+                          <UserMinus size={14} aria-hidden="true" />
                         </button>
                       )}
                     </li>
@@ -627,7 +668,7 @@ export const Lobby: React.FC<Props> = ({
             </>
           ) : (
             <>
-              <div className="chart-lobby-modes" role="group" aria-label="Select mode">
+              <div className="chart-lobby-modes" role="group" aria-label={pick({ en: 'Select mode', vi: 'Chọn chế độ', ko: '모드 선택', zh: '选择模式' })}>
                 <button type="button" aria-pressed={creating} onClick={() => setTab('create')}>
                   <Plus />{t('lobby.createNew')}
                 </button>
@@ -637,7 +678,12 @@ export const Lobby: React.FC<Props> = ({
               </div>
               {creating && (
                 <p className="lobby-solo-hint">
-                  {lang === 'vi' ? 'Đấu với máy hoặc mời bạn bè bằng mã phòng.' : 'Play with bots or invite friends via room code.'}
+                  {pick({
+                    en: 'Play with bots or invite friends via room code.',
+                    vi: 'Đấu với máy hoặc mời bạn bè bằng mã phòng.',
+                    ko: 'AI 봇과 대전하거나 방 코드로 친구를 초대하세요.',
+                    zh: '可与 AI 机器人对战，或通过房间号邀请好友。',
+                  })}
                 </p>
               )}
 
@@ -676,29 +722,27 @@ export const Lobby: React.FC<Props> = ({
                       <TokenModel token={selectedToken} interactive idle={idleMotion} />
                     </div>
                     <figcaption>
-                      <strong>{lang === 'vi' ? selectedConfig.labelVi : selectedConfig.label}</strong>
-                      <span>{lang === 'vi' ? selectedConfig.descVi : selectedConfig.desc}</span>
+                      <strong>{selectedTokenInfo.label}</strong>
+                      <span>{selectedTokenInfo.desc}</span>
                       <small className="chart-token-rotate-hint" aria-hidden="true">{t('lobby.rotateHint')}</small>
                     </figcaption>
                   </figure>
                   <div className="chart-token-grid">
                     {VESSEL_TOKENS.map((token) => {
-                      const cfg = TOKEN_CONFIG[token];
-                      const label = lang === 'vi' ? cfg.labelVi : cfg.label;
-                      const shortName = lang === 'vi' ? cfg.shortNameVi : cfg.shortName;
+                      const tokenInfo = getTokenLocalized(token, lang);
                       return (
                         <label key={token} className="chart-token-option">
                           <input
                             type="radio"
                             name="vessel"
-                            aria-label={label}
+                            aria-label={tokenInfo.label}
                             value={token}
                             checked={selectedToken === token}
                             onChange={() => setSelectedToken(token)}
                           />
                           <span className="chart-token-card">
                             <img className="chart-token-thumbnail" src={tokenPosterUrl(token)} alt="" draggable={false} />
-                            <span>{shortName}</span>
+                            <span>{tokenInfo.shortName}</span>
                             {selectedToken === token && <Check className="chart-token-check" aria-hidden="true" />}
                           </span>
                         </label>
@@ -718,7 +762,7 @@ export const Lobby: React.FC<Props> = ({
           )}
           {manualCode && (
             <label className="chart-lobby-field chart-manual-link">
-              <span>{lang === 'vi' ? 'Sao chép mã phòng này' : 'Copy this room code'}</span>
+              <span>{pick({ en: 'Copy this room code', vi: 'Sao chép mã phòng này', ko: '이 방 코드를 복사하세요', zh: '请复制此房间号' })}</span>
               <input readOnly value={manualCode} onFocus={(event) => event.target.select()} />
             </label>
           )}

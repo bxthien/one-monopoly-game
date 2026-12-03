@@ -32,7 +32,7 @@ describe('OneMonopolyEngine Unit Tests', () => {
   it('ROLL_DICE moves player and prompts for buy on unowned port', () => {
     const state = OneMonopolyEngine.createGame('room-1', initialPlayers);
 
-    // Force dice [1, 2] -> sum = 3 -> lands on tile 3 (VNVUT)
+    // Force dice [1, 2] -> sum = 3 -> lands on tile 3 (VNCMP)
     const { state: nextState, events } = OneMonopolyEngine.dispatch(state, {
       type: 'ROLL_DICE',
       forcedDice: [1, 2],
@@ -51,7 +51,7 @@ describe('OneMonopolyEngine Unit Tests', () => {
     const state = OneMonopolyEngine.createGame('room-1', initialPlayers);
     const s1 = OneMonopolyEngine.dispatch(state, {
       type: 'ROLL_DICE',
-      forcedDice: [1, 2], // Tile 3 (VNVUT, price $60M)
+      forcedDice: [1, 2], // Tile 3 (VNCMP, price $60M)
     }).state;
 
     const { state: s2, events } = OneMonopolyEngine.dispatch(s1, {
@@ -85,7 +85,7 @@ describe('OneMonopolyEngine Unit Tests', () => {
 
   it('blocks building on first purchase visit and allows at most 1 upgrade per subsequent visit to an owned port', () => {
     const state = OneMonopolyEngine.createGame('room-1', initialPlayers);
-    // Player 2 owns Tile 3 (VNVUT) so Player 1 never owns full color group
+    // Player 2 owns Tile 3 (VNCMP) so Player 1 never owns full color group
     state.properties[3].ownerId = 'p2';
 
     // 1. First visit to Tile 1 (VNSGN): roll [0, 1] -> lands on Tile 1 and buys it

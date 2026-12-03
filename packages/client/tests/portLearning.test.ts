@@ -117,7 +117,7 @@ describe('port arrivals', () => {
 
   it('preserves an open chart through empty updates and property purchases', () => {
     const { state, events } = roll(gameAt(0), [1, 2]);
-    assert.equal(readPortLanding(state, events)?.port.code, 'VNVUT');
+    assert.equal(readPortLanding(state, events)?.port.code, 'VNCMP');
     const purchase = OneMonopolyEngine.dispatch(state, { type: 'BUY_PROPERTY' });
     assert.ok(purchase.events.some(event => event.type === 'TILE_PURCHASED'));
     assert.equal(readPortLanding(purchase.state, purchase.events), undefined);

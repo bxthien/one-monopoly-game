@@ -20,7 +20,7 @@ export const FEEDER_RANGE_NM = 1000;
 export const PORT_COORDINATES: Readonly<Record<string, { latitude: number; longitude: number }>> = {
   SGSIN: { latitude: 1.263, longitude: 103.85 },
   VNSGN: { latitude: 10.757, longitude: 106.79 },
-  VNVUT: { latitude: 10.51, longitude: 107.019 },
+  VNCMP: { latitude: 10.51, longitude: 107.019 },
   THLCH: { latitude: 13.083, longitude: 100.884 },
   AEJEA: { latitude: 24.991, longitude: 55.055 },
   GRPIR: { latitude: 37.943, longitude: 23.632 },

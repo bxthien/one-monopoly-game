@@ -156,8 +156,7 @@ export const DiceView: React.FC<Props> = ({
   canRoll = false,
   onRoll,
 }) => {
-  const { lang } = useI18n();
-  const isVi = lang === 'vi';
+  const { pick, t } = useI18n();
   const [d1, d2] = dice;
   const isDouble = d1 === d2;
   const Die = is3D ? Die3D : Die2D;
@@ -181,8 +180,8 @@ export const DiceView: React.FC<Props> = ({
           data-testid="board-dice-roll-btn"
           onClick={onRoll}
           onPointerDown={(e) => e.stopPropagation()}
-          title={isVi ? 'Nhấn vào xúc xắc để tung [Space]' : 'Click dice to roll [Space]'}
-          aria-label={isVi ? 'Nhấn vào xúc xắc để tung' : 'Click dice to roll'}
+          title={pick({ en: 'Click dice to roll [Space]', vi: 'Nhấn vào xúc xắc để tung [Space]', ko: '주사위를 클릭해 굴리기 [Space]', zh: '点击骰子掷骰 [Space]' })}
+          aria-label={pick({ en: 'Click dice to roll', vi: 'Nhấn vào xúc xắc để tung', ko: '주사위를 클릭해 굴리기', zh: '点击骰子掷骰' })}
           className={`group flex flex-col items-center gap-2 bg-transparent border-0 p-2 rounded-2xl cursor-pointer transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-[#E1007A] ${
             !is3D ? 'hover:scale-105 active:scale-95' : ''
           }`}
@@ -198,7 +197,7 @@ export const DiceView: React.FC<Props> = ({
             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#E1007A] text-white border border-white/80 shadow-[0_4px_12px_rgba(225,0,122,0.45)] animate-pulse group-hover:animate-none group-hover:scale-105 transition-transform"
             style={{ transform: is3D ? 'translateZ(18px)' : undefined }}
           >
-            🎲 {isVi ? 'Nhấn để tung' : 'Click to roll'}
+            🎲 {pick({ en: 'Click to roll', vi: 'Nhấn để tung', ko: '클릭하여 굴리기', zh: '点击掷骰' })}
           </span>
         </button>
       ) : (
@@ -206,7 +205,9 @@ export const DiceView: React.FC<Props> = ({
           className={`flex items-center justify-center ${is3D ? 'gap-6' : 'gap-2'}`}
           style={{ transformStyle: is3D ? 'preserve-3d' : undefined }}
           role="img"
-          aria-label={isRolling ? (isVi ? 'Đang gieo xúc xắc' : 'Rolling dice') : (isVi ? `Xúc xắc: ${d1} và ${d2}` : `Dice: ${d1} and ${d2}`)}
+          aria-label={isRolling
+            ? t('actions.rolling')
+            : pick({ en: `Dice: ${d1} and ${d2}`, vi: `Xúc xắc: ${d1} và ${d2}`, ko: `주사위: ${d1}, ${d2}`, zh: `骰子：${d1} 和 ${d2}` })}
         >
           {diceFaces}
         </div>
@@ -230,7 +231,7 @@ export const DiceView: React.FC<Props> = ({
           className="chart-double-result"
           style={{ transform: is3D ? 'translateZ(20px)' : undefined }}
         >
-          {isVi ? `Đổ đôi ${d1}–${d2}` : `Double ${d1}–${d2}`}<span>{isVi ? 'Đi tiếp lượt nữa' : 'Roll again'}</span>
+          {t('common.doubleRoll', { d1, d2 })}<span>{t('common.doubleRollHint')}</span>
         </motion.span>
       )}
     </div>

@@ -4,6 +4,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { TrendingUp, Wrench, X } from 'lucide-react';
 import { BoardDialog } from './BoardDialog.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizeCard } from '../i18n/helpers.js';
 
 interface Props {
   card: GameCard | null;
@@ -38,8 +39,7 @@ export const CardModal: React.FC<Props> = ({ card, onClose }) => {
 
   const isMarket = card.type === 'MARKET';
   const Icon = isMarket ? TrendingUp : Wrench;
-  const title = (lang === 'vi' && card.titleVi) ? card.titleVi : card.title;
-  const description = (lang === 'vi' && card.descriptionVi) ? card.descriptionVi : card.description;
+  const { title, description } = localizeCard(card, lang);
   const actionLabel =
     card.effect.type === 'MOVE_STEPS' || card.effect.type === 'MOVE_TO' || card.effect.type === 'GO_TO_HOLD'
       ? t('card.continueVoyage')

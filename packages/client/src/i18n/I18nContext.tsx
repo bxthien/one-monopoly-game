@@ -1,10 +1,20 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { translations, type Language } from './translations.js';
+import {
+  getLocale,
+  isSupportedLanguage,
+  pickText,
+  SUPPORTED_LANGUAGES,
+  translate,
+  type Language,
+  type LocaleData,
+} from './locales/index.js';
 
 interface I18nContextType {
   lang: Language;
+  locale: LocaleData;
   setLang: (lang: Language) => void;
   toggleLang: () => void;
+  pick: <T>(map: Record<Language, T>) => T;
   t: (keyPath: string, params?: Record<string, string | number>) => string;
 }
 
@@ -13,8 +23,15 @@ const I18nContext = createContext<I18nContextType | null>(null);
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [lang, setLangState] = useState<Language>(() => {
     const saved = localStorage.getItem('one_monopoly_lang');
-    return saved === 'vi' ? 'vi' : 'en'; // English default!
+    return isSupportedLanguage(saved) ? saved : 'en';
   });
+
+  const locale = getLocale(lang);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = locale.meta.pageTitle;
+  }, [lang, locale.meta.pageTitle]);
 
   const setLang = (newLang: Language) => {
     setLangState(newLang);
@@ -22,25 +39,17 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const toggleLang = () => {
-    setLang(lang === 'en' ? 'vi' : 'en');
+    const idx = SUPPORTED_LANGUAGES.findIndex((item) => item.code === lang);
+    const next = SUPPORTED_LANGUAGES[(idx + 1) % SUPPORTED_LANGUAGES.length].code;
+    setLang(next);
   };
 
-  const t = (keyPath: string, params?: Record<string, string | number>): string => {
-    const [scope, key] = keyPath.split('.');
-    const dict = translations[lang] || translations.en;
-    const scopeObj = (dict as any)?.[scope] || (translations.en as any)?.[scope];
-    let val: string = scopeObj?.[key] ?? (translations.en as any)?.[scope]?.[key] ?? keyPath;
-
-    if (params) {
-      for (const [pKey, pVal] of Object.entries(params)) {
-        val = val.replaceAll(`{{${pKey}}}`, String(pVal));
-      }
-    }
-    return val;
-  };
+  const pick = <T,>(map: Record<Language, T>): T => pickText(lang, map);
+  const t = (keyPath: string, params?: Record<string, string | number>): string =>
+    translate(lang, keyPath, params);
 
   return (
-    <I18nContext.Provider value={{ lang, setLang, toggleLang, t }}>
+    <I18nContext.Provider value={{ lang, locale, setLang, toggleLang, pick, t }}>
       {children}
     </I18nContext.Provider>
   );

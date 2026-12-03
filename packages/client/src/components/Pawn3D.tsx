@@ -4,6 +4,8 @@ import { Container, Fuel, Sailboat, Ship, Snowflake, Sparkles, TrainFront, Truck
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { TokenModel } from './TokenModel.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizeBotName } from '../i18n/helpers.js';
+import { getTokenLocalized } from './TokenBadge.js';
 import './board-shadows.css';
 import './pawn-locator.css';
 
@@ -19,6 +21,8 @@ interface Props {
   heading: number;
   idle: boolean;
   exposure: number;
+  cameraYaw?: number;
+  cameraTilt?: number;
 }
 
 function GantryIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -45,8 +49,6 @@ const counterArt = {
   WOODLAND_SPRITE: { Icon: Sparkles, idleMotion: 'hull' },
 };
 
-const compassPoints: Record<number, string> = { 0: 'đông', 90: 'nam', 180: 'tây', 270: 'bắc' };
-
 export const Pawn3D: React.FC<Props> = ({
   player,
   is3D,
@@ -58,10 +60,11 @@ export const Pawn3D: React.FC<Props> = ({
   heading,
   idle,
   exposure,
+  cameraYaw,
+  cameraTilt,
   children,
 }) => {
-  const { lang } = useI18n();
-  const isVi = lang === 'vi';
+  const { lang, locale, pick } = useI18n();
   const pawnRef = useRef<HTMLSpanElement>(null);
   const [camera, setCamera] = useState({ yaw: 0, tilt: 0 });
 
@@ -82,19 +85,28 @@ export const Pawn3D: React.FC<Props> = ({
   }, [is3D]);
 
   const cfg = TOKEN_CONFIG[player.token] || TOKEN_CONFIG.ONE_APUS;
-  const direction = compassPoints[heading] ?? `${heading}°`;
-  const label = `${player.name} (${cfg.label}), hướng ${direction}`;
+  const tokenLoc = getTokenLocalized(player.token, lang);
+  const direction = locale.compass[String(heading) as '0' | '90' | '180' | '270'] ?? `${heading}°`;
+  const playerName = localizeBotName(player.name, lang);
+  const label = pick({
+    en: `${playerName} (${tokenLoc.label}), heading ${direction}`,
+    vi: `${playerName} (${tokenLoc.label}), hướng ${direction}`,
+    ko: `${playerName} (${tokenLoc.label}), 방향 ${direction}`,
+    zh: `${playerName}（${tokenLoc.label}），朝向${direction}`,
+  });
   const columns = Math.min(stackSize, 2);
   const row = Math.floor(stackIndex / columns);
   const rowLength = Math.min(columns, stackSize - row * columns);
   const x = stackIndex % columns - (rowLength - 1) / 2;
   const y = row - (Math.ceil(stackSize / columns) - 1) / 2;
+  const effectiveYaw = cameraYaw ?? camera.yaw;
+  const effectiveTilt = cameraTilt ?? camera.tilt;
   const { Icon, idleMotion } = counterArt[player.token] || counterArt.ONE_APUS;
-  const azimuth = heading + (is3D ? camera.yaw : 0);
+  const azimuth = heading + (is3D ? effectiveYaw : 0);
   const radians = Math.PI / 180;
   // The tilted board compresses its vertical screen axis. Keep the fallback arrow on that path.
   const screenBearing = is3D
-    ? Math.atan2(Math.sin(azimuth * radians) * Math.cos(camera.tilt * radians), Math.cos(azimuth * radians)) / radians
+    ? Math.atan2(Math.sin(azimuth * radians) * Math.cos(effectiveTilt * radians), Math.cos(azimuth * radians)) / radians
     : heading;
   // CSS interpolates rotation matrices along the short arc, including north to east.
   const cos = Math.cos(screenBearing * radians);
@@ -131,7 +143,7 @@ export const Pawn3D: React.FC<Props> = ({
       {is3D
         ? <TokenModel
             token={player.token}
-            cameraOrbit={`${player.token === 'WOODLAND_SPRITE' ? azimuth - 90 : azimuth}deg ${camera.tilt}deg auto`}
+            cameraOrbit={`${player.token === 'WOODLAND_SPRITE' ? azimuth - 90 : azimuth}deg ${effectiveTilt}deg auto`}
             idle={idle}
             exposure={exposure}
           />
@@ -155,7 +167,7 @@ export const Pawn3D: React.FC<Props> = ({
           style={{ '--tag-bg': '#e1007a' } as React.CSSProperties}
           aria-hidden="true"
         >
-          {isVi ? 'BẠN' : 'YOU'}
+          {pick({ en: 'YOU', vi: 'BẠN', ko: '나', zh: '你' })}
         </span>
       ) : null}
       {children}

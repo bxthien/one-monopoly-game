@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getImportTruckReservation, type GameState } from '@one-monopoly/shared';
 import type { SubscribeBoard } from '../hooks/useSocket.js';
+import { useI18n } from '../i18n/I18nContext.js';
+import { localizeBotName } from '../i18n/helpers.js';
 import { paintPort, studioLight } from './ports/projection.js';
 import { buildYardShunter } from './yardShunterModel.js';
 import './truck-appointments.css';
@@ -42,6 +44,7 @@ function heldTrucks(state: GameState, tileId: number) {
 export function TruckAppointmentNotice({ state, tileId, is3D, subscribeBoard }: {
   state: GameState; tileId: number; is3D: boolean; subscribeBoard?: SubscribeBoard;
 }) {
+  const { lang, pick } = useI18n();
   const [arrivals, setArrivals] = useState<ReadonlySet<string>>(() => new Set());
   const latestState = useRef(state);
   useLayoutEffect(() => { latestState.current = state; }, [state]);
@@ -75,13 +78,24 @@ export function TruckAppointmentNotice({ state, tileId, is3D, subscribeBoard }: 
 
   const holds = heldTrucks(state, tileId);
   if (!holds.length) return null;
-  return <section className="truck-appointments" data-truck-appointments={tileId} aria-label="Xe nhận hàng đã giữ chỗ">
-    <h4>Xe nhận hàng đã giữ chỗ</h4>
+  const heading = pick({
+    en: 'Reserved pickup trucks',
+    vi: 'Xe nhận hàng đã giữ chỗ',
+    ko: '예약된 인수 트럭',
+    zh: '已预留提货卡车',
+  });
+  return <section className="truck-appointments" data-truck-appointments={tileId} aria-label={heading}>
+    <h4>{heading}</h4>
     <ul>{holds.map(hold => (
       <li key={hold.key} data-held-truck data-booking-id={hold.bookingId} data-player-id={hold.player.id}
         data-through-round={hold.throughRound} data-view={is3D ? 'tilted' : 'flat'} data-animate={arrivals.has(hold.key)}>
         <AppointmentLane is3D={is3D} />
-        <div><strong>{hold.player.name}</strong><small>Vận đơn #{hold.bookingId} · Giữ đến hết vòng {hold.throughRound}</small></div>
+        <div><strong>{localizeBotName(hold.player.name, lang)}</strong><small>{pick({
+          en: `Waybill #${hold.bookingId} · Held through round ${hold.throughRound}`,
+          vi: `Vận đơn #${hold.bookingId} · Giữ đến hết vòng ${hold.throughRound}`,
+          ko: `선하증권 #${hold.bookingId} · ${hold.throughRound}라운드 종료까지 유지`,
+          zh: `运单 #${hold.bookingId} · 保留至第 ${hold.throughRound} 轮结束`,
+        })}</small></div>
       </li>
     ))}</ul>
   </section>;

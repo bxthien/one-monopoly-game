@@ -7,7 +7,7 @@ describe('resolveMissionProgress', () => {
   const dummyMission1: SecretMissionCard = {
     id: 'MISSION-1',
     title: 'Hợp Đồng 1: Cầu Nối Việt Nam – Mỹ',
-    description: 'Sở hữu đồng thời Cảng Cái Mép (VNVUT), Cảng Los Angeles (USLAX) và Tuyến PS3.',
+    description: 'Sở hữu đồng thời Cảng Cái Mép (VNCMP), Cảng Los Angeles (USLAX) và Tuyến PS3.',
     reward: 400,
     isCompleted: false,
   };

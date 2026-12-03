@@ -53,7 +53,7 @@ Khi sở hữu trọn bộ màu của tuyến, tiền cước đất trống (ch
 
 | Tuyến (Màu) | Ô | Cảng biển | Mã | Giá Mua | Cước Cơ Bản | 1 Lô | 2 Lô | 3 Lô | 4 Lô | Siêu Tàu 24K | Phí Nâng Cấp |
 |---|:---:|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **Intra-Asia**<br>*(Nâu)* | 1<br>3 | Cát Lái (Sài Gòn)<br>Cái Mép (Vũng Tàu) | VNSGN<br>VNVUT | $60M<br>$60M | $2M<br>$4M | $10M<br>$20M | $30M<br>$60M | $90M<br>$180M | $160M<br>$320M | $250M<br>$450M | $50M/lô<br>$50M/lô |
+| **Intra-Asia**<br>*(Nâu)* | 1<br>3 | Cát Lái (Sài Gòn)<br>Cái Mép (Vũng Tàu) | VNSGN<br>VNCMP | $60M<br>$60M | $2M<br>$4M | $10M<br>$20M | $30M<br>$60M | $90M<br>$180M | $160M<br>$320M | $250M<br>$450M | $50M/lô<br>$50M/lô |
 | **Middle East**<br>*(Xanh biển)* | 5<br>7 | Laem Chabang<br>Jebel Ali (Dubai) | THLCH<br>AEJEA | $100M<br>$120M | $6M<br>$8M | $30M<br>$40M | $90M<br>$100M | $270M<br>$300M | $400M<br>$450M | $550M<br>$600M | $50M/lô<br>$50M/lô |
 | **Mediterranean**<br>*(Tím hồng)* | 9<br>11<br>12 | Piraeus<br>Genoa<br>Valencia | GRPIR<br>ITGOA<br>ESVLC | $140M<br>$140M<br>$160M | $10M<br>$10M<br>$12M | $50M<br>$50M<br>$60M | $150M<br>$150M<br>$180M | $450M<br>$450M<br>$500M | $625M<br>$625M<br>$700M | $750M<br>$750M<br>$900M | $100M/lô<br>$100M/lô<br>$100M/lô |
 | **North Europe**<br>*(Cam)* | 14<br>15 | Hamburg<br>Rotterdam | DEHAM<br>NLRTM | $180M<br>$200M | $14M<br>$16M | $70M<br>$80M | $200M<br>$220M | $550M<br>$600M | $750M<br>$800M | $950M<br>$1000M | $100M/lô<br>$100M/lô |
@@ -109,7 +109,7 @@ Mô phỏng chân thực nghiệp vụ liên minh hàng hải thực tế:
 
 ### 5.3. Thẻ Hợp Đồng Chiến Lược Premier Alliance (Secret Missions)
 Đầu ván đấu, mỗi thuyền trưởng được bốc bí mật **1 Hợp Đồng Chiến Lược**. Hoàn thành điều kiện sẽ mở khóa tiền mặt thưởng ngay lập tức:
-- **Hợp Đồng 1: Cầu Nối Việt Nam – Mỹ:** Sở hữu đồng thời Cảng Cái Mép (VNVUT), Los Angeles (USLAX) và Tuyến PS3 $\rightarrow$ **Thưởng ngay $400M**.
+- **Hợp Đồng 1: Cầu Nối Việt Nam – Mỹ:** Sở hữu đồng thời Cảng Cái Mép (VNCMP), Los Angeles (USLAX) và Tuyến PS3 $\rightarrow$ **Thưởng ngay $400M**.
 - **Hợp Đồng 2: Di Sản Nhật – Hàn:** Sở hữu Tokyo Hub (JPTYO), Busan (KRPUS) và 1 Siêu tàu ONE Innovation (Mức 5) $\rightarrow$ **Thưởng ngay $500M**.
 - **Hợp Đồng 3: Tiên Phong Số & Xanh:** Sở hữu cả ONE QUOTE, ONE Eco Calculator và có ít nhất 1 Huy hiệu Tàu Nhiên Liệu Xanh $\rightarrow$ **Thưởng ngay $350M**.
 - **Hợp Đồng 4: Vua Tuyến Huyết Mạch:** Sở hữu ít nhất 3 trong 4 Tuyến Dịch Vụ (VSS, MD2, FE2, PS3) $\rightarrow$ **Thưởng ngay $450M**.

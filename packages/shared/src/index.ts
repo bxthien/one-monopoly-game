@@ -23,3 +23,4 @@ export { FREIGHT_TENDER_MIN_BID, FREIGHT_TENDER_MAX_BID, getTenderBonus } from '
 export { REEFER_ON_TIME_BONUS, getReeferBonus, hasReeferSlot, isReeferPort } from './reefer.js';
 export { getVoyagePayment } from './voyageLog.js';
 export { BACKHAUL_BONUS, getAcceptBackhaulAction } from './backhaul.js';
+export * from './reactions.js';

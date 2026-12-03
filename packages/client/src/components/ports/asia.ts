@@ -148,6 +148,6 @@ function busan() {
 }
 
 export const asiaPorts: Record<string, PortModel> = {
-  SGSIN: singapore(), VNSGN: catLai(), VNVUT: caiMep(),
+  SGSIN: singapore(), VNSGN: catLai(), VNCMP: caiMep(),
   THLCH: laemChabang(), AEJEA: jebelAli(), KRPUS: busan(),
 };

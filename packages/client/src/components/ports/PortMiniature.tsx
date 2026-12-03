@@ -2,7 +2,9 @@ import { memo, useEffect, useRef, useState, type KeyboardEvent, type PointerEven
 import { RotateCcw, RotateCw, Scan } from 'lucide-react';
 import type { PortModel } from './geometry.js';
 import { portModels } from './portModels.js';
+import { localizePort, portGuide } from './portGuide.js';
 import { paintPort, PORT_HOME_ANGLE, PORT_HOME_ELEVATION, studioLight, type PortLight } from './projection.js';
+import { useI18n } from '../../i18n/I18nContext.js';
 import './port-miniature.css';
 
 interface PortMiniatureProps {
@@ -97,8 +99,20 @@ const step = Math.PI / 9;
 const home = { yaw: PORT_HOME_ANGLE, elevation: PORT_HOME_ELEVATION };
 
 function PortInspector({ code, model }: { code: string; model: PortModel }) {
+  const { lang, pick } = useI18n();
   const [pose, setPose] = useState(home);
   const drag = useRef<{ id: number; x: number; y: number; yaw: number; elevation: number } | null>(null);
+  const guide = portGuide[code];
+  const captionLabel = lang === 'vi'
+    ? model.label
+    : guide
+      ? pick({
+          en: `${localizePort(guide, lang).name} 3D Port Miniature`,
+          vi: model.label,
+          ko: `${localizePort(guide, lang).name} 3D 항만 미니어처`,
+          zh: `${localizePort(guide, lang).name} 3D 港口微缩模型`,
+        })
+      : model.label;
   const rotate = (dx: number, dy = 0) => setPose(previous => ({
     yaw: previous.yaw + dx,
     elevation: Math.max(.14, Math.min(1.22, previous.elevation + dy)),
@@ -128,17 +142,31 @@ function PortInspector({ code, model }: { code: string; model: PortModel }) {
   return (
     <figure className="port-miniature port-miniature-detail" data-port-code={code} data-port-variant="detail">
       <div className="port-miniature-stage" tabIndex={0} role="group" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
-        aria-label={`Xoay mô hình ${model.label} bằng các phím mũi tên`}
+        aria-label={pick({
+          en: `Rotate ${captionLabel} using arrow keys`,
+          vi: `Xoay mô hình ${model.label} bằng các phím mũi tên`,
+          ko: `화살표 키로 ${captionLabel} 회전`,
+          zh: `使用方向键旋转${captionLabel}`,
+        })}
         onKeyDown={keydown} onPointerDown={start} onPointerMove={move}
         onLostPointerCapture={() => { drag.current = null; }}>
         <PortCanvas model={model} {...pose} detail />
       </div>
       <figcaption className="port-miniature-caption">
-        <span>{model.label}</span>
+        <span>{captionLabel}</span>
         <span className="port-miniature-controls">
-          <button type="button" aria-label="Xoay mô hình sang trái" title="Xoay trái" onClick={() => rotate(-step)}><RotateCcw /></button>
-          <button type="button" aria-label="Đặt lại góc nhìn" title="Góc nhìn ban đầu" onClick={() => setPose(home)}><Scan /></button>
-          <button type="button" aria-label="Xoay mô hình sang phải" title="Xoay phải" onClick={() => rotate(step)}><RotateCw /></button>
+          <button type="button"
+            aria-label={pick({ en: 'Rotate model left', vi: 'Xoay mô hình sang trái', ko: '모델 왼쪽 회전', zh: '向左旋转模型' })}
+            title={pick({ en: 'Rotate left', vi: 'Xoay trái', ko: '왼쪽 회전', zh: '向左旋转' })}
+            onClick={() => rotate(-step)}><RotateCcw /></button>
+          <button type="button"
+            aria-label={pick({ en: 'Reset view', vi: 'Đặt lại góc nhìn', ko: '시점 초기화', zh: '重置视角' })}
+            title={pick({ en: 'Default view', vi: 'Góc nhìn ban đầu', ko: '기본 시점', zh: '默认视角' })}
+            onClick={() => setPose(home)}><Scan /></button>
+          <button type="button"
+            aria-label={pick({ en: 'Rotate model right', vi: 'Xoay mô hình sang phải', ko: '모델 오른쪽 회전', zh: '向右旋转模型' })}
+            title={pick({ en: 'Rotate right', vi: 'Xoay phải', ko: '오른쪽 회전', zh: '向右旋转' })}
+            onClick={() => rotate(step)}><RotateCw /></button>
         </span>
       </figcaption>
     </figure>
