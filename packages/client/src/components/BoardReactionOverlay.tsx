@@ -4,6 +4,7 @@ import { QUICK_CHAT_PRESETS, type QuickChatEvent, type ReactionEvent } from '../
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { soundEngine } from '../utils/soundEngine.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizeBotName } from '../i18n/helpers.js';
 import './board-reactions.css';
 
 interface Props {
@@ -26,7 +27,6 @@ const SPARK_VECTORS: ReadonlyArray<{ dx: number; dy: number; alt?: boolean }> = 
 
 export const BoardReactionOverlay: React.FC<Props> = ({ reactions, quickChats = [], players, myPlayerId }) => {
   const { lang } = useI18n();
-  const isVi = lang === 'vi';
   const seenIdsRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
@@ -121,8 +121,8 @@ export const BoardReactionOverlay: React.FC<Props> = ({ reactions, quickChats = 
                 className="board-quick-chat-bubble"
                 style={{ '--rx-color': color } as React.CSSProperties}
               >
-                <span className="board-quick-chat-sender">{senderName}</span>
-                <span className="board-quick-chat-text">{isVi ? preset.vi : preset.en}</span>
+                <span className="board-quick-chat-sender">{localizeBotName(senderName, lang)}</span>
+                <span className="board-quick-chat-text">{preset[lang]}</span>
               </div>
             );
           })}

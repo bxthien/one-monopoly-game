@@ -4,6 +4,8 @@ import { Container, Fuel, Sailboat, Ship, Snowflake, Sparkles, TrainFront, Truck
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { TokenModel } from './TokenModel.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizeBotName } from '../i18n/helpers.js';
+import { getTokenLocalized } from './TokenBadge.js';
 import './board-shadows.css';
 import './pawn-locator.css';
 
@@ -45,8 +47,6 @@ const counterArt = {
   WOODLAND_SPRITE: { Icon: Sparkles, idleMotion: 'hull' },
 };
 
-const compassPoints: Record<number, string> = { 0: 'đông', 90: 'nam', 180: 'tây', 270: 'bắc' };
-
 export const Pawn3D: React.FC<Props> = ({
   player,
   is3D,
@@ -60,8 +60,7 @@ export const Pawn3D: React.FC<Props> = ({
   exposure,
   children,
 }) => {
-  const { lang } = useI18n();
-  const isVi = lang === 'vi';
+  const { lang, locale, pick } = useI18n();
   const pawnRef = useRef<HTMLSpanElement>(null);
   const [camera, setCamera] = useState({ yaw: 0, tilt: 0 });
 
@@ -82,8 +81,15 @@ export const Pawn3D: React.FC<Props> = ({
   }, [is3D]);
 
   const cfg = TOKEN_CONFIG[player.token] || TOKEN_CONFIG.ONE_APUS;
-  const direction = compassPoints[heading] ?? `${heading}°`;
-  const label = `${player.name} (${cfg.label}), hướng ${direction}`;
+  const tokenLoc = getTokenLocalized(player.token, lang);
+  const direction = locale.compass[String(heading) as '0' | '90' | '180' | '270'] ?? `${heading}°`;
+  const playerName = localizeBotName(player.name, lang);
+  const label = pick({
+    en: `${playerName} (${tokenLoc.label}), heading ${direction}`,
+    vi: `${playerName} (${tokenLoc.label}), hướng ${direction}`,
+    ko: `${playerName} (${tokenLoc.label}), 방향 ${direction}`,
+    zh: `${playerName}（${tokenLoc.label}），朝向${direction}`,
+  });
   const columns = Math.min(stackSize, 2);
   const row = Math.floor(stackIndex / columns);
   const rowLength = Math.min(columns, stackSize - row * columns);
@@ -155,7 +161,7 @@ export const Pawn3D: React.FC<Props> = ({
           style={{ '--tag-bg': '#e1007a' } as React.CSSProperties}
           aria-hidden="true"
         >
-          {isVi ? 'BẠN' : 'YOU'}
+          {pick({ en: 'YOU', vi: 'BẠN', ko: '나', zh: '你' })}
         </span>
       ) : null}
       {children}

@@ -1,4 +1,6 @@
 import { useId } from 'react';
+import { useI18n } from '../i18n/I18nContext.js';
+import { pickText, type Language } from '../i18n/translations.js';
 import './street-turn-scene.css';
 
 function Wheel({ x, y, radius = 4 }: { x: number; y: number; radius?: number }) {
@@ -9,7 +11,7 @@ function Wheel({ x, y, radius = 4 }: { x: number; y: number; radius?: number }) 
   </g>;
 }
 
-function Exporter({ tilted }: { tilted: boolean }) {
+function Exporter({ tilted, lang }: { tilted: boolean; lang: Language }) {
   return <g>
     <path d="M212 31V19l23-12v11l24-12v11l25-12v11l24-12v12l14-1v53H212z" fill="#b75e49" />
     {tilted && <path d="m212 19 23-12 7-4v12l24-12v11l25-12v11l24-12v12l12-2v51l-5 6V15l-14 1V4l-24 12V5l-25 12V6l-24 12V7z" fill="#db9571" />}
@@ -24,11 +26,11 @@ function Exporter({ tilted }: { tilted: boolean }) {
     <path d="M246 55l3-2m-3 9 3-2m63-5 3-2m-3 9 3-2" stroke="#56615a" strokeWidth="2.2" />
     <path d="M287 55h12v13h-12zm13 5h7v8h-7z" fill="#b8864f" />
     <path d="M291 55v13m10-8v8" stroke="#d9bd80" strokeWidth="2" />
-    <text x="277" y="27" textAnchor="middle" fill="#fff5d8">KHO XUẤT</text>
+    <text x="277" y="27" textAnchor="middle" fill="#fff5d8">{pickText(lang, { en: 'EXPORTER', vi: 'KHO XUẤT', ko: '수출 창고', zh: '出口仓' })}</text>
   </g>;
 }
 
-function ExportTruck({ tilted }: { tilted: boolean }) {
+function ExportTruck({ tilted, lang }: { tilted: boolean; lang: Language }) {
   return <g data-street-truck="">
     <ellipse cx="143" cy="76" rx="60" ry={tilted ? 3.5 : 1.5} fill="#63776e" opacity=".4" />
     <path d="M83 65h29l4 3h79v4h-84l-5-2H82z" fill="#334b51" />
@@ -62,7 +64,7 @@ function ExportTruck({ tilted }: { tilted: boolean }) {
       </g>
       <g data-street-seal="">
         <rect x="149" y="48" width="27" height="12" rx="1.5" fill="#fff1cc" stroke="#874456" />
-        <text x="162.5" y="56.3" textAnchor="middle" fill="#65394a">XUẤT</text>
+        <text x="162.5" y="56.3" textAnchor="middle" fill="#65394a">{pickText(lang, { en: 'EXP', vi: 'XUẤT', ko: '수출', zh: '出口' })}</text>
         <path d={tilted ? 'M187 52h4v4h-4z' : 'M184 52h5v4h-5z'} fill="#f9cc54" />
       </g>
     </g>
@@ -93,10 +95,16 @@ function Forklift({ tilted }: { tilted: boolean }) {
 }
 
 export function StreetTurnScene({ is3D, animate }: { is3D: boolean; animate: boolean }) {
+  const { lang, pick } = useI18n();
   const title = useId();
   return <figure className="street-turn-scene" data-street-scene="" data-view={is3D ? 'tilted' : 'flat'} data-animate={animate}>
     <svg viewBox="0 0 328 82" aria-labelledby={title} role="img" focusable="false">
-      <title id={title}>Xe đưa vỏ vừa dỡ hàng đến kho xuất. Xe nâng xếp hàng mới vào cùng vỏ, rồi kho niêm phong container.</title>
+      <title id={title}>{pick({
+        en: 'The truck brings the freshly unloaded empty container to the export warehouse. A forklift loads new cargo into the same box, then the warehouse seals the container.',
+        vi: 'Xe đưa vỏ vừa dỡ hàng đến kho xuất. Xe nâng xếp hàng mới vào cùng vỏ, rồi kho niêm phong container.',
+        ko: '트럭이 막 하역한 공컨테이너를 수출 창고로 운반합니다. 지게차가 같은 컨테이너에 새 화물을 싣고 창고에서 봉인합니다.',
+        zh: '卡车将刚卸完货的空箱运至出口仓库。叉车将新货装入同一个箱子，随后仓库加封集装箱。',
+      })}</title>
       <path fill="#e5ede1" d="M0 0h328v82H0z" />
       <path fill="#ccd9c8" d="M0 40h13v-6h17v5h15v-9h10v10h17v-5h10v5h32v-5h18v5h14v-3h19v5h34v23H0z" />
       <path d="M0 36 17 24h38l11 9v32H0z" fill="#b2c4af" />
@@ -105,10 +113,14 @@ export function StreetTurnScene({ is3D, animate }: { is3D: boolean; animate: boo
       <path d="M14 41h22m-22 4h22m-22 4h22" stroke="#a9b6a1" strokeWidth="2" />
       <path d={is3D ? 'M0 64 22 57h306v25H0z' : 'M0 63h328v19H0z'} fill="#c6cebb" />
       <path d="M0 77h328m-325-3h10m13 0h10m15 0h10m14 0h11" stroke="#f1ebd2" fill="none" strokeWidth="1.4" />
-      <Exporter tilted={is3D} />
+      <Exporter tilted={is3D} lang={lang} />
       <Forklift tilted={is3D} />
-      <ExportTruck tilted={is3D} />
+      <ExportTruck tilted={is3D} lang={lang} />
     </svg>
-    <figcaption><span>Xe chuyển vỏ nhập</span><span aria-hidden="true">→</span><strong>Kho đóng hàng xuất</strong></figcaption>
+    <figcaption>
+      <span>{pick({ en: 'Import empty truck', vi: 'Xe chuyển vỏ nhập', ko: '수입 공컨테이너 운송', zh: '进口空箱转运' })}</span>
+      <span aria-hidden="true">→</span>
+      <strong>{pick({ en: 'Export stuffing warehouse', vi: 'Kho đóng hàng xuất', ko: '수출 적입 창고', zh: '出口装箱仓库' })}</strong>
+    </figcaption>
   </figure>;
 }

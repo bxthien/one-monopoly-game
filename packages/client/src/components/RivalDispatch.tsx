@@ -5,7 +5,9 @@ import {
 } from '@one-monopoly/shared';
 import type { SubscribeBoard } from '../hooks/useSocket.js';
 import { useI18n } from '../i18n/I18nContext.js';
-import { portGuide } from './ports/portGuide.js';
+import { pickText, type Language } from '../i18n/translations.js';
+import { localizeBotName, localizeFreightRival } from '../i18n/helpers.js';
+import { localizePort, portGuide } from './ports/portGuide.js';
 import './rival-dispatch.css';
 
 type Service = 'laden' | 'empty' | 'reefer';
@@ -18,42 +20,77 @@ interface Report {
   service?: Service;
   payment?: number;
 }
-const serviceNames = { laden: 'hàng xuất', empty: 'vỏ rỗng', reefer: 'hàng lạnh' };
+const serviceName = (service: Service, lang: Language) => {
+  if (service === 'empty') return pickText(lang, { en: 'empty container', vi: 'vỏ rỗng', ko: '공컨테이너', zh: '空箱' });
+  if (service === 'reefer') return pickText(lang, { en: 'reefer cargo', vi: 'hàng lạnh', ko: '냉동 화물', zh: '冷箱货物' });
+  return pickText(lang, { en: 'export cargo', vi: 'hàng xuất', ko: '수출 화물', zh: '出口货物' });
+};
 const miles = new Intl.NumberFormat('vi-VN');
 const serviceOf = (booking: CargoBooking): Service => booking.reeferDueRound !== undefined ? 'reefer' : booking.kind;
-const port = (id: number) => portGuide[BOARD_TILES[id].code].name;
+const portName = (id: number, lang: Language) => localizePort(portGuide[BOARD_TILES[id].code], lang).name;
 
-function bookingReport(booking: CargoBooking, berth?: number): Report {
+function bookingReport(booking: CargoBooking, lang: Language, berth?: number): Report {
   const service = serviceOf(booking);
-  const deadline = booking.reeferDueRound === undefined ? '' : ` · hạn vòng ${booking.reeferDueRound}`;
+  const svc = serviceName(service, lang);
+  const deadline = booking.reeferDueRound === undefined
+    ? ''
+    : pickText(lang, {
+        en: ` · due Round ${booking.reeferDueRound}`,
+        vi: ` · hạn vòng ${booking.reeferDueRound}`,
+        ko: ` · ${booking.reeferDueRound}라운드 기한`,
+        zh: ` · 第 ${booking.reeferDueRound} 回合截止`,
+      });
   return {
     operation: berth === undefined ? 'loaded' : 'aboard', service,
-    action: berth === undefined ? `Đã xếp ${serviceNames[service]}${deadline}`
-      : `Đang chở ${serviceNames[service]} tại ${port(berth)}${deadline}`,
+    action: berth === undefined
+      ? pickText(lang, { en: `Loaded ${svc}${deadline}`, vi: `Đã xếp ${svc}${deadline}`, ko: `${svc} 선적 완료${deadline}`, zh: `已装载${svc}${deadline}` })
+      : pickText(lang, {
+          en: `Carrying ${svc} at ${portName(berth, lang)}${deadline}`,
+          vi: `Đang chở ${svc} tại ${portName(berth, lang)}${deadline}`,
+          ko: `${portName(berth, lang)}에서 ${svc} 적재 중${deadline}`,
+          zh: `在 ${portName(berth, lang)} 载有${svc}${deadline}`,
+        }),
     from: booking.originTileId, to: booking.destinationTileId,
   };
 }
 
-function deliveryReport(delivery: DeliveryReceipt, historical: boolean): Report {
+function deliveryReport(delivery: DeliveryReceipt, historical: boolean, lang: Language): Report {
   const service = serviceOf(delivery);
-  const label = historical ? 'Lô đã giao gần nhất ·' : 'Đã giao';
-  return { operation: 'delivered', service, payment: getVoyagePayment(delivery),
-    action: `${label} ${serviceNames[service]}${delivery.streetTurn ? ' · thêm 1 lô xuất tại bến' : ''}`,
-    from: delivery.originTileId, to: delivery.tileId };
+  const svc = serviceName(service, lang);
+  const st = delivery.streetTurn
+    ? pickText(lang, { en: ' · +1 export lot at berth', vi: ' · thêm 1 lô xuất tại bến', ko: ' · 선석 수출 +1로트', zh: ' · 泊位新增 +1 出口货' })
+    : '';
+  return {
+    operation: 'delivered', service, payment: getVoyagePayment(delivery),
+    action: historical
+      ? pickText(lang, { en: `Latest delivery · ${svc}${st}`, vi: `Lô đã giao gần nhất · ${svc}${st}`, ko: `최근 배송 · ${svc}${st}`, zh: `最近交付 · ${svc}${st}` })
+      : pickText(lang, { en: `Delivered ${svc}${st}`, vi: `Đã giao ${svc}${st}`, ko: `${svc} 배송 완료${st}`, zh: `已交付${svc}${st}` }),
+    from: delivery.originTileId, to: delivery.tileId,
+  };
 }
 
-function reportFor(event: GameEvent, rival: Player): Report | null {
+function reportFor(event: GameEvent, rival: Player, lang: Language): Report | null {
   if (!('playerId' in event) || event.playerId !== rival.id) return null;
   switch (event.type) {
-    case 'CARGO_LOADED': return bookingReport(event);
-    case 'CARGO_UNLOADED': return deliveryReport(event, false);
-    case 'CARGO_DESTINATION_CHANGED': return { operation: 'redirected', service: serviceOf(event),
-      action: 'Đã đổi cảng đích của vận đơn', from: event.previousDestinationTileId, to: event.destinationTileId };
+    case 'CARGO_LOADED': return bookingReport(event, lang);
+    case 'CARGO_UNLOADED': return deliveryReport(event, false, lang);
+    case 'CARGO_DESTINATION_CHANGED': return {
+      operation: 'redirected', service: serviceOf(event),
+      action: pickText(lang, { en: 'Diverted waybill destination', vi: 'Đã đổi cảng đích của vận đơn', ko: '운송장 목적항 변경', zh: '已更改运单目的港' }),
+      from: event.previousDestinationTileId, to: event.destinationTileId,
+    };
     case 'SHIP_STEPPED': {
       const distance = getFreightQuote(event.from, event.to)?.distanceNm;
-      const leg = distance === undefined ? '' : ` · ${miles.format(distance)} hải lý`;
-      return { operation: event.feeder ? 'feeder' : 'sail', service: rival.cargo && serviceOf(rival.cargo),
-        action: (event.feeder ? 'Đã dùng chuyến nối cảng' : 'Đã cập cảng') + leg, from: event.from, to: event.to };
+      const nm = distance === undefined
+        ? ''
+        : ` · ${lang === 'vi' ? miles.format(distance) : distance.toLocaleString('en-US')} ${pickText(lang, { en: 'nm', vi: 'hải lý', ko: '해리', zh: '海里' })}`;
+      return {
+        operation: event.feeder ? 'feeder' : 'sail', service: rival.cargo && serviceOf(rival.cargo),
+        action: (event.feeder
+          ? pickText(lang, { en: 'Took feeder connection', vi: 'Đã dùng chuyến nối cảng', ko: '피더 노선 이용', zh: '已乘坐支线驳船' })
+          : pickText(lang, { en: 'Arrived at port', vi: 'Đã cập cảng', ko: '입항 완료', zh: '已抵达港口' })) + nm,
+        from: event.from, to: event.to,
+      };
     }
     default: return null;
   }
@@ -81,6 +118,7 @@ function RivalVoyage({ report }: { report: Report }) {
 function DispatchCard({ rival, style, subscribeBoard, onInspectPort }: {
   rival: Player; style: FreightRivalStyle; subscribeBoard: SubscribeBoard; onInspectPort: (tileId: number) => void;
 }) {
+  const { lang, pick } = useI18n();
   const [live, setLive] = useState<{ report: Report; revision: number; animate: boolean } | null>(null);
   useLayoutEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -92,7 +130,7 @@ function DispatchCard({ rival, style, subscribeBoard, onInspectPort }: {
       const actor = next.players.find(player => player.id === rival.id);
       if (!events || document.hidden || !actor) { setLive(null); return; }
       for (let i = events.length - 1; i >= 0; i--) {
-        const report = reportFor(events[i], actor);
+        const report = reportFor(events[i], actor, lang);
         if (!report) continue;
         const travel = report.operation === 'feeder' || report.operation === 'sail' || report.operation === 'delivered';
         setLive({ report, revision: next.cargoRevision ?? 0, animate: travel && !preference.matches });
@@ -102,22 +140,29 @@ function DispatchCard({ rival, style, subscribeBoard, onInspectPort }: {
     preference.addEventListener('change', settle);
     document.addEventListener('visibilitychange', settle);
     return () => { stop(); preference.removeEventListener('change', settle); document.removeEventListener('visibilitychange', settle); };
-  }, [rival.id, subscribeBoard]);
+  }, [rival.id, subscribeBoard, lang]);
 
-  const profile = FREIGHT_RIVALS[style];
-  const report: Report = live?.report ?? (rival.cargo ? bookingReport(rival.cargo, rival.position) : rival.lastDelivery
-    ? deliveryReport(rival.lastDelivery, true)
+  const profile = localizeFreightRival(style, lang);
+  const rivalName = localizeBotName(rival.name, lang);
+  const report: Report = live?.report ?? (rival.cargo ? bookingReport(rival.cargo, lang, rival.position) : rival.lastDelivery
+    ? deliveryReport(rival.lastDelivery, true, lang)
     : { operation: 'berthed', action: profile.description, to: rival.position });
+  const toName = portName(report.to, lang);
   const destination = <button type="button" className="rival-port" data-rival-port={report.to}
-    aria-label={`Xem cảng ${port(report.to)}`} aria-haspopup="dialog" onClick={() => onInspectPort(report.to)}>{port(report.to)}</button>;
-  const { lang } = useI18n();
-  const isVi = lang === 'vi';
+    aria-label={pick({ en: `Inspect ${toName}`, vi: `Xem cảng ${toName}`, ko: `${toName} 항구 보기`, zh: `查看${toName}港` })}
+    aria-haspopup="dialog" onClick={() => onInspectPort(report.to)}>{toName}</button>;
   return <section className="rival-dispatch" data-rival-dispatch data-style={style} data-operation={report.operation}
-    data-animate={live?.animate ?? false} aria-label={isVi ? `Điều vận của đối thủ ${rival.name}` : `Dispatch of rival ${rival.name}`}>
+    data-animate={live?.animate ?? false}
+    aria-label={pick({ en: `Dispatch of rival ${rivalName}`, vi: `Điều vận của đối thủ ${rivalName}`, ko: `경쟁자 ${rivalName} 배선`, zh: `对手 ${rivalName} 调度动态` })}>
     <div className="rival-dispatch-info" aria-live="polite" aria-atomic="true">
-      <h2 title={rival.name}><span aria-hidden="true">{profile.emoji}</span> {isVi ? 'Đối thủ' : 'Rival'} · {profile.shortName}</h2>
+      <h2 title={rivalName}><span aria-hidden="true">{profile.emoji}</span> {pick({ en: 'Rival', vi: 'Đối thủ', ko: '경쟁자', zh: '对手' })} · {profile.shortName}</h2>
       <p><strong>{report.action}</strong>{report.payment !== undefined && <b className="rival-payment">+${report.payment}M</b>}</p>
-      <small>{report.from !== undefined ? <>{port(report.from)} <span aria-hidden="true">→</span><span className="sr-only"> {isVi ? 'đến ' : 'to '}</span></> : (isVi ? 'Đang neo tại ' : 'Anchored at ')} {destination}</small>
+      <small>
+        {report.from !== undefined
+          ? <>{portName(report.from, lang)} <span aria-hidden="true">→</span><span className="sr-only"> {pick({ en: 'to ', vi: 'đến ', ko: '→ ', zh: '至 ' })}</span></>
+          : pick({ en: 'Anchored at ', vi: 'Đang neo tại ', ko: '정박 중: ', zh: '停泊于 ' })}
+        {' '}{destination}
+      </small>
     </div>
     <RivalVoyage key={live?.revision ?? 'snapshot'} report={report} />
   </section>;

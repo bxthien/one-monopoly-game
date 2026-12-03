@@ -1,7 +1,20 @@
+import { useI18n } from '../i18n/I18nContext.js';
+
 export function TenderWithdrawalReceipt({ port, is3D }: { port: string; is3D: boolean }) {
+  const { pick } = useI18n();
   return <div className="tender-withdrawal" data-tender-withdrawn role="status">
-    <strong>Đã rút báo giá tại {port}</strong>
-    <span>Bạn có thể báo giá lại trước khi kết thúc lượt.</span>
+    <strong>{pick({
+      en: `Bid withdrawn at ${port}`,
+      vi: `Đã rút báo giá tại ${port}`,
+      ko: `${port} 입찰 철회됨`,
+      zh: `已撤回${port}的报价`,
+    })}</strong>
+    <span>{pick({
+      en: 'You can submit a new bid before ending your turn.',
+      vi: 'Bạn có thể báo giá lại trước khi kết thúc lượt.',
+      ko: '턴을 마치기 전에 다시 입찰할 수 있습니다.',
+      zh: '你可以在结束回合前重新报价。',
+    })}</span>
     <svg className="tender-withdrawal-scene" viewBox="0 0 246 58" data-view={is3D ? 'tilted' : 'flat'} aria-hidden="true">
       <path d="M0 46h246v12H0z" fill="#d7dac6" />
       <path d="M0 46h246" stroke="#a9b8a9" />

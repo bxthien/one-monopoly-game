@@ -1,13 +1,23 @@
 import type { CSSProperties } from 'react';
 import { BOARD_TILES, getVoyagePayment, type DeliveryReceipt, type GameEvent } from '@one-monopoly/shared';
-import { portGuide } from './ports/portGuide.js';
+import { localizePort, portGuide } from './ports/portGuide.js';
+import { useI18n } from '../i18n/I18nContext.js';
+import { pickText, type Language } from '../i18n/translations.js';
+import { localizeBotName } from '../i18n/helpers.js';
 import { StreetTurnScene } from './StreetTurnScene.js';
 import { WaybillAmendment } from './WaybillAmendment.js';
 import './port-delivery-slip.css';
 
 type Loading = Extract<GameEvent, { type: 'CARGO_LOADED' }>;
 type Service = 'laden' | 'empty' | 'reefer';
-const serviceNames: Record<Service, string> = { laden: 'Hàng xuất', empty: 'Vỏ rỗng', reefer: 'Hàng lạnh' };
+
+function serviceName(service: Service, lang: Language) {
+  switch (service) {
+    case 'laden': return pickText(lang, { en: 'Export Cargo', vi: 'Hàng xuất', ko: '수출 화물', zh: '出口货' });
+    case 'empty': return pickText(lang, { en: 'Empty Container', vi: 'Vỏ rỗng', ko: '공컨테이너', zh: '空箱' });
+    case 'reefer': return pickText(lang, { en: 'Reefer Cargo', vi: 'Hàng lạnh', ko: '냉동 화물', zh: '冷链货' });
+  }
+}
 
 function FreightBox({ service, depth }: { service: Service; depth: number }) {
   // The world-space depth projects to the right and upwards in the tilted view.
@@ -26,6 +36,7 @@ function FreightBox({ service, depth }: { service: Service; depth: number }) {
 }
 
 function HandoffScene({ service, is3D, loading = false }: { service: Service; is3D: boolean; loading?: boolean }) {
+  const { pick } = useI18n();
   const yard = service === 'empty';
   const depth = is3D ? 6 : 0;
   // The lower box in the yard sits three units higher than the receiving truck's chassis.
@@ -78,26 +89,47 @@ function HandoffScene({ service, is3D, loading = false }: { service: Service; is
       <g className={loading ? 'quay-loaded-box' : 'quay-discharged-box'} data-quay-load><FreightBox service={service} depth={depth} /></g>
     </svg>
     <figcaption aria-hidden={loading || undefined}>
-      <span>Trên tàu</span><span>Cẩu bờ</span><span>{yard ? 'Bãi vỏ rỗng' : loading ? 'Xe chở hàng xuất' : 'Xe nhận hàng'}</span>
+      <span>{pick({ en: 'Vessel', vi: 'Trên tàu', ko: '선박', zh: '船上' })}</span><span>{pick({ en: 'Quay crane', vi: 'Cẩu bờ', ko: '안벽 크레인', zh: '岸桥' })}</span><span>{yard
+        ? pick({ en: 'Empty yard', vi: 'Bãi vỏ rỗng', ko: '공컨 야드', zh: '空箱堆场' })
+        : loading
+          ? pick({ en: 'Export truck', vi: 'Xe chở hàng xuất', ko: '수출 트럭', zh: '出口货车' })
+          : pick({ en: 'Import truck', vi: 'Xe nhận hàng', ko: '인수 트럭', zh: '收货卡车' })}</span>
     </figcaption>
-    {loading && <span className="sr-only">{yard ? 'Cẩu bờ đã xếp vỏ rỗng từ bãi lên tàu.' : 'Cẩu bờ đã xếp container từ xe chở hàng xuất lên tàu.'}</span>}
+    {loading && <span className="sr-only">{yard
+      ? pick({
+          en: 'The quay crane loaded an empty container from the yard onto the vessel.',
+          vi: 'Cẩu bờ đã xếp vỏ rỗng từ bãi lên tàu.',
+          ko: '안벽 크레인이 야드의 공컨테이너를 선박에 선적했습니다.',
+          zh: '岸桥已将堆场空箱吊装上船。',
+        })
+      : pick({
+          en: 'The quay crane loaded a container from the export truck onto the vessel.',
+          vi: 'Cẩu bờ đã xếp container từ xe chở hàng xuất lên tàu.',
+          ko: '안벽 크레인이 수출 트럭의 컨테이너를 선박에 선적했습니다.',
+          zh: '岸桥已将出口货车上的集装箱吊装上船。',
+        })}</span>}
   </figure>;
 }
 
 export function PortLoadingSlip({ event, captainName, is3D, animate = true }: {
   event: Loading; captainName: string; is3D: boolean; animate?: boolean;
 }) {
+  const { lang, pick } = useI18n();
   const origin = portGuide[BOARD_TILES[event.originTileId].code];
   const destination = portGuide[BOARD_TILES[event.destinationTileId].code];
+  const originName = localizePort(origin, lang).name;
+  const destinationName = localizePort(destination, lang).name;
+  const displayCaptain = localizeBotName(captainName, lang);
   const service: Service = event.reeferDueRound !== undefined ? 'reefer' : event.kind;
+  const slipLabel = pick({ en: 'Loading slip', vi: 'Phiếu xếp hàng', ko: '선적 전표', zh: '装船单' });
   return <section className="port-delivery-slip port-loading-slip" data-terminal-load-slip data-booking-id={event.bookingId} tabIndex={-1}
     data-origin-port={origin.code} data-booked-port={destination.code} data-cargo-service={service}
-    data-view={is3D ? 'tilted' : 'flat'} data-animate={animate} aria-label="Phiếu xếp hàng" role="status">
-    <div className="quay-receipt-heading"><h4>Phiếu xếp hàng <small>#{event.bookingId}</small></h4>
-      <b className="quay-aboard">Đã lên tàu</b>
+    data-view={is3D ? 'tilted' : 'flat'} data-animate={animate} aria-label={slipLabel} role="status">
+    <div className="quay-receipt-heading"><h4>{slipLabel} <small>#{event.bookingId}</small></h4>
+      <b className="quay-aboard">{pick({ en: 'Loaded', vi: 'Đã lên tàu', ko: '선적 완료', zh: '已装船' })}</b>
     </div>
-    <p className="quay-receipt-route">{origin.name} <span aria-hidden="true">→</span><span className="sr-only">đến</span> {destination.name}
-      <small>{serviceNames[service]} · {captainName}</small>
+    <p className="quay-receipt-route">{originName} <span aria-hidden="true">→</span><span className="sr-only">{pick({ en: 'to', vi: 'đến', ko: '도착', zh: '至' })}</span> {destinationName}
+      <small>{serviceName(service, lang)} · {displayCaptain}</small>
     </p>
     <HandoffScene service={service} is3D={is3D} loading />
   </section>;
@@ -106,29 +138,44 @@ export function PortLoadingSlip({ event, captainName, is3D, animate = true }: {
 export function PortDeliverySlip({ event, captainName, is3D, animate = true }: {
   event: DeliveryReceipt; captainName: string; is3D: boolean; animate?: boolean;
 }) {
+  const { lang, pick } = useI18n();
   const origin = portGuide[BOARD_TILES[event.originTileId].code];
   const port = portGuide[BOARD_TILES[event.tileId].code];
+  const originName = localizePort(origin, lang).name;
+  const portName = localizePort(port, lang).name;
+  const displayCaptain = localizeBotName(captainName, lang);
   const service: Service = event.reeferDueRound !== undefined ? 'reefer' : event.kind;
   const payment = getVoyagePayment(event);
+  const slipLabel = pick({ en: 'Delivery receipt', vi: 'Phiếu giao nhận', ko: '인도 영수증', zh: '交接回单' });
   return <section className="port-delivery-slip" data-terminal-receipt data-booking-id={event.bookingId} tabIndex={-1}
     data-origin-port={origin.code} data-discharge-port={port.code} data-cargo-service={service}
     data-payout={payment} data-view={is3D ? 'tilted' : 'flat'} data-animate={animate} data-street-turn={event.streetTurn}
-    aria-label="Phiếu giao nhận" role="status">
-    <div className="quay-receipt-heading"><h4>Phiếu giao nhận <small>#{event.bookingId}</small></h4>
-      <b className="quay-payment" aria-label={`Đã nhận ${payment} triệu đô la`}>+${payment}M</b>
+    aria-label={slipLabel} role="status">
+    <div className="quay-receipt-heading"><h4>{slipLabel} <small>#{event.bookingId}</small></h4>
+      <b className="quay-payment" aria-label={pick({
+        en: `Received ${payment} million dollars`,
+        vi: `Đã nhận ${payment} triệu đô la`,
+        ko: `${payment}백만 달러 수령`,
+        zh: `已收到 ${payment} 百万美元`,
+      })}>+${payment}M</b>
     </div>
-    <p className="quay-receipt-route">{origin.name} <span aria-hidden="true">→</span><span className="sr-only">đến</span> {port.name}
-      <small>{serviceNames[service]} · {captainName}</small>
+    <p className="quay-receipt-route">{originName} <span aria-hidden="true">→</span><span className="sr-only">{pick({ en: 'to', vi: 'đến', ko: '도착', zh: '至' })}</span> {portName}
+      <small>{serviceName(service, lang)} · {displayCaptain}</small>
     </p>
     {event.streetTurn ? <>
       <StreetTurnScene is3D={is3D} animate={animate} />
-      <p className="quay-receipt-route" data-street-turn-result>Thêm 1 lô hàng xuất tại {port.name}. Mọi tàu đều có thể đặt lô này.</p>
+      <p className="quay-receipt-route" data-street-turn-result>{pick({
+        en: `Added 1 export cargo at ${portName}. Any vessel can book this lot.`,
+        vi: `Thêm 1 lô hàng xuất tại ${portName}. Mọi tàu đều có thể đặt lô này.`,
+        ko: `${portName}에 수출 화물 1건이 추가되었습니다. 모든 선박이 예약할 수 있습니다.`,
+        zh: `${portName}新增 1 批出口货，所有船只均可预订。`,
+      })}</p>
     </> : <HandoffScene service={service} is3D={is3D} />}
     <WaybillAmendment booking={event} />
-    <p className="quay-fares"><span>Cước ${event.reward}M</span>
-      {event.reeferBonus !== undefined && <span>Hàng lạnh +${event.reeferBonus}M</span>}
-      {!!event.tenderBonus && <span>Hợp đồng +${event.tenderBonus}M</span>}
-      {!!event.backhaulBonus && <span>Chuyến về +${event.backhaulBonus}M</span>}
+    <p className="quay-fares"><span>{pick({ en: `Freight $${event.reward}M`, vi: `Cước $${event.reward}M`, ko: `운임 $${event.reward}M`, zh: `运费 $${event.reward}M` })}</span>
+      {event.reeferBonus !== undefined && <span>{pick({ en: `Reefer +$${event.reeferBonus}M`, vi: `Hàng lạnh +$${event.reeferBonus}M`, ko: `냉동 +$${event.reeferBonus}M`, zh: `冷链 +$${event.reeferBonus}M` })}</span>}
+      {!!event.tenderBonus && <span>{pick({ en: `Contract +$${event.tenderBonus}M`, vi: `Hợp đồng +$${event.tenderBonus}M`, ko: `계약 +$${event.tenderBonus}M`, zh: `合约 +$${event.tenderBonus}M` })}</span>}
+      {!!event.backhaulBonus && <span>{pick({ en: `Backhaul +$${event.backhaulBonus}M`, vi: `Chuyến về +$${event.backhaulBonus}M`, ko: `회항 +$${event.backhaulBonus}M`, zh: `回程 +$${event.backhaulBonus}M` })}</span>}
     </p>
   </section>;
 }

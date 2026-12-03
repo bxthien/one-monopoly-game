@@ -2,11 +2,12 @@ import React from 'react';
 import { BoardTile, LOOP_GROUPS_CONFIG, Player, type PortStock, PropertyState } from '@one-monopoly/shared';
 import { TOKEN_CONFIG } from './TokenBadge.js';
 import { PortMiniature } from './ports/PortMiniature.js';
-import { portGuide } from './ports/portGuide.js';
+import { localizePort, portGuide } from './ports/portGuide.js';
 import type { PortTenderNotice } from './ports/portTender.js';
 import { Anchor, ArrowUpRight, Boxes, Check, Coins, FileText, Flag, Handshake, Leaf, Compass, LifeBuoy, Navigation, RadioTower, Sailboat, Ship, Siren, Stamp, Waves, Wind } from 'lucide-react';
 import type { RentReceipt } from './useBoardPlayback.js';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizeBotName, localizeTileName } from '../i18n/helpers.js';
 import './tile-claim.css';
 import './tile-rent.css';
 import './tile-mission.css';
@@ -54,6 +55,7 @@ interface LogisticsTileProps {
 }
 
 export function LogisticsTile({ tile, stock, tender, heldTrucks = 0, placement, is3D, onClick }: LogisticsTileProps) {
+  const { lang, pick } = useI18n();
   const port = portGuide[tile.code];
   if (!port) {
     const Mark = seamarks[tile.id % seamarks.length];
@@ -64,11 +66,33 @@ export function LogisticsTile({ tile, stock, tender, heldTrucks = 0, placement, 
       </div>
     );
   }
-  const holdsLabel = heldTrucks ? `${heldTrucks} xe nhận hàng đã được giữ chỗ.` : '';
+  const portName = localizePort(port, lang).name;
+  const holdsLabel = heldTrucks
+    ? pick({
+        en: `${heldTrucks} import truck(s) reserved.`,
+        vi: `${heldTrucks} xe nhận hàng đã được giữ chỗ.`,
+        ko: `수입 트럭 ${heldTrucks}대 예약됨.`,
+        zh: `已预约 ${heldTrucks} 辆提货卡车。`,
+      })
+    : '';
+  const stockSummary = stock
+    ? pick({
+        en: `${stock.supply} export trucks, ${stock.demand} import trucks, ${stock.empties} empty containers.`,
+        vi: `${stock.supply} xe chở hàng xuất, ${stock.demand} xe chờ hàng nhập, ${stock.empties} vỏ rỗng.`,
+        ko: `수출 트럭 ${stock.supply}대, 수입 트럭 ${stock.demand}대, 공컨테이너 ${stock.empties}개.`,
+        zh: `${stock.supply} 辆出口卡车，${stock.demand} 辆提货卡车，${stock.empties} 个空箱。`,
+      })
+    : '';
+  const inspectLabel = pick({
+    en: `Inspect ${portName}.`,
+    vi: `Xem cảng ${portName}.`,
+    ko: `${portName} 항구 보기.`,
+    zh: `查看${portName}港。`,
+  });
   return (
     <button type="button" className="board-tile logistics-port" style={placement} data-port-tile={tile.code}
       data-terminal-tile={tile.id} data-port-tender={tender?.phase} data-port-truck-hold={heldTrucks || undefined} aria-haspopup="dialog" onClick={onClick}
-      aria-label={`Xem cảng ${port.name}. ${tender ? tender.label + '. ' : ''}${stock ? `${stock.supply} xe chở hàng xuất, ${stock.demand} xe chờ hàng nhập, ${stock.empties} vỏ rỗng.` : ''} ${holdsLabel}`.trim()}>
+      aria-label={`${inspectLabel} ${tender ? tender.label + '. ' : ''}${stockSummary} ${holdsLabel}`.trim()}>
       <TileWeather id={tile.id} />
       <span className="tile-index-num" aria-hidden="true">{tile.id + 1}</span>
       <PortMiniature code={tile.code} variant="tile" is3D={is3D} />
@@ -86,9 +110,9 @@ export function LogisticsTile({ tile, stock, tender, heldTrucks = 0, placement, 
       <strong className="logistics-code">{tile.code}</strong>
       {stock && (
         <span className="logistics-stock" aria-hidden="true">
-          <span className="stock-out" title="Xe chở hàng xuất">↑{stock.supply}</span>
-          <span className="stock-in" title="Xe chờ hàng nhập">↓{stock.demand}</span>
-          <span className="stock-empty" title="Vỏ rỗng tại bãi">□{stock.empties}</span>
+          <span className="stock-out" title={pick({ en: 'Export trucks', vi: 'Xe chở hàng xuất', ko: '수출 트럭', zh: '出口卡车' })}>↑{stock.supply}</span>
+          <span className="stock-in" title={pick({ en: 'Import trucks', vi: 'Xe chờ hàng nhập', ko: '수입 트럭', zh: '提货卡车' })}>↓{stock.demand}</span>
+          <span className="stock-empty" title={pick({ en: 'Empty containers at yard', vi: 'Vỏ rỗng tại bãi', ko: '야드 공컨테이너', zh: '堆场空箱' })}>□{stock.empties}</span>
         </span>
       )}
     </button>
@@ -132,7 +156,7 @@ export const TileView: React.FC<Props> = ({
   isHighlighted = false,
   isGroupComplete = false,
 }) => {
-  const { t, lang } = useI18n();
+  const { lang, t, pick } = useI18n();
   const groupConfig = tile.group ? LOOP_GROUPS_CONFIG[tile.group] : null;
   const isCorner = orientation === 'corner';
   const isPort = tile.type === 'PORT' || tile.type === 'GO';
@@ -162,7 +186,7 @@ export const TileView: React.FC<Props> = ({
             style={{
               backgroundImage: 'repeating-linear-gradient(90deg, rgba(60,0,30,0.35) 0 1px, transparent 1px 2.5px)',
             }}
-            title={`Lô Container ${i + 1}`}
+            title={pick({ en: `Container Lot ${i + 1}`, vi: `Lô Container ${i + 1}`, ko: `컨테이너 로트 ${i + 1}`, zh: `集装箱组 ${i + 1}` })}
           />
         ))}
       </span>
@@ -181,10 +205,10 @@ export const TileView: React.FC<Props> = ({
       return <span className="text-amber-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{t('tile.customsHold')}</span>;
     }
     if (tile.type === 'FREE_ANCHOR' || tile.type === 'CANAL_TRANSIT') {
-      return <span className="text-teal-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{lang === 'vi' ? 'QUÁ CẢNH' : 'TRANSIT'}</span>;
+      return <span className="text-teal-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{pick({ en: 'TRANSIT', vi: 'QUÁ CẢNH', ko: '통과', zh: '通行' })}</span>;
     }
     if (tile.type === 'GO_TO_HOLD') {
-      return <span className="text-red-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{lang === 'vi' ? 'TẠM GIỮ' : 'DETAIN'}</span>;
+      return <span className="text-red-700 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{pick({ en: 'DETAIN', vi: 'TẠM GIỮ', ko: '억류', zh: '扣留' })}</span>;
     }
     if (tile.type === 'MARKET_CARD') {
       return <span className="text-pink-600 font-black text-[8px] sm:text-[9px] leading-none whitespace-nowrap">{t('tile.marketCard')}</span>;
@@ -251,7 +275,22 @@ export const TileView: React.FC<Props> = ({
         transformStyle: is3D ? 'preserve-3d' : undefined,
       } as React.CSSProperties}
     >
-      <span className="sr-only">Xem chi tiết ô {tile.name}. {missionTarget && 'Mục tiêu nhiệm vụ của bạn. '}{auctioned && 'Đang đấu giá. '}{owner && `Chủ sở hữu: ${owner.name}. `}</span>
+      <span className="sr-only">
+        {pick({
+          en: `Inspect ${localizeTileName(tile.id, lang)}. `,
+          vi: `Xem chi tiết ô ${localizeTileName(tile.id, lang)}. `,
+          ko: `${localizeTileName(tile.id, lang)} 상세 보기. `,
+          zh: `查看${localizeTileName(tile.id, lang)}详情。`,
+        })}
+        {missionTarget && pick({ en: 'Your mission target. ', vi: 'Mục tiêu nhiệm vụ của bạn. ', ko: '내 미션 목표. ', zh: '你的任务目标。' })}
+        {auctioned && pick({ en: 'Auction in progress. ', vi: 'Đang đấu giá. ', ko: '경매 진행 중. ', zh: '正在拍卖。' })}
+        {owner && pick({
+          en: `Owner: ${localizeBotName(owner.name, lang)}. `,
+          vi: `Chủ sở hữu: ${localizeBotName(owner.name, lang)}. `,
+          ko: `소유자: ${localizeBotName(owner.name, lang)}. `,
+          zh: `所有者：${localizeBotName(owner.name, lang)}。`,
+        })}
+      </span>
       <TileWeather id={tile.id} />
       <span className="tile-index-num" aria-hidden="true">{tile.id + 1}</span>
       {/* KHUNG NỘI DUNG XOAY ĐỒNG BỘ: Vạch màu nằm INSIDE để luôn ở phía trên của mã cảng và song song với chữ */}
@@ -277,12 +316,12 @@ export const TileView: React.FC<Props> = ({
             {getDisplayCode()}
           </span>
           {property?.hasGreenFleet && (
-            <span className="tile-upgrade" title="Tàu Nhiên Liệu Xanh">
+            <span className="tile-upgrade" title={pick({ en: 'Green Fuel Fleet', vi: 'Tàu Nhiên Liệu Xanh', ko: '친환경 선대', zh: '绿色燃料船队' })}>
               <Leaf className="w-2.5 h-2.5 text-emerald-500 fill-emerald-500 shrink-0" />
             </span>
           )}
           {property?.slotCharter?.active && (
-            <span className="tile-upgrade" title="Đang chia sẻ chỗ (Slot Charter)">
+            <span className="tile-upgrade" title={pick({ en: 'Slot Charter Active', vi: 'Đang chia sẻ chỗ (Slot Charter)', ko: '선복 공유 활성화', zh: '舱位共享中' })}>
               <Handshake className="w-2.5 h-2.5 text-blue-500 shrink-0" />
             </span>
           )}
@@ -310,7 +349,12 @@ export const TileView: React.FC<Props> = ({
         </svg>
       )}
       {owner && (
-        <span className="tile-owner-pennant" title={`Chủ sở hữu: ${owner.name}`} aria-hidden="true">
+        <span className="tile-owner-pennant" title={pick({
+          en: `Owner: ${localizeBotName(owner.name, lang)}`,
+          vi: `Chủ sở hữu: ${localizeBotName(owner.name, lang)}`,
+          ko: `소유자: ${localizeBotName(owner.name, lang)}`,
+          zh: `所有者：${localizeBotName(owner.name, lang)}`,
+        })} aria-hidden="true">
           <Flag />
         </span>
       )}

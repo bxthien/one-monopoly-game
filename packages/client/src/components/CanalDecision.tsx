@@ -8,6 +8,7 @@ import {
   type GameState,
 } from '@one-monopoly/shared';
 import { useI18n } from '../i18n/I18nContext.js';
+import { localizeBotName, localizeTileName } from '../i18n/helpers.js';
 
 interface Props {
   gameState: GameState;
@@ -29,10 +30,10 @@ export const CanalDecision: React.FC<Props> = ({
   onAction,
   onHighlightTile,
 }) => {
-  const { lang, t } = useI18n();
-  const isVi = lang === 'vi';
+  const { lang, t, pick } = useI18n();
   const titleId = useId();
   const captain = gameState.players[gameState.activePlayerIndex];
+  const captainName = localizeBotName(captain.name, lang);
   const canAfford = captain.balance >= CANAL_TRANSIT_FEE;
 
   const { ownedDestinations, serviceDestinations, allDestinations } = useMemo(() => {
@@ -47,7 +48,7 @@ export const CanalDecision: React.FC<Props> = ({
           owned.push({
             id,
             code: tile.code,
-            name: (isVi && tile.nameVi) ? tile.nameVi : tile.name,
+            name: localizeTileName(id, lang),
             group: 'owned',
           });
         }
@@ -62,7 +63,7 @@ export const CanalDecision: React.FC<Props> = ({
         services.push({
           id: slId,
           code: tile.code,
-          name: (isVi && tile.nameVi) ? tile.nameVi : tile.name,
+          name: localizeTileName(slId, lang),
           group: 'service',
         });
       }
@@ -73,7 +74,7 @@ export const CanalDecision: React.FC<Props> = ({
       serviceDestinations: services,
       allDestinations: [...owned, ...services],
     };
-  }, [gameState.properties, captain.id, captain.position, isVi]);
+  }, [gameState.properties, captain.id, captain.position, lang]);
 
   const defaultTargetId = allDestinations[0]?.id ?? 4;
   const [selectedTargetId, setSelectedTargetId] = useState<number>(defaultTargetId);
@@ -222,8 +223,8 @@ export const CanalDecision: React.FC<Props> = ({
                           }
                         >
                           {selectedOption.group === 'owned'
-                            ? (isVi ? '⚓ Cảng của bạn' : '⚓ Owned port')
-                            : (isVi ? '🚢 Tuyến dịch vụ' : '🚢 Service line')}
+                            ? pick({ en: '⚓ Owned port', vi: '⚓ Cảng của bạn', ko: '⚓ 내 항만', zh: '⚓ 我的港口' })
+                            : pick({ en: '🚢 Service line', vi: '🚢 Tuyến dịch vụ', ko: '🚢 서비스 노선', zh: '🚢 服务航线' })}
                         </span>
                       </div>
                     </div>
@@ -246,13 +247,23 @@ export const CanalDecision: React.FC<Props> = ({
                 >
                   {ownedDestinations.length > 0 &&
                     renderGroup(
-                      isVi ? `⚓ Cảng bạn đã mua (${ownedDestinations.length})` : `⚓ Your Owned Ports (${ownedDestinations.length})`,
+                      pick({
+                        en: `⚓ Your Owned Ports (${ownedDestinations.length})`,
+                        vi: `⚓ Cảng bạn đã mua (${ownedDestinations.length})`,
+                        ko: `⚓ 내 보유 항만 (${ownedDestinations.length})`,
+                        zh: `⚓ 已购港口 (${ownedDestinations.length})`,
+                      }),
                       ownedDestinations,
                       'bg-[#fce7f3] text-[#be165e]'
                     )}
                   {serviceDestinations.length > 0 &&
                     renderGroup(
-                      isVi ? '🚢 Tuyến dịch vụ (Service Lines)' : '🚢 Service Lines',
+                      pick({
+                        en: '🚢 Service Lines',
+                        vi: '🚢 Tuyến dịch vụ (Service Lines)',
+                        ko: '🚢 서비스 노선',
+                        zh: '🚢 服务航线',
+                      }),
                       serviceDestinations,
                       'bg-[#e0f2fe] text-[#0369a1]'
                     )}
@@ -276,9 +287,12 @@ export const CanalDecision: React.FC<Props> = ({
             >
               <span>
                 {selectedOption
-                  ? (isVi
-                      ? `KHỞI HÀNH TỚI #${selectedOption.id + 1} ${selectedOption.code} ($${CANAL_TRANSIT_FEE}M)`
-                      : `TRANSIT TO #${selectedOption.id + 1} ${selectedOption.code} ($${CANAL_TRANSIT_FEE}M)`)
+                  ? pick({
+                      en: `TRANSIT TO #${selectedOption.id + 1} ${selectedOption.code} ($${CANAL_TRANSIT_FEE}M)`,
+                      vi: `KHỞI HÀNH TỚI #${selectedOption.id + 1} ${selectedOption.code} ($${CANAL_TRANSIT_FEE}M)`,
+                      ko: `#${selectedOption.id + 1} ${selectedOption.code}(으)로 이동 ($${CANAL_TRANSIT_FEE}M)`,
+                      zh: `前往 #${selectedOption.id + 1} ${selectedOption.code} ($${CANAL_TRANSIT_FEE}M)`,
+                    })
                   : t('canal.transitButton', { fee: CANAL_TRANSIT_FEE })}
               </span>
               <ChevronRight size={16} aria-hidden="true" />
@@ -322,7 +336,7 @@ export const CanalDecision: React.FC<Props> = ({
         </div>
       ) : (
         <p className="chart-action-copy" role="status">
-          <strong>{captain.name}</strong> {t('canal.waitingOther')}
+          <strong>{captainName}</strong> {t('canal.waitingOther')}
         </p>
       )}
     </section>

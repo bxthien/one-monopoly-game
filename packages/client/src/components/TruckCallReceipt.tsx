@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { BOARD_TILES, type GameEvent, type PortStock } from '@one-monopoly/shared';
-import { portGuide } from './ports/portGuide.js';
+import { useI18n } from '../i18n/I18nContext.js';
+import { localizeBotName } from '../i18n/helpers.js';
+import { localizePort, portGuide } from './ports/portGuide.js';
 import { paintPort, studioLight } from './ports/projection.js';
 import { buildYardShunter } from './yardShunterModel.js';
 import './truck-call-receipt.css';
@@ -35,16 +37,47 @@ function YardGate({ operation, is3D }: { operation: TruckCallEvent['operation'];
 export function TruckCallReceipt({ call, captain, stock, is3D }: {
   call: TruckCallEvent; captain: string; stock: PortStock; is3D: boolean;
 }) {
+  const { lang, pick } = useI18n();
   const port = portGuide[BOARD_TILES[call.tileId].code];
+  const portName = localizePort(port, lang).name;
+  const captainName = localizeBotName(captain, lang);
   const loaded = call.operation === 'export';
   return <div className="truck-call-receipt" data-truck-receipt data-truck-kind={call.operation}
     data-port-code={port.code} data-view={is3D ? 'tilted' : 'flat'}>
     <YardGate operation={call.operation} is3D={is3D} />
     <div className="yard-call-copy">
-      <p><b>{captain} gọi sớm {loaded ? 'xe xuất' : 'xe nhận hàng'}</b> · {port.name}</p>
-      <p className="yard-call-result">{loaded ? `Đã đóng 1 vỏ rỗng · ${stock.supply} xe xuất, còn ${stock.empties} vỏ`
-        : `Đã thêm 1 chỗ nhận hàng · ${stock.demand} xe nhận tại bến`}</p>
+      <p>{loaded
+        ? pick({
+          en: <><b>{captainName} called an export truck early</b> · {portName}</>,
+          vi: <><b>{captainName} gọi sớm xe xuất</b> · {portName}</>,
+          ko: <><b>{captainName}님이 수출 트럭을 조기 호출함</b> · {portName}</>,
+          zh: <><b>{captainName}提前调派了出口卡车</b> · {portName}</>,
+        })
+        : pick({
+          en: <><b>{captainName} called a pickup truck early</b> · {portName}</>,
+          vi: <><b>{captainName} gọi sớm xe nhận hàng</b> · {portName}</>,
+          ko: <><b>{captainName}님이 인수 트럭을 조기 호출함</b> · {portName}</>,
+          zh: <><b>{captainName}提前调派了提货卡车</b> · {portName}</>,
+        })}</p>
+      <p className="yard-call-result">{loaded
+        ? pick({
+          en: `Stuffed 1 empty · ${stock.supply} export trucks, ${stock.empties} empties left`,
+          vi: `Đã đóng 1 vỏ rỗng · ${stock.supply} xe xuất, còn ${stock.empties} vỏ`,
+          ko: `공컨테이너 1개 적입 · 수출 트럭 ${stock.supply}대, 공컨테이너 ${stock.empties}개 남음`,
+          zh: `已装箱 1 个空箱 · 出口车 ${stock.supply} 辆，剩余空箱 ${stock.empties} 个`,
+        })
+        : pick({
+          en: `Added 1 receiving slot · ${stock.demand} pickup trucks at port`,
+          vi: `Đã thêm 1 chỗ nhận hàng · ${stock.demand} xe nhận tại bến`,
+          ko: `인수 슬롯 1개 추가 · 부두 인수 트럭 ${stock.demand}대`,
+          zh: `新增 1 个收货位 · 码头提货车 ${stock.demand} 辆`,
+        })}</p>
     </div>
-    <small className="yard-call-schedule">Lịch vòng {call.scheduledRound}</small>
+    <small className="yard-call-schedule">{pick({
+      en: `Round ${call.scheduledRound} schedule`,
+      vi: `Lịch vòng ${call.scheduledRound}`,
+      ko: `${call.scheduledRound}라운드 일정`,
+      zh: `第 ${call.scheduledRound} 轮排班`,
+    })}</small>
   </div>;
 }

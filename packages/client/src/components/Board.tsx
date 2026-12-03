@@ -1,6 +1,8 @@
 import React, { useLayoutEffect } from 'react';
 import { Crosshair, FastForward, Minus, Plus, RotateCcw } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
+import { pickText, type Language } from '../i18n/translations.js';
+import { localizeBotName, localizeTileName } from '../i18n/helpers.js';
 import { MAX_BOARD_ZOOM, MIN_BOARD_ZOOM, useBoardZoom } from '../hooks/useBoardZoom.js';
 import { BOARD_TILES, GameAction, GameCard, GameState, getCargoOpportunity, getFeederRoutes, getImportTruckReservation, getVoyagePayment, LOOP_GROUPS_CONFIG, OneMonopolyEngine, Player } from '@one-monopoly/shared';
 import { LogisticsTile, TileView } from './TileView.js';
@@ -16,7 +18,7 @@ import { CargoTransfer, useCargoTransfer } from './CargoTransfer.js';
 import { useStormTugRescue } from './stormTugPlayback.js';
 import { BoardSky } from './BoardSky.js';
 import { getPortCallCargo, getPortCallLoad } from './ports/portCallCargo.js';
-import { portGuide } from './ports/portGuide.js';
+import { localizePort, portGuide } from './ports/portGuide.js';
 const WorldPortAtlas = React.lazy(() => import('./WorldPortAtlas.js').then((m) => ({ default: m.WorldPortAtlas })));
 import { ChartTerrainContours } from './ChartTerrainContours.js';
 import { TerrainRelief } from './TerrainRelief.js';
@@ -184,46 +186,82 @@ function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, i
   );
 }
 
-function arrivalStatus(call: NonNullable<ReturnType<typeof getPortCallCargo>>, loadedHere: boolean, isVi: boolean) {
+function arrivalStatus(call: NonNullable<ReturnType<typeof getPortCallCargo>>, loadedHere: boolean, lang: Language) {
   if (call.receipt) {
-    const type = isVi
-      ? (call.receipt.kind === 'empty' ? 'vỏ rỗng' : call.receipt.reeferDueRound !== undefined ? 'hàng lạnh' : 'hàng xuất')
-      : (call.receipt.kind === 'empty' ? 'empty container' : call.receipt.reeferDueRound !== undefined ? 'reefer cargo' : 'export cargo');
-    return isVi
-      ? `Đã giao ${type} · +$${getVoyagePayment(call.receipt)}M${call.receipt.streetTurn ? ' · thêm 1 lô xuất' : ''}`
-      : `Delivered ${type} · +$${getVoyagePayment(call.receipt)}M${call.receipt.streetTurn ? ' · +1 export lot' : ''}`;
+    const type = call.receipt.kind === 'empty'
+      ? pickText(lang, { en: 'empty container', vi: 'vỏ rỗng', ko: '공컨테이너', zh: '空箱' })
+      : call.receipt.reeferDueRound !== undefined
+        ? pickText(lang, { en: 'reefer cargo', vi: 'hàng lạnh', ko: '냉동 화물', zh: '冷箱货物' })
+        : pickText(lang, { en: 'export cargo', vi: 'hàng xuất', ko: '수출 화물', zh: '出口货物' });
+    const streetTurn = call.receipt.streetTurn
+      ? pickText(lang, { en: ' · +1 export lot', vi: ' · thêm 1 lô xuất', ko: ' · 수출 +1로트', zh: ' · +1 批出口货' })
+      : '';
+    return pickText(lang, {
+      en: `Delivered ${type} · +$${getVoyagePayment(call.receipt)}M${streetTurn}`,
+      vi: `Đã giao ${type} · +$${getVoyagePayment(call.receipt)}M${streetTurn}`,
+      ko: `${type} 배송 완료 · +$${getVoyagePayment(call.receipt)}M${streetTurn}`,
+      zh: `已交付${type} · +$${getVoyagePayment(call.receipt)}M${streetTurn}`,
+    });
   }
   if (!call.booking) {
     const excess = Math.max(0, call.stock.empties - call.stock.emptyTarget);
-    return isVi
-      ? `Khoang trống · ${call.stock.supply} lô xuất · ${excess} vỏ dư`
-      : `Empty hold · ${call.stock.supply} export · ${excess} surplus empty`;
+    return pickText(lang, {
+      en: `Empty hold · ${call.stock.supply} export · ${excess} surplus empty`,
+      vi: `Khoang trống · ${call.stock.supply} lô xuất · ${excess} vỏ dư`,
+      ko: `빈 선창 · 수출 ${call.stock.supply} · 여유 공컨 ${excess}`,
+      zh: `空舱 · ${call.stock.supply} 出口货 · ${excess} 盈余空箱`,
+    });
   }
-  const service = isVi
-    ? (call.cargoType === 'reefer' ? 'Hàng lạnh' : call.cargoType === 'empty' ? 'Vỏ rỗng' : 'Hàng xuất')
-    : (call.cargoType === 'reefer' ? 'Reefer' : call.cargoType === 'empty' ? 'Empty' : 'Export');
+  const service = call.cargoType === 'reefer'
+    ? pickText(lang, { en: 'Reefer', vi: 'Hàng lạnh', ko: '냉동 화물', zh: '冷箱' })
+    : call.cargoType === 'empty'
+      ? pickText(lang, { en: 'Empty', vi: 'Vỏ rỗng', ko: '공컨테이너', zh: '空箱' })
+      : pickText(lang, { en: 'Export', vi: 'Hàng xuất', ko: '수출 화물', zh: '出口货' });
   if (!call.bookedHere) {
     const destGuide = portGuide[BOARD_TILES[call.booking.destinationTileId].code];
-    const destination = isVi ? destGuide.name : destGuide.nameEn;
-    return isVi
-      ? (loadedHere ? `Đã xếp ${service.toLocaleLowerCase('vi')} → ${destination}` : `${service} còn trên tàu → ${destination}`)
-      : (loadedHere ? `Loaded ${service.toLowerCase()} → ${destination}` : `${service} onboard → ${destination}`);
+    const destination = localizePort(destGuide, lang).name;
+    return loadedHere
+      ? pickText(lang, {
+          en: `Loaded ${service.toLowerCase()} → ${destination}`,
+          vi: `Đã xếp ${service.toLocaleLowerCase('vi')} → ${destination}`,
+          ko: `${service} 선적 완료 → ${destination}`,
+          zh: `已装${service} → ${destination}`,
+        })
+      : pickText(lang, {
+          en: `${service} onboard → ${destination}`,
+          vi: `${service} còn trên tàu → ${destination}`,
+          ko: `${service} 적재 중 → ${destination}`,
+          zh: `船载${service} → ${destination}`,
+        });
   }
-  if (!call.active) return isVi ? `${service} · chờ lượt dỡ` : `${service} · awaiting discharge`;
+  if (!call.active) {
+    return pickText(lang, {
+      en: `${service} · awaiting discharge`,
+      vi: `${service} · chờ lượt dỡ`,
+      ko: `${service} · 하역 대기`,
+      zh: `${service} · 等待卸货`,
+    });
+  }
   if (call.receiver === 'unavailable') {
-    return isVi
-      ? (call.cargoType === 'empty' ? 'Bến đã đủ vỏ rỗng' : 'Chưa có xe trống nhận hàng')
-      : (call.cargoType === 'empty' ? 'Yard full of empties' : 'No import trucks available');
+    return call.cargoType === 'empty'
+      ? pickText(lang, { en: 'Yard full of empties', vi: 'Bến đã đủ vỏ rỗng', ko: '야드 공컨 포화', zh: '堆场空箱已满' })
+      : pickText(lang, { en: 'No import trucks available', vi: 'Chưa có xe trống nhận hàng', ko: '대기 중인 수입 트럭 없음', zh: '暂无空闲提货卡车' });
   }
   const total = call.estimate?.total;
   if (call.receiver === 'appointment') {
-    return isVi
-      ? `${service} · xe đã giữ${total != null ? ` · $${total}M` : ''}`
-      : `${service} · truck reserved${total != null ? ` · $${total}M` : ''}`;
+    return pickText(lang, {
+      en: `${service} · truck reserved${total != null ? ` · $${total}M` : ''}`,
+      vi: `${service} · xe đã giữ${total != null ? ` · $${total}M` : ''}`,
+      ko: `${service} · 트럭 예약됨${total != null ? ` · $${total}M` : ''}`,
+      zh: `${service} · 已预约卡车${total != null ? ` · $${total}M` : ''}`,
+    });
   }
-  return isVi
-    ? `${service} · có thể dỡ tại bến${total != null ? ` · $${total}M` : ''}`
-    : `${service} · ready to discharge${total != null ? ` · $${total}M` : ''}`;
+  return pickText(lang, {
+    en: `${service} · ready to discharge${total != null ? ` · $${total}M` : ''}`,
+    vi: `${service} · có thể dỡ tại bến${total != null ? ` · $${total}M` : ''}`,
+    ko: `${service} · 하역 가능${total != null ? ` · $${total}M` : ''}`,
+    zh: `${service} · 可在泊位卸货${total != null ? ` · $${total}M` : ''}`,
+  });
 }
 
 export const Board: React.FC<Props> = ({
@@ -262,7 +300,7 @@ export const Board: React.FC<Props> = ({
     }
     return counts;
   }, [gameState]);
-  const { lang } = useI18n();
+  const { lang, pick } = useI18n();
   const allowIdle = idleMotion && selectedTileId === null && !activeCard && !gameState.winnerId;
   const { tracks, claims, rentReceipts, pendingRentReceipts, advance, skipTravel, atlas, showPort, closeAtlas, portDischarge, portLoad } = useBoardPlayback(gameState, subscribeBoard);
   const { rescue, finishRescue } = useStormTugRescue(subscribeBoard);
@@ -282,16 +320,15 @@ export const Board: React.FC<Props> = ({
   [gameState, activeCaptain, visibleAtlas?.playerId, atlasTile]);
   const canPickUp = React.useMemo(() => arrivalCargo?.active && !arrivalCargo.booking && arrivalCargo.playerId === myPlayerId
     && getCargoOpportunity(gameState, arrivalCargo.playerId)?.action.type === 'LOAD_CARGO', [gameState, arrivalCargo, myPlayerId]);
-  const isVi = lang === 'vi';
   const atlasFreight = atlasTile && arrivalCargo ? {
-    status: arrivalStatus(arrivalCargo, loadedHere, isVi),
+    status: arrivalStatus(arrivalCargo, loadedHere, lang),
     actionLabel: canPickUp
-      ? (isVi ? 'Chọn lô để xếp' : 'Select cargo')
+      ? pick({ en: 'Select cargo', vi: 'Chọn lô để xếp', ko: '화물 선택', zh: '选择货物' })
       : loadedHere
-        ? (isVi ? 'Xem vận đơn' : 'View manifest')
+        ? pick({ en: 'View manifest', vi: 'Xem vận đơn', ko: '선하증권 보기', zh: '查看运单' })
         : arrivalCargo.receipt
-          ? (isVi ? 'Xem biên nhận' : 'View receipt')
-          : (isVi ? 'Xem cầu cảng' : 'View berth'),
+          ? pick({ en: 'View receipt', vi: 'Xem biên nhận', ko: '영수증 보기', zh: '查看回执' })
+          : pick({ en: 'View berth', vi: 'Xem cầu cảng', ko: '선석 보기', zh: '查看泊位' }),
     feeder: feederRoutes.length ? {
       stops: feederRoutes.map(route => ({ tileId: route.tileId, code: BOARD_TILES[route.tileId].code, distanceNm: route.distanceNm })),
       open: (tileId?: number) => onOpenFeederChart(arrivalCargo.playerId, atlasTile.id, tileId),
@@ -500,7 +537,7 @@ export const Board: React.FC<Props> = ({
               if (isLogistics) {
                 return (
                   <LogisticsTile key={tile.id} tile={tile} placement={getTileGridStyle(tile.id)}
-                    stock={gameState.logistics?.ports[tile.id]} tender={getPortTender(gameState, tile.id)}
+                    stock={gameState.logistics?.ports[tile.id]} tender={getPortTender(gameState, tile.id, lang)}
                     heldTrucks={heldTrucks[tile.id]}
                     is3D={is3D} onClick={() => onSelectTile(tile.id)} />
                 );
@@ -558,12 +595,12 @@ export const Board: React.FC<Props> = ({
                 {is3D && <TerrainRelief sky={sky} />}
                 <BoardSky sky={sky} />
                 {isLogistics ? (
-                  <div className="logistics-chart-key" aria-label={isVi ? 'Chú giải hoạt động cảng' : 'Port activity legend'}>
-                    <span className="stock-out">{isVi ? '↑ Hàng xuất' : '↑ Export'}</span>
-                    <span className="stock-in">{isVi ? '↓ Xe chờ nhập' : '↓ Import Trucks'}</span>
-                    <span className="stock-empty">{isVi ? '□ Vỏ rỗng' : '□ Empties'}</span>
-                    {gameState.logistics?.market?.tender && <span className="stock-tender">{isVi ? '⚑ Mời thầu' : '⚑ Tender'}</span>}
-                    {gameState.logistics?.market?.contract?.status === 'active' && <span className="stock-award">{isVi ? '✓ Bến hợp đồng' : '✓ Contract'}</span>}
+                  <div className="logistics-chart-key" aria-label={pick({ en: 'Port activity legend', vi: 'Chú giải hoạt động cảng', ko: '항만 활동 범례', zh: '港口动态图例' })}>
+                    <span className="stock-out">{pick({ en: '↑ Export', vi: '↑ Hàng xuất', ko: '↑ 수출', zh: '↑ 出口' })}</span>
+                    <span className="stock-in">{pick({ en: '↓ Import Trucks', vi: '↓ Xe chờ nhập', ko: '↓ 수입 트럭', zh: '↓ 进口车' })}</span>
+                    <span className="stock-empty">{pick({ en: '□ Empties', vi: '□ Vỏ rỗng', ko: '□ 공컨테이너', zh: '□ 空箱' })}</span>
+                    {gameState.logistics?.market?.tender && <span className="stock-tender">{pick({ en: '⚑ Tender', vi: '⚑ Mời thầu', ko: '⚑ 입찰', zh: '⚑ 招标' })}</span>}
+                    {gameState.logistics?.market?.contract?.status === 'active' && <span className="stock-award">{pick({ en: '✓ Contract', vi: '✓ Bến hợp đồng', ko: '✓ 계약', zh: '✓ 合同港' })}</span>}
                   </div>
                 ) : <div
                   className="w-full h-full flex items-center justify-center select-none z-10"
@@ -712,14 +749,41 @@ export const Board: React.FC<Props> = ({
       </div>
 
       <span className="sr-only" role="status">
-        {Object.values(claims).map((claim) => (
-          <span key={claim.tileId}>{gameState.players.find((player) => player.id === claim.playerId)?.name} đã mua {BOARD_TILES[claim.tileId].name}. </span>
-        ))}
-        {Object.values(rentReceipts).map((receipt) => (
-          <span key={`rent-${receipt.tileId}`}>
-            Thanh toán cước tại {BOARD_TILES[receipt.tileId]?.name}: {receipt.lines.map((l) => `${l.playerName} ${l.type === 'deduct' ? 'bị trừ' : 'nhận'} $${l.amount}M`).join(', ')}.
-          </span>
-        ))}
+        {Object.values(claims).map((claim) => {
+          const buyer = localizeBotName(gameState.players.find((player) => player.id === claim.playerId)?.name ?? '', lang);
+          const tileName = localizeTileName(claim.tileId, lang);
+          return (
+            <span key={claim.tileId}>
+              {pick({
+                en: `${buyer} purchased ${tileName}. `,
+                vi: `${buyer} đã mua ${tileName}. `,
+                ko: `${buyer}이(가) ${tileName}을(를) 매입했습니다. `,
+                zh: `${buyer} 购买了 ${tileName}。`,
+              })}
+            </span>
+          );
+        })}
+        {Object.values(rentReceipts).map((receipt) => {
+          const tileName = localizeTileName(receipt.tileId, lang);
+          const summary = receipt.lines
+            .map((l) => {
+              const who = localizeBotName(l.playerName, lang);
+              return l.type === 'deduct'
+                ? pick({ en: `${who} paid $${l.amount}M`, vi: `${who} bị trừ $${l.amount}M`, ko: `${who} -$${l.amount}M`, zh: `${who} 支付 $${l.amount}M` })
+                : pick({ en: `${who} received $${l.amount}M`, vi: `${who} nhận $${l.amount}M`, ko: `${who} +$${l.amount}M`, zh: `${who} 获得 $${l.amount}M` });
+            })
+            .join(', ');
+          return (
+            <span key={`rent-${receipt.tileId}`}>
+              {pick({
+                en: `Toll settled at ${tileName}: ${summary}.`,
+                vi: `Thanh toán cước tại ${tileName}: ${summary}.`,
+                ko: `${tileName} 통행료 정산: ${summary}.`,
+                zh: `${tileName} 通行费结算：${summary}。`,
+              })}
+            </span>
+          );
+        })}
       </span>
 
       {/* Top-Left PiP Port Arrival Mini-Card (non-blocking, auto-hides after 4.5s) */}
@@ -737,13 +801,13 @@ export const Board: React.FC<Props> = ({
       )}
 
       {/* Floating Zoom & Pan HUD */}
-      <div className="chart-zoom-hud" role="group" aria-label={lang === 'vi' ? 'Phóng to thu nhỏ bàn cờ' : 'Board Zoom Controls'}>
+      <div className="chart-zoom-hud" role="group" aria-label={pick({ en: 'Board Zoom Controls', vi: 'Phóng to thu nhỏ bàn cờ', ko: '보드 확대/축소', zh: '棋盘缩放控制' })}>
         <button
           type="button"
           onClick={() => stepZoom(-0.25)}
           disabled={zoom <= MIN_BOARD_ZOOM + 0.01}
-          title={lang === 'vi' ? 'Thu nhỏ [Ctrl + Cuộn / Phím -]' : 'Zoom Out [Ctrl + Scroll / -]'}
-          aria-label={lang === 'vi' ? 'Thu nhỏ' : 'Zoom out'}
+          title={pick({ en: 'Zoom Out [Ctrl + Scroll / -]', vi: 'Thu nhỏ [Ctrl + Cuộn / Phím -]', ko: '축소 [Ctrl + 스크롤 / -]', zh: '缩小 [Ctrl + 滚轮 / -]' })}
+          aria-label={pick({ en: 'Zoom out', vi: 'Thu nhỏ', ko: '축소', zh: '缩小' })}
         >
           <Minus size={14} aria-hidden="true" />
         </button>
@@ -752,8 +816,8 @@ export const Board: React.FC<Props> = ({
           type="button"
           onClick={() => stepZoom(0.25)}
           disabled={zoom >= MAX_BOARD_ZOOM - 0.01}
-          title={lang === 'vi' ? 'Phóng to [Ctrl + Cuộn / Phím +]' : 'Zoom In [Ctrl + Scroll / +]'}
-          aria-label={lang === 'vi' ? 'Phóng to' : 'Zoom in'}
+          title={pick({ en: 'Zoom In [Ctrl + Scroll / +]', vi: 'Phóng to [Ctrl + Cuộn / Phím +]', ko: '확대 [Ctrl + 스크롤 / +]', zh: '放大 [Ctrl + 滚轮 / +]' })}
+          aria-label={pick({ en: 'Zoom in', vi: 'Phóng to', ko: '확대', zh: '放大' })}
         >
           <Plus size={14} aria-hidden="true" />
         </button>
@@ -762,8 +826,8 @@ export const Board: React.FC<Props> = ({
           type="button"
           onClick={resetZoom}
           disabled={zoom === 1 && pan.x === 0 && pan.y === 0}
-          title={lang === 'vi' ? 'Về mặc định 100% [Phím 0]' : 'Reset 100% [0]'}
-          aria-label={lang === 'vi' ? 'Đặt lại phóng to 100%' : 'Reset zoom to 100%'}
+          title={pick({ en: 'Reset 100% [0]', vi: 'Về mặc định 100% [Phím 0]', ko: '100% 초기화 [0]', zh: '重置 100% [0]' })}
+          aria-label={pick({ en: 'Reset zoom to 100%', vi: 'Đặt lại phóng to 100%', ko: '100% 초기화', zh: '重置缩放到 100%' })}
         >
           <RotateCcw size={13} aria-hidden="true" />
         </button>
@@ -773,11 +837,11 @@ export const Board: React.FC<Props> = ({
             data-testid="board-locate-me-btn"
             className="chart-zoom-focus"
             onClick={() => onLocatePlayer(myPlayerId)}
-            title={lang === 'vi' ? 'Nháy định vị vị trí tàu của bạn' : 'Ping your vessel on the board'}
-            aria-label={lang === 'vi' ? 'Tìm tàu của tôi' : 'Locate my vessel'}
+            title={pick({ en: 'Ping your vessel on the board', vi: 'Nháy định vị vị trí tàu của bạn', ko: '내 선박 위치 찾기', zh: '定位我的船只' })}
+            aria-label={pick({ en: 'Locate my vessel', vi: 'Tìm tàu của tôi', ko: '내 선박 찾기', zh: '寻找我的船' })}
           >
             <span aria-hidden="true">📍</span>
-            <span className="chart-zoom-focus-label">{lang === 'vi' ? 'Tàu tôi' : 'My ship'}</span>
+            <span className="chart-zoom-focus-label">{pick({ en: 'My ship', vi: 'Tàu tôi', ko: '내 선박', zh: '我的船' })}</span>
           </button>
         )}
         {activeCaptain && (
@@ -789,21 +853,31 @@ export const Board: React.FC<Props> = ({
             onClick={toggleTracking}
             title={
               isTracking
-                ? (lang === 'vi' ? `Đang theo dõi ${activeCaptain.name} — Bấm hoặc nhấn [T] để tắt` : `Tracking ${activeCaptain.name} — Click or press [T] to stop`)
-                : (lang === 'vi' ? `Tự động theo dõi tàu đến lượt [Phím T]` : `Auto-track active player's vessel [T]`)
+                ? pick({
+                    en: `Tracking ${activeCaptain.name} — Click or press [T] to stop`,
+                    vi: `Đang theo dõi ${activeCaptain.name} — Bấm hoặc nhấn [T] để tắt`,
+                    ko: `${activeCaptain.name} 추적 중 — 클릭하거나 [T]로 해제`,
+                    zh: `正在追踪 ${activeCaptain.name} — 点击或按 [T] 取消`,
+                  })
+                : pick({
+                    en: "Auto-track active player's vessel [T]",
+                    vi: 'Tự động theo dõi tàu đến lượt [Phím T]',
+                    ko: '현재 차례 선박 자동 추적 [T]',
+                    zh: '自动追踪当前回合船只 [T]',
+                  })
             }
             aria-label={
               isTracking
-                ? (lang === 'vi' ? `Tắt theo dõi ${activeCaptain.name}` : `Stop tracking ${activeCaptain.name}`)
-                : (lang === 'vi' ? 'Bật theo dõi tàu đang đi' : 'Enable active player tracking')
+                ? pick({ en: 'Stop tracking', vi: 'Tắt theo dõi', ko: '추적 끄기', zh: '关闭追踪' })
+                : pick({ en: 'Enable tracking', vi: 'Bật theo dõi', ko: '추적 켜기', zh: '开启追踪' })
             }
           >
             {isTracking && <span className="chart-track-dot" aria-hidden="true" />}
             <Crosshair size={13} aria-hidden="true" />
             <span className="chart-zoom-focus-label">
               {isTracking
-                ? (lang === 'vi' ? 'Theo dõi: BẬT' : 'Track: ON')
-                : (lang === 'vi' ? 'Theo dõi' : 'Track')}
+                ? pick({ en: 'Track: ON', vi: 'Theo dõi: BẬT', ko: '추적: 켜짐', zh: '追踪: 开' })
+                : pick({ en: 'Track', vi: 'Theo dõi', ko: '추적', zh: '追踪' })}
             </span>
           </button>
         )}
@@ -815,11 +889,11 @@ export const Board: React.FC<Props> = ({
           type="button"
           onClick={() => skipTravel()}
           className="chart-fast-forward pointer-events-auto"
-          title={lang === 'vi' ? 'Bấm hoặc nhấn [F] để tua nhanh đến đích' : 'Click or press [F] to fast-forward'}
-          aria-label={lang === 'vi' ? 'Tua nhanh di chuyển' : 'Fast-forward'}
+          title={pick({ en: 'Click or press [F] to fast-forward', vi: 'Bấm hoặc nhấn [F] để tua nhanh đến đích', ko: '클릭하거나 [F]를 눌러 빨리감기', zh: '点击或按 [F] 快进' })}
+          aria-label={pick({ en: 'Fast-forward', vi: 'Tua nhanh di chuyển', ko: '빨리감기', zh: '快进' })}
         >
           <FastForward size={14} aria-hidden="true" />
-          <span>{lang === 'vi' ? 'Tua nhanh di chuyển' : 'Fast-forward'}</span>
+          <span>{pick({ en: 'Fast-forward', vi: 'Tua nhanh di chuyển', ko: '빨리감기', zh: '快进' })}</span>
           <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/20 border border-white/30">F</kbd>
         </button>
       )}

@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { GameAction, GameEvent, type GameSettings, GameState, VesselToken, type FreightRivalStyle } from '@one-monopoly/shared';
+import { getLocale, isSupportedLanguage, locales, type Language } from '../i18n/locales/index.js';
+
+function getCurrentLang(): Language {
+  try {
+    const saved = typeof localStorage !== 'undefined' ? localStorage.getItem('one_monopoly_lang') : null;
+    return isSupportedLanguage(saved) ? saved : 'en';
+  } catch {
+    return 'en';
+  }
+}
 
 import { DICE_ROLL_MS } from '../components/boardTravel.js';
 
@@ -29,14 +39,13 @@ export const cabinReactions = new Map([
   ['👏', 'tràng pháo tay'], ['🔥', 'ngọn lửa'], ['🛟', 'phao cứu sinh'],
 ]);
 
-export const QUICK_CHAT_PRESETS = [
-  { id: 'charter', vi: 'Hợp tác Slot Charter không?', en: 'Slot Charter deal?' },
-  { id: 'trade', vi: 'Bán cảng này nhé!', en: 'Trade this port?' },
-  { id: 'storm', vi: 'Cẩn thận bão tới!', en: 'Watch out, storm!' },
-  { id: 'hurry', vi: 'Nhanh tay lên nào!', en: 'Your turn, hurry up!' },
-  { id: 'nice', vi: 'Nước đi quá đỉnh!', en: 'Brilliant move!' },
-  { id: 'gg', vi: 'Trận hay quá, GG!', en: 'Great game, GG!' },
-] as const;
+export const QUICK_CHAT_PRESETS = (['charter', 'trade', 'storm', 'hurry', 'nice', 'gg'] as const).map((id) => ({
+  id,
+  en: locales.en.quickChats[id],
+  vi: locales.vi.quickChats[id],
+  ko: locales.ko.quickChats[id],
+  zh: locales.zh.quickChats[id],
+}));
 
 export type QuickChatPhraseId = (typeof QUICK_CHAT_PRESETS)[number]['id'];
 const QUICK_CHAT_IDS = new Set<string>(QUICK_CHAT_PRESETS.map((p) => p.id));
@@ -259,7 +268,7 @@ export function useSocket() {
             localStorage.setItem('one_monopoly_player_name', playerName);
             localStorage.setItem('one_monopoly_token', token);
           } else {
-            setErrorMsg(res?.error || 'Không thể tạo phòng!');
+            setErrorMsg(res?.error || getLocale(getCurrentLang()).errors.cannotCreateRoom);
           }
         }
       );
@@ -282,7 +291,7 @@ export function useSocket() {
             localStorage.setItem('one_monopoly_player_name', playerName);
             localStorage.setItem('one_monopoly_token', token);
           } else {
-            setErrorMsg(res?.error || 'Không thể tham gia phòng!');
+            setErrorMsg(res?.error || getLocale(getCurrentLang()).errors.cannotJoinRoom);
           }
         }
       );
@@ -305,7 +314,7 @@ export function useSocket() {
   const startGame = useCallback((mode: 'classic' | 'logistics' = 'classic', rivalStyle?: FreightRivalStyle, settings?: GameSettings) => {
     if (!room || !myPlayerId || pendingStart.current !== null) return;
     if (!socketRef.current?.connected) {
-      setErrorMsg('Chưa kết nối với phòng chơi.');
+      setErrorMsg(getLocale(getCurrentLang()).errors.notConnected);
       return;
     }
     const request = Symbol();
@@ -321,7 +330,10 @@ export function useSocket() {
       if (pendingStart.current !== request) return;
       pendingStart.current = null;
       setIsStarting(false);
-      if (timeout || !result?.success) setErrorMsg(timeout ? 'Chưa nhận được xác nhận bắt đầu ván.' : result?.error || 'Không thể bắt đầu ván.');
+      if (timeout || !result?.success) {
+        const errs = getLocale(getCurrentLang()).errors;
+        setErrorMsg(timeout ? errs.startTimeout : result?.error || errs.actionFailed);
+      }
     });
   }, [room, myPlayerId]);
 
@@ -329,7 +341,7 @@ export function useSocket() {
     (action: GameAction, onFailure?: () => void, onSuccess?: () => void) => {
       if (!socketRef.current?.connected || !room || !myPlayerId) {
         onFailure?.();
-        setErrorMsg('Chưa kết nối với phòng chơi.');
+        setErrorMsg(getLocale(getCurrentLang()).errors.notConnected);
         return;
       }
       if (action.type === 'ROLL_DICE') setIsRolling(true);
@@ -340,7 +352,8 @@ export function useSocket() {
           if (timeout || !res?.success) {
             if (action.type === 'ROLL_DICE' && !rollTimerRef.current) setIsRolling(false);
             onFailure?.();
-            setErrorMsg(timeout ? 'Chưa nhận được xác nhận từ phòng chơi.' : res?.error || 'Thao tác không thành công');
+            const errs = getLocale(getCurrentLang()).errors;
+            setErrorMsg(timeout ? errs.actionTimeout : res?.error || errs.actionFailed);
           } else onSuccess?.();
         }
       );

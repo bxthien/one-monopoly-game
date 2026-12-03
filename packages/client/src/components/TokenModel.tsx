@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { VesselToken } from '@one-monopoly/shared';
-import { TOKEN_CONFIG } from './TokenBadge.js';
+import { useI18n } from '../i18n/I18nContext.js';
+import { getTokenLocalized } from './TokenBadge.js';
 
 function tokenAsset(token: VesselToken, extension: 'webp' | 'glb') {
   return `/models/tokens/${token.toLowerCase().replaceAll('_', '-')}.${extension}`;
@@ -37,11 +38,19 @@ interface Props {
 }
 
 export const TokenModel: React.FC<Props> = ({ token, interactive = false, cameraOrbit, exposure, idle }) => {
+  const { lang, pick } = useI18n();
   const slot = useRef<HTMLSpanElement>(null);
   const viewerRef = useRef<HTMLElement | null>(null);
   const [ready, setReady] = useState(false);
   const [webglUnsupported, setWebglUnsupported] = useState(false);
-  const { label, desc } = TOKEN_CONFIG[token];
+  const { label, desc } = getTokenLocalized(token, lang);
+  const rotateHint = pick({
+    en: 'Drag or use arrow keys to rotate.',
+    vi: 'Kéo hoặc dùng phím mũi tên để xoay.',
+    ko: '드래그하거나 화살표 키로 회전하세요.',
+    zh: '拖动或使用方向键旋转。',
+  });
+  const interactiveAlt = `${label}. ${desc}. ${rotateHint}`;
 
   // Mount ONE persistent <model-viewer> per TokenModel instance instead of tearing down WebGL on token switch
   useLayoutEffect(() => {
@@ -110,7 +119,7 @@ export const TokenModel: React.FC<Props> = ({ token, interactive = false, camera
   // Smoothly swap the GLB src on the existing <model-viewer> when switching tokens
   useLayoutEffect(() => {
     const src = tokenAsset(token, 'glb');
-    const alt = interactive ? `${label}. ${desc}. Kéo hoặc dùng phím mũi tên để xoay.` : label;
+    const alt = interactive ? interactiveAlt : label;
     const mount = slot.current;
     if (mount) {
       mount.dataset.src = src;
@@ -122,8 +131,10 @@ export const TokenModel: React.FC<Props> = ({ token, interactive = false, camera
       setReady(false);
       viewer.setAttribute('alt', alt);
       viewer.setAttribute('src', src);
+    } else if (viewer.getAttribute('alt') !== alt) {
+      viewer.setAttribute('alt', alt);
     }
-  }, [token, interactive, label, desc]);
+  }, [token, interactive, label, interactiveAlt]);
 
   useLayoutEffect(() => {
     const viewer = viewerRef.current as (HTMLElement & {
@@ -168,7 +179,7 @@ export const TokenModel: React.FC<Props> = ({ token, interactive = false, camera
       <span
         ref={slot}
         data-src={tokenAsset(token, 'glb')}
-        data-alt={interactive ? `${label}. ${desc}. Kéo hoặc dùng phím mũi tên để xoay.` : label}
+        data-alt={interactive ? interactiveAlt : label}
         data-orbit={cameraOrbit}
         data-exposure={exposure}
       />

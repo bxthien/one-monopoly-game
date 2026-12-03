@@ -3,26 +3,32 @@ import { ArrowRight, BookOpen, RotateCcw, X } from 'lucide-react';
 import { useReducedMotion } from 'framer-motion';
 import { BOARD_TILES, getVoyagePayment, type GameState, type VoyageLogEntry } from '@one-monopoly/shared';
 import { BoardDialog } from './BoardDialog.js';
-import { portGuide } from './ports/portGuide.js';
+import { localizePort, portGuide } from './ports/portGuide.js';
 import { voyageRoute } from './ports/voyageRoute.js';
 import { useI18n } from '../i18n/I18nContext.js';
-import { localizePlayerName } from './PlayerSidebar.js';
+import { pickText, type Language } from '../i18n/translations.js';
+import { localizeBotName } from '../i18n/helpers.js';
 import './voyage-log.css';
 
 const number = new Intl.NumberFormat('vi-VN');
 const money = (amount: number) => `$${number.format(amount)}M`;
 const guide = (id: number) => portGuide[BOARD_TILES[id].code];
-const cargoName = (entry: VoyageLogEntry, isVi: boolean) =>
-  isVi
-    ? (entry.kind === 'empty' ? 'Container rỗng' : entry.reeferBonus !== undefined ? 'Hàng lạnh' : 'Hàng khô')
-    : (entry.kind === 'empty' ? 'Empty Container' : entry.reeferBonus !== undefined ? 'Reefer Cargo' : 'Dry Cargo');
+const cargoName = (entry: VoyageLogEntry, lang: Language) =>
+  entry.kind === 'empty'
+    ? pickText(lang, { en: 'Empty Container', vi: 'Container rỗng', ko: '공컨테이너', zh: '空箱' })
+    : entry.reeferBonus !== undefined
+      ? pickText(lang, { en: 'Reefer Cargo', vi: 'Hàng lạnh', ko: '냉동 화물', zh: '冷箱货物' })
+      : pickText(lang, { en: 'Dry Cargo', vi: 'Hàng khô', ko: '일반 화물', zh: '干货' });
 
 type ChartRoute = 'delivered' | 'original';
 
 function VoyageMap({ entry, view }: { entry: VoyageLogEntry; view: ChartRoute }) {
+  const { lang, pick } = useI18n();
   const original = view === 'original' ? entry.destinationAmendment : undefined;
   const from = guide(entry.originTileId), to = guide(original?.firstDestinationTileId ?? entry.destinationTileId);
+  const fromLoc = localizePort(from, lang), toLoc = localizePort(to, lang);
   const distance = original?.originalQuote.distanceNm ?? entry.distanceNm;
+  const formattedDist = lang === 'vi' ? number.format(distance) : distance.toLocaleString('en-US');
   const route = useMemo(() => voyageRoute(from, to), [from, to]);
   const [play, setPlay] = useState(0);
   const reduceMotion = useReducedMotion();
@@ -51,9 +57,23 @@ function VoyageMap({ entry, view }: { entry: VoyageLogEntry; view: ChartRoute })
   const x = here.x + (next.x - here.x) * (step - i);
   const y = here.y + (next.y - here.y) * (step - i);
   const gridSpacing = [1, 5, 15, 30].find(degrees => degrees * route.scale >= 42) ?? 30;
+  const nmUnit = pick({ en: 'nm', vi: 'hải lý', ko: '해리', zh: '海里' });
 
   return <figure className="voyage-map">
-    <svg viewBox="0 0 480 224" role="img" aria-label={`${original ? 'Tuyến dự kiến ban đầu' : 'Tuyến hàng'} từ ${from.name} đến ${to.name}, ${number.format(distance)} hải lý`}
+    <svg viewBox="0 0 480 224" role="img"
+      aria-label={original
+        ? pick({
+            en: `Original planned route from ${fromLoc.name} to ${toLoc.name}, ${formattedDist} ${nmUnit}`,
+            vi: `Tuyến dự kiến ban đầu từ ${fromLoc.name} đến ${toLoc.name}, ${formattedDist} ${nmUnit}`,
+            ko: `${fromLoc.name}에서 ${toLoc.name}까지 최초 예정 항로, ${formattedDist} ${nmUnit}`,
+            zh: `原计划航线：${fromLoc.name} 至 ${toLoc.name}，${formattedDist} ${nmUnit}`,
+          })
+        : pick({
+            en: `Cargo route from ${fromLoc.name} to ${toLoc.name}, ${formattedDist} ${nmUnit}`,
+            vi: `Tuyến hàng từ ${fromLoc.name} đến ${toLoc.name}, ${formattedDist} ${nmUnit}`,
+            ko: `${fromLoc.name}에서 ${toLoc.name}까지 화물 항로, ${formattedDist} ${nmUnit}`,
+            zh: `货运航线：${fromLoc.name} 至 ${toLoc.name}，${formattedDist} ${nmUnit}`,
+          })}
       data-voyage-route={entry.bookingId} data-chart-route={view} data-voyage-progress={progress.toFixed(3)}>
       <defs><pattern id={pattern} width={gridSpacing} height={gridSpacing} patternUnits="userSpaceOnUse">
         <path d={`M${gridSpacing} 0H0V${gridSpacing}`} fill="none" stroke="#719891" strokeWidth={.65 / route.scale} />
@@ -81,11 +101,14 @@ function VoyageMap({ entry, view }: { entry: VoyageLogEntry; view: ChartRoute })
     </svg>
     <figcaption>{entry.destinationAmendment
       ? <span className="voyage-chart-key" data-chart-key={view}>
-        {original ? 'Tuyến dự kiến' : 'Tuyến minh họa từ cảng xếp đến cảng dỡ'} · {to.name}{to.country !== to.name && `, ${to.country}`}
+        {original
+          ? pick({ en: 'Original planned route', vi: 'Tuyến dự kiến', ko: '최초 예정 항로', zh: '原计划航线' })
+          : pick({ en: 'Illustrated route from load to discharge port', vi: 'Tuyến minh họa từ cảng xếp đến cảng dỡ', ko: '선적항에서 하역항까지 예시 항로', zh: '装货港至卸货港示意航线' })}
+        {' · '}{toLoc.name}{toLoc.country !== toLoc.name && `, ${toLoc.country}`}
       </span>
-      : <span>Tuyến minh họa từ cảng xếp đến cảng dỡ.</span>}
+      : <span>{pick({ en: 'Illustrated route from load to discharge port.', vi: 'Tuyến minh họa từ cảng xếp đến cảng dỡ.', ko: '선적항에서 하역항까지 예시 항로.', zh: '装货港至卸货港示意航线。' })}</span>}
       {!staticMap && <button type="button" data-voyage-replay onClick={() => setPlay(n => n + 1)}>
-        <RotateCcw size={13} aria-hidden="true" /> Phát lại</button>}
+        <RotateCcw size={13} aria-hidden="true" /> {pick({ en: 'Replay', vi: 'Phát lại', ko: '다시 재생', zh: '重放' })}</button>}
     </figcaption>
   </figure>;
 }
@@ -93,29 +116,47 @@ function VoyageMap({ entry, view }: { entry: VoyageLogEntry; view: ChartRoute })
 function AmendmentSummary({ entry, view, onView }: {
   entry: VoyageLogEntry; view: ChartRoute; onView: (view: ChartRoute) => void;
 }) {
+  const { lang, pick } = useI18n();
   const id = useId();
   const amendment = entry.destinationAmendment;
   if (!amendment) return null;
-  const delivered = guide(entry.destinationTileId), original = guide(amendment.firstDestinationTileId);
+  const delivered = localizePort(guide(entry.destinationTileId), lang);
+  const original = localizePort(guide(amendment.firstDestinationTileId), lang);
   const originalQuote = amendment.originalQuote;
-  const freight = (distance: number, reward: number) => `${number.format(distance)} hải lý · ${money(reward)}`;
+  const nmUnit = pick({ en: 'nm', vi: 'hải lý', ko: '해리', zh: '海里' });
+  const freight = (distance: number, reward: number) => `${lang === 'vi' ? number.format(distance) : distance.toLocaleString('en-US')} ${nmUnit} · ${money(reward)}`;
 
   if (entry.destinationTileId === amendment.firstDestinationTileId) {
     const sameQuote = entry.distanceNm === originalQuote.distanceNm && entry.baseFreight === originalQuote.reward;
     return <div className="voyage-amendment voyage-amendment-return" data-amendment-summary>
-      <strong>Đã đổi đích {amendment.count} lần và giao tại {delivered.name}, cảng dỡ trước lần đổi đầu tiên được ghi.</strong>
-      <p>{sameQuote ? 'Cước cơ bản trước khi đổi và khi giao' : 'Cước cơ bản trước khi đổi'} · {freight(originalQuote.distanceNm, originalQuote.reward)}</p>
-      {!sameQuote && <p>Cước cơ bản khi giao · {freight(entry.distanceNm, entry.baseFreight)}</p>}
+      <strong>
+        {pick({
+          en: `Diverted ${amendment.count} time(s) and delivered at ${delivered.name}, the original destination.`,
+          vi: `Đã đổi đích ${amendment.count} lần và giao tại ${delivered.name}, cảng dỡ trước lần đổi đầu tiên được ghi.`,
+          ko: `${amendment.count}회 목적항 변경 후 최초 목적항인 ${delivered.name}에 배송했습니다.`,
+          zh: `经过 ${amendment.count} 次改港后最终仍在原目的港 ${delivered.name} 交付。`,
+        })}
+      </strong>
+      <p>
+        {sameQuote
+          ? pick({ en: 'Base freight (before diversion & at delivery)', vi: 'Cước cơ bản trước khi đổi và khi giao', ko: '변경 전 및 배송 시 기본 운임', zh: '改港前与交付时基础运费' })
+          : pick({ en: 'Base freight before diversion', vi: 'Cước cơ bản trước khi đổi', ko: '변경 전 기본 운임', zh: '改港前基础运费' })}
+        {' · '}{freight(originalQuote.distanceNm, originalQuote.reward)}
+      </p>
+      {!sameQuote && <p>{pick({ en: 'Base freight at delivery', vi: 'Cước cơ bản khi giao', ko: '배송 시 기본 운임', zh: '交付时基础运费' })} · {freight(entry.distanceNm, entry.baseFreight)}</p>}
     </div>;
   }
 
   const options = [
-    { route: 'delivered', label: 'Cảng đã giao', port: delivered, distance: entry.distanceNm, amount: entry.baseFreight },
-    { route: 'original', label: 'Đích trước khi đổi', port: original, distance: originalQuote.distanceNm, amount: originalQuote.reward },
+    { route: 'delivered', label: pick({ en: 'Delivered Port', vi: 'Cảng đã giao', ko: '실제 하역항', zh: '实际交付港' }), port: delivered, distance: entry.distanceNm, amount: entry.baseFreight },
+    { route: 'original', label: pick({ en: 'Original Destination', vi: 'Đích trước khi đổi', ko: '변경 전 목적항', zh: '改港前目的港' }), port: original, distance: originalQuote.distanceNm, amount: originalQuote.reward },
   ] as const;
   return <div className="voyage-amendment" data-amendment-summary>
-    <div className="voyage-amendment-heading"><strong>Đã đổi đích {amendment.count} lần</strong><span>Hải lý · Cước cơ bản</span></div>
-    <div className="voyage-amendment-routes" role="group" aria-label="Chọn tuyến để xem trên hải đồ">
+    <div className="voyage-amendment-heading">
+      <strong>{pick({ en: `Diverted ${amendment.count} time(s)`, vi: `Đã đổi đích ${amendment.count} lần`, ko: `목적항 ${amendment.count}회 변경`, zh: `改港 ${amendment.count} 次` })}</strong>
+      <span>{pick({ en: 'Distance · Base Freight', vi: 'Hải lý · Cước cơ bản', ko: '해리 · 기본 운임', zh: '海里 · 基础运费' })}</span>
+    </div>
+    <div className="voyage-amendment-routes" role="group" aria-label={pick({ en: 'Select route to view on chart', vi: 'Chọn tuyến để xem trên hải đồ', ko: '해도에서 볼 항로 선택', zh: '选择要在海图上查看的航线' })}>
       {options.map(({ route, label, port, distance, amount }) => <button type="button" key={route}
         data-amendment-route={route} aria-label={label} aria-describedby={`${id}-${route}`}
         aria-pressed={view === route} onClick={() => onView(route)}>
@@ -128,41 +169,58 @@ function AmendmentSummary({ entry, view, onView }: {
   </div>;
 }
 
-function Fare({ entry, isVi }: { entry: VoyageLogEntry; isVi: boolean }) {
+function Fare({ entry, lang }: { entry: VoyageLogEntry; lang: Language }) {
   return <dl className="voyage-fare">
-    <div data-voyage-fare="base"><dt>{isVi ? 'Cước cơ bản' : 'Base Freight'}</dt><dd>{money(entry.baseFreight)}</dd></div>
-    {entry.reeferBonus !== undefined && <div data-voyage-fare="reefer"><dt>{isVi ? (entry.reeferBonus ? 'Phụ phí lạnh' : 'Phụ phí lạnh · trễ hạn') : (entry.reeferBonus ? 'Reefer Bonus' : 'Reefer · Missed')}</dt>
+    <div data-voyage-fare="base"><dt>{pickText(lang, { en: 'Base Freight', vi: 'Cước cơ bản', ko: '기본 운임', zh: '基础运费' })}</dt><dd>{money(entry.baseFreight)}</dd></div>
+    {entry.reeferBonus !== undefined && <div data-voyage-fare="reefer"><dt>
+      {entry.reeferBonus
+        ? pickText(lang, { en: 'Reefer Bonus', vi: 'Phụ phí lạnh', ko: '냉동 보너스', zh: '冷箱奖励' })
+        : pickText(lang, { en: 'Reefer · Missed', vi: 'Phụ phí lạnh · trễ hạn', ko: '냉동 · 기한 초과', zh: '冷箱 · 逾期' })}
+    </dt>
       <dd>{money(entry.reeferBonus)}</dd></div>}
-    {entry.tenderBonus !== undefined && <div data-voyage-fare="tender"><dt>{isVi ? 'Thưởng hợp đồng' : 'Contract Bonus'}</dt><dd>{money(entry.tenderBonus)}</dd></div>}
-    {entry.backhaulBonus !== undefined && <div data-voyage-fare="backhaul"><dt>{isVi ? 'Thưởng chiều về' : 'Backhaul Bonus'}</dt><dd>{money(entry.backhaulBonus)}</dd></div>}
-    <div data-voyage-fare="total"><dt>{isVi ? 'Tổng đã nhận' : 'Total Earned'}</dt><dd>{money(getVoyagePayment(entry))}</dd></div>
+    {entry.tenderBonus !== undefined && <div data-voyage-fare="tender"><dt>{pickText(lang, { en: 'Contract Bonus', vi: 'Thưởng hợp đồng', ko: '계약 보너스', zh: '合同奖励' })}</dt><dd>{money(entry.tenderBonus)}</dd></div>}
+    {entry.backhaulBonus !== undefined && <div data-voyage-fare="backhaul"><dt>{pickText(lang, { en: 'Backhaul Bonus', vi: 'Thưởng chiều về', ko: '복화물 보너스', zh: '回程奖励' })}</dt><dd>{money(entry.backhaulBonus)}</dd></div>}
+    <div data-voyage-fare="total"><dt>{pickText(lang, { en: 'Total Earned', vi: 'Tổng đã nhận', ko: '총 수익', zh: '总收入' })}</dt><dd>{money(getVoyagePayment(entry))}</dd></div>
   </dl>;
 }
 
-function VoyageDetail({ entry, isVi }: { entry: VoyageLogEntry; isVi: boolean }) {
+function VoyageDetail({ entry, lang }: { entry: VoyageLogEntry; lang: Language }) {
   const [view, setView] = useState<ChartRoute>('delivered');
   const original = view === 'original' ? entry.destinationAmendment : undefined;
-  const destination = guide(original?.firstDestinationTileId ?? entry.destinationTileId);
-  const originGuide = guide(entry.originTileId);
-  return <article className="voyage-selected" aria-label={isVi ? 'Chuyến đang xem' : 'Selected Voyage'}>
-    <div className="voyage-log-meta">{isVi ? `Vòng ${entry.round}` : `Round ${entry.round}`} <span>·</span> {cargoName(entry, isVi)}</div>
-    <h3>{isVi ? originGuide.name : originGuide.nameEn} <ArrowRight aria-label={isVi ? 'đến' : 'to'} /> {isVi ? destination.name : destination.nameEn}</h3>
+  const destination = localizePort(guide(original?.firstDestinationTileId ?? entry.destinationTileId), lang);
+  const originGuide = localizePort(guide(entry.originTileId), lang);
+  const deliveredPort = localizePort(guide(entry.destinationTileId), lang);
+  const nmUnit = pickText(lang, { en: 'nm', vi: 'hải lý', ko: '해리', zh: '海里' });
+  return <article className="voyage-selected" aria-label={pickText(lang, { en: 'Selected Voyage', vi: 'Chuyến đang xem', ko: '선택한 항차', zh: '当前查看的航次' })}>
+    <div className="voyage-log-meta">{pickText(lang, { en: `Round ${entry.round}`, vi: `Vòng ${entry.round}`, ko: `${entry.round}라운드`, zh: `第 ${entry.round} 回合` })} <span>·</span> {cargoName(entry, lang)}</div>
+    <h3>{originGuide.name} <ArrowRight aria-label={pickText(lang, { en: 'to', vi: 'đến', ko: '→', zh: '至' })} /> {destination.name}</h3>
     {entry.destinationAmendment ? <AmendmentSummary entry={entry} view={view} onView={setView} />
-      : <p className="voyage-distance">{isVi ? `${number.format(entry.distanceNm)} hải lý` : `${entry.distanceNm.toLocaleString('en-US')} nm`}</p>}
+      : <p className="voyage-distance">{`${lang === 'vi' ? number.format(entry.distanceNm) : entry.distanceNm.toLocaleString('en-US')} ${nmUnit}`}</p>}
     <VoyageMap key={view} entry={entry} view={view} />
-    {entry.streetTurn && <p className="voyage-distance" data-voyage-street-turn>{isVi
-      ? `Vỏ nhập được chuyển thẳng đến nhà xuất khẩu, tạo 1 lô hàng tại ${guide(entry.destinationTileId).name}.`
-      : `Street-turn created +1 export lot at ${guide(entry.destinationTileId).nameEn}.`}</p>}
-    {entry.destinationAmendment && <h4 className="voyage-payment-heading">{isVi ? `Đã thanh toán tại ${guide(entry.destinationTileId).name}` : `Settled at ${guide(entry.destinationTileId).nameEn}`}</h4>}
-    <Fare entry={entry} isVi={isVi} />
+    {entry.streetTurn && <p className="voyage-distance" data-voyage-street-turn>
+      {pickText(lang, {
+        en: `Street-turn created +1 export lot at ${deliveredPort.name}.`,
+        vi: `Vỏ nhập được chuyển thẳng đến nhà xuất khẩu, tạo 1 lô hàng tại ${deliveredPort.name}.`,
+        ko: `스트리트 턴으로 ${deliveredPort.name}에 수출 +1로트가 생성되었습니다.`,
+        zh: `通过原地回用在 ${deliveredPort.name} 新增 1 批出口货。`,
+      })}
+    </p>}
+    {entry.destinationAmendment && <h4 className="voyage-payment-heading">
+      {pickText(lang, {
+        en: `Settled at ${deliveredPort.name}`,
+        vi: `Đã thanh toán tại ${deliveredPort.name}`,
+        ko: `${deliveredPort.name}에서 정산 완료`,
+        zh: `已在 ${deliveredPort.name} 结算`,
+      })}
+    </h4>}
+    <Fare entry={entry} lang={lang} />
   </article>;
 }
 
 interface Props { gameState: GameState; myPlayerId: string | null; onClose: () => void }
 
 export function VoyageLog({ gameState, myPlayerId, onClose }: Props) {
-  const { lang } = useI18n();
-  const isVi = lang === 'vi';
+  const { lang, pick } = useI18n();
   const titleId = useId();
   const [captain, setCaptain] = useState(myPlayerId ?? gameState.players[0]?.id ?? '');
   const [selected, setSelected] = useState<number | null>(null);
@@ -175,34 +233,36 @@ export function VoyageLog({ gameState, myPlayerId, onClose }: Props) {
   return <BoardDialog labelledBy={titleId} onClose={onClose}>
     <section className="chart-dialog-sheet voyage-log">
       <header className="voyage-log-heading">
-        <h2 className="chart-dialog-title" id={titleId}>{isVi ? 'Nhật ký hành trình' : 'Voyage Log'}</h2>
-        <button type="button" onClick={onClose} aria-label={isVi ? 'Đóng nhật ký hành trình' : 'Close Voyage Log'} className="chart-dialog-close"><X /></button>
+        <h2 className="chart-dialog-title" id={titleId}>{pick({ en: 'Voyage Log', vi: 'Nhật ký hành trình', ko: '항해 기록', zh: '航行日志' })}</h2>
+        <button type="button" onClick={onClose} aria-label={pick({ en: 'Close Voyage Log', vi: 'Đóng nhật ký hành trình', ko: '항해 기록 닫기', zh: '关闭航行日志' })} className="chart-dialog-close"><X /></button>
       </header>
       <div className="voyage-log-toolbar">
-        <label>{isVi ? 'Thuyền trưởng' : 'Captain'} <select value={captain} data-voyage-captain
+        <label>{pick({ en: 'Captain', vi: 'Thuyền trưởng', ko: '선장', zh: '船长' })} <select value={captain} data-voyage-captain
           onChange={e => { setCaptain(e.target.value); setSelected(null); }}>
-          {gameState.players.map(p => <option key={p.id} value={p.id}>{localizePlayerName(p.name, isVi)}{p.id === myPlayerId ? (isVi ? ' (bạn)' : ' (you)') : ''}</option>)}
+          {gameState.players.map(p => <option key={p.id} value={p.id}>
+            {localizeBotName(p.name, lang)}{p.id === myPlayerId ? pick({ en: ' (you)', vi: ' (bạn)', ko: ' (나)', zh: '（你）' }) : ''}
+          </option>)}
         </select></label>
         <dl className="voyage-summary">
-          <div><dt>{isVi ? 'Chuyến đã ghi' : 'Logged Voyages'}</dt><dd>{entries.length}</dd></div>
-          <div><dt>{isVi ? 'Hải lý' : 'Nautical Miles'}</dt><dd>{isVi ? number.format(miles) : miles.toLocaleString('en-US')}</dd></div>
-          <div><dt>{isVi ? 'Tổng đã ghi' : 'Total Earned'}</dt><dd>{money(total)}</dd></div>
+          <div><dt>{pick({ en: 'Logged Voyages', vi: 'Chuyến đã ghi', ko: '기록된 항차', zh: '已记录航次' })}</dt><dd>{entries.length}</dd></div>
+          <div><dt>{pick({ en: 'Nautical Miles', vi: 'Hải lý', ko: '해리', zh: '海里' })}</dt><dd>{lang === 'vi' ? number.format(miles) : miles.toLocaleString('en-US')}</dd></div>
+          <div><dt>{pick({ en: 'Total Earned', vi: 'Tổng đã ghi', ko: '총 수익', zh: '总收入' })}</dt><dd>{money(total)}</dd></div>
         </dl>
       </div>
       {active ? <div className="voyage-log-content">
-        <VoyageDetail key={`${active.playerId}:${active.bookingId}`} entry={active} isVi={isVi} />
-        <section className="voyage-entries" aria-label={isVi ? 'Các chuyến đã giao' : 'Completed Voyages'}>
-          <h3>{isVi ? 'Các chuyến đã giao' : 'Completed Voyages'}</h3>
+        <VoyageDetail key={`${active.playerId}:${active.bookingId}`} entry={active} lang={lang} />
+        <section className="voyage-entries" aria-label={pick({ en: 'Completed Voyages', vi: 'Các chuyến đã giao', ko: '완료된 항차', zh: '已完成航次' })}>
+          <h3>{pick({ en: 'Completed Voyages', vi: 'Các chuyến đã giao', ko: '완료된 항차', zh: '已完成航次' })}</h3>
           <ol>{entries.map(entry => <li key={entry.bookingId}><button type="button" data-voyage-booking={entry.bookingId}
             aria-pressed={active.bookingId === entry.bookingId} onClick={() => setSelected(entry.bookingId)}>
-            <span>{isVi ? `Vòng ${entry.round}` : `Round ${entry.round}`} · {cargoName(entry, isVi)}</span>
+            <span>{pick({ en: `Round ${entry.round}`, vi: `Vòng ${entry.round}`, ko: `${entry.round}라운드`, zh: `第 ${entry.round} 回合` })} · {cargoName(entry, lang)}</span>
             <strong>{guide(entry.originTileId).code} → {guide(entry.destinationTileId).code}</strong>
             <small>{money(getVoyagePayment(entry))}</small>
           </button></li>)}</ol>
         </section>
       </div> : <div className="voyage-empty"><BookOpen aria-hidden="true" />
-        <p>{isVi ? 'Chưa có chuyến giao nào được ghi cho thuyền trưởng này.' : 'No completed voyages recorded for this captain yet.'}</p></div>}
-      {incomplete && <p className="voyage-partial">{isVi ? 'Các chuyến giao trước khi có nhật ký chưa có biên nhận chi tiết.' : 'Earlier deliveries do not have detailed receipts.'}</p>}
+        <p>{pick({ en: 'No completed voyages recorded for this captain yet.', vi: 'Chưa có chuyến giao nào được ghi cho thuyền trưởng này.', ko: '이 선장의 완료된 항해 기록이 아직 없습니다.', zh: '该船长暂无已记录的完成航次。' })}</p></div>}
+      {incomplete && <p className="voyage-partial">{pick({ en: 'Earlier deliveries do not have detailed receipts.', vi: 'Các chuyến giao trước khi có nhật ký chưa có biên nhận chi tiết.', ko: '이전 배송 건에는 상세 영수증이 없습니다.', zh: '早期交付记录不包含详细回执。' })}</p>}
     </section>
   </BoardDialog>;
 }

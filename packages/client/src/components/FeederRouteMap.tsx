@@ -1,11 +1,11 @@
 import { useId, useMemo } from 'react';
-import type { PortGuide } from './ports/portGuide.js';
+import { localizePort, type PortGuide } from './ports/portGuide.js';
 import { voyageRoute } from './ports/voyageRoute.js';
+import { useI18n } from '../i18n/I18nContext.js';
 import './feeder-route-map.css';
 
 interface Props { origin: PortGuide; destination: PortGuide; distanceNm: number; is3D: boolean }
 interface Point { x: number; y: number }
-const number = new Intl.NumberFormat('vi-VN');
 const bound = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const center = { x: 240, y: 112 };
 
@@ -43,6 +43,12 @@ function MooredShip({ is3D }: { is3D: boolean }) {
 }
 
 export function FeederRouteMap({ origin, destination, distanceNm, is3D }: Props) {
+  const { lang, pick } = useI18n();
+  const locale = lang === 'en' ? 'en-US' : lang === 'ko' ? 'ko-KR' : lang === 'zh' ? 'zh-CN' : 'vi-VN';
+  const number = new Intl.NumberFormat(locale);
+  const originName = localizePort(origin, lang).name;
+  const destinationName = localizePort(destination, lang).name;
+  const nmUnit = pick({ en: 'nm', vi: 'hải lý', ko: '해리', zh: '海里' });
   const route = useMemo(() => voyageRoute(origin, destination), [origin, destination]);
   const id = useId();
   const scale = Math.min(80, route.scale);
@@ -69,7 +75,12 @@ export function FeederRouteMap({ origin, destination, distanceNm, is3D }: Props)
 
   return <svg className="feeder-route-map" viewBox="0 0 480 224" role="img" data-feeder-map
     data-origin={origin.code} data-destination={destination.code}
-    aria-label={`Dự kiến nối cảng từ ${origin.name} (${origin.code}) đến ${destination.name} (${destination.code}), ${number.format(distanceNm)} hải lý. Tàu đang ở ${origin.name}.`}>
+    aria-label={pick({
+      en: `Planned feeder leg from ${originName} (${origin.code}) to ${destinationName} (${destination.code}), ${number.format(distanceNm)} nm. Vessel is at ${originName}.`,
+      vi: `Dự kiến nối cảng từ ${originName} (${origin.code}) đến ${destinationName} (${destination.code}), ${number.format(distanceNm)} hải lý. Tàu đang ở ${originName}.`,
+      ko: `${originName}(${origin.code})에서 ${destinationName}(${destination.code})까지 피더 항차 예정, ${number.format(distanceNm)} 해리. 선박은 현재 ${originName}에 있습니다.`,
+      zh: `计划支线航段：从${originName} (${origin.code}) 至${destinationName} (${destination.code})，航距 ${number.format(distanceNm)} 海里。船舶当前位于${originName}。`,
+    })}>
     <defs>
       <pattern id={id + '-grid'} width={step * scale} height={step * scale} x={world.x} y={world.y} patternUnits="userSpaceOnUse">
         <path d={`M${step * scale} 0H0V${step * scale}`} fill="none" stroke="#5b8781" strokeWidth=".7" opacity=".55" />
@@ -104,13 +115,18 @@ export function FeederRouteMap({ origin, destination, distanceNm, is3D }: Props)
     <circle cx={from.x} cy={from.y} r="4.2" fill="#214954" stroke="#fff8df" strokeWidth="1.4" />
     <g data-feeder-ship={is3D ? '3d' : '2d'} transform={`translate(${from.x} ${from.y}) ${shipTransform}`}><MooredShip is3D={is3D} /></g>
     <text className="feeder-map-distance" x={middle.x + labelX * 13} y={middle.y + labelY * 16 + 3}
-      textAnchor={labelX > .45 ? 'start' : 'middle'}>{number.format(distanceNm)} hải lý</text>
+      textAnchor={labelX > .45 ? 'start' : 'middle'}>{number.format(distanceNm)} {nmUnit}</text>
     <g className="feeder-map-north" transform="translate(15 12)">
       <path d="M7 1 13 19 7 15 1 19Z" fill="#f8f5df" stroke="#34585c" /><path d="M7 1V15L1 19Z" fill="#34585c" />
-      <text x="7" y="30" textAnchor="middle">B</text>
+      <text x="7" y="30" textAnchor="middle">{pick({ en: 'N', vi: 'B', ko: '북', zh: '北' })}</text>
     </g>
     {detail && <svg x="12" y="145" width="102" height="67" viewBox="0 0 102 67" className="feeder-map-inset">
-      <title>Vị trí hai cảng trên bản đồ khu vực</title>
+      <title>{pick({
+        en: 'Both ports on the regional map',
+        vi: 'Vị trí hai cảng trên bản đồ khu vực',
+        ko: '지역 지도상 두 항구의 위치',
+        zh: '两座港口在区域地图上的位置',
+      })}</title>
       <rect width="102" height="67" fill="#b6d8ce" />
       <g transform={`translate(${51 - midX * 8} ${32 - midY * 8}) scale(8)`}>
         {route.mapOffsets.map(offset => <g key={offset} transform={`translate(${offset} 0)`}>{svgWorld}</g>)}
@@ -121,7 +137,7 @@ export function FeederRouteMap({ origin, destination, distanceNm, is3D }: Props)
     </svg>}
     <g className="feeder-map-scale" transform="translate(467 211)">
       <path d={`M${-scaleLength} -4V0H0V-4`} fill="none" stroke="#385e5c" strokeWidth="1.5" />
-      <text x={-scaleLength / 2} y="-6" textAnchor="middle">{scaleMiles} hl</text>
+      <text x={-scaleLength / 2} y="-6" textAnchor="middle">{scaleMiles} {pick({ en: 'nm', vi: 'hl', ko: '해리', zh: '海里' })}</text>
     </g>
   </svg>;
 }
