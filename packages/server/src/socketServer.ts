@@ -30,6 +30,7 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
     })),
     isGameStarted: room.isGameStarted,
     hasActiveGame: !!room.gameState,
+    spectatorCount: room.spectators.size,
   });
 
   const roomManager = new RoomManager({
@@ -39,6 +40,12 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       const publicEvents = publicGameEvents(events);
       for (const [socketId, playerId] of room.socketToPlayer) {
         io.to(socketId).emit('game:update', { state: gameStateForPlayer(state, playerId), events: publicEvents });
+      }
+      if (room.spectators.size > 0) {
+        const spectatorState = gameStateForPlayer(state, undefined);
+        for (const socketId of room.spectators.keys()) {
+          io.to(socketId).emit('game:update', { state: spectatorState, events: publicEvents });
+        }
       }
     },
     onTimerTick: (roomId, remainingSeconds, playerId) => {
@@ -266,14 +273,26 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       }
     );
 
-    // 6. Quick Reaction / Emote & Quick Chat
+    // 6. Quick Reaction / Emote & Quick Chat (Players + Spectators)
     socket.on(
       'game:reaction',
       (data: { roomId: string; playerId: string; emoji: string }) => {
         const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
-        const sender = room?.socketToPlayer.get(socket.id);
-        if (!room || !sender || typeof data.emoji !== 'string' || !isValidReaction(data.emoji)) return;
-        io.to(room.id).emit('game:reaction', { playerId: sender, emoji: data.emoji });
+        if (!room || typeof data.emoji !== 'string' || !isValidReaction(data.emoji)) return;
+        const sender = room.socketToPlayer.get(socket.id);
+        if (sender) {
+          io.to(room.id).emit('game:reaction', { playerId: sender, emoji: data.emoji });
+          return;
+        }
+        const spectator = room.spectators.get(socket.id);
+        if (spectator) {
+          io.to(room.id).emit('game:reaction', {
+            playerId: spectator.id,
+            senderName: spectator.name,
+            isSpectator: true,
+            emoji: data.emoji,
+          });
+        }
       }
     );
 
@@ -281,11 +300,75 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
       'game:quick-chat',
       (data: { roomId: string; playerId: string; phraseId: string }) => {
         const room = typeof data?.roomId === 'string' ? roomManager.getRoom(data.roomId) : undefined;
-        const sender = room?.socketToPlayer.get(socket.id);
-        if (!room || !sender || typeof data.phraseId !== 'string' || !ALLOWED_QUICK_CHAT_IDS.has(data.phraseId)) return;
-        io.to(room.id).emit('game:quick-chat', { playerId: sender, phraseId: data.phraseId });
+        if (!room || typeof data.phraseId !== 'string' || !ALLOWED_QUICK_CHAT_IDS.has(data.phraseId)) return;
+        const sender = room.socketToPlayer.get(socket.id);
+        if (sender) {
+          io.to(room.id).emit('game:quick-chat', { playerId: sender, phraseId: data.phraseId });
+          return;
+        }
+        const spectator = room.spectators.get(socket.id);
+        if (spectator) {
+          io.to(room.id).emit('game:quick-chat', {
+            playerId: spectator.id,
+            senderName: spectator.name,
+            isSpectator: true,
+            phraseId: data.phraseId,
+          });
+        }
       }
     );
+
+    // 6b. Live Spectator Mode (Join / Leave)
+    socket.on(
+      'room:spectate',
+      (data: { roomId: string; viewerName?: string }, callback?: (res: any) => void) => {
+        const now = Date.now();
+        if (now - lastJoinAt < JOIN_COOLDOWN_MS) {
+          callback?.({ success: false, error: 'Thao tác quá nhanh. Vui lòng chờ 1 giây!' });
+          return;
+        }
+        lastJoinAt = now;
+        if (typeof data?.roomId !== 'string' || !data.roomId.trim()) {
+          callback?.({ success: false, error: 'Vui lòng nhập mã phòng hợp lệ!' });
+          return;
+        }
+        const result = roomManager.joinAsSpectator(data.roomId, data.viewerName ?? '', socket.id);
+        if (!result.success || !result.room) {
+          callback?.({ success: false, error: result.error });
+          return;
+        }
+
+        socket.join(result.room.id);
+        const serialized = serializeRoom(result.room);
+        io.to(result.room.id).emit('room:state', serialized);
+
+        if (result.room.isGameStarted && result.room.gameState) {
+          const spectatorState = gameStateForPlayer(result.room.gameState, undefined);
+          socket.emit('game:init', { state: spectatorState });
+          if (result.room.timer && !spectatorState.winnerId) {
+            socket.emit('game:timer', {
+              remainingSeconds: result.room.timer.getRemainingSeconds(),
+              playerId: getTimerPlayerId(spectatorState),
+            });
+          }
+        }
+
+        callback?.({
+          success: true,
+          roomId: result.room.id,
+          spectatorId: result.spectatorId,
+          viewerName: result.viewerName,
+          room: serialized,
+        });
+      }
+    );
+
+    socket.on('room:leave-spectate', () => {
+      const leftRoomId = roomManager.leaveSpectator(socket.id);
+      if (leftRoomId) {
+        socket.leave(leftRoomId);
+      }
+    });
 
     // 7. Disconnect
     socket.on('disconnect', () => {

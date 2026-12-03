@@ -3,7 +3,7 @@ import {
   FREIGHT_RIVALS, FREIGHT_RIVAL_STYLES, VESSEL_TOKENS,
   type FreightRivalStyle, type GameSettings, type VesselToken,
 } from '@one-monopoly/shared';
-import { ArrowRight, BookOpen, Bot, Check, Compass, Copy, KeyRound, Link2, Plus, QrCode, SlidersHorizontal, UserMinus, Users, X } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, Check, Compass, Copy, Eye, KeyRound, Link2, Plus, QrCode, SlidersHorizontal, UserMinus, Users, X } from 'lucide-react';
 import { RoomState } from '../hooks/useSocket.js';
 import { getTokenLocalized } from './TokenBadge.js';
 import { useIdleMotion } from '../hooks/useIdleMotion.js';
@@ -19,11 +19,13 @@ interface Props {
   myPlayerId: string | null;
   onCreateRoom: (name: string, token: VesselToken) => void;
   onJoinRoom: (roomId: string, name: string, token: VesselToken) => void;
+  onSpectateRoom?: (roomId: string, viewerName?: string) => void;
   onToggleReady: (isReady: boolean) => void;
   onStartGame: (mode: 'classic' | 'logistics', style?: FreightRivalStyle, settings?: GameSettings) => void;
   onAddBot?: () => void;
   onRemoveBot?: (botId: string) => void;
   onKickPlayer?: (playerId: string) => void;
+  isSpectator?: boolean;
   isStarting?: boolean;
   onLeaveRoom: () => void;
 }
@@ -440,7 +442,7 @@ function HostStart({ room, onStartGame, isStarting }: Pick<Props, 'onStartGame' 
 }
 
 export const Lobby: React.FC<Props> = ({
-  room, myPlayerId, onCreateRoom, onJoinRoom, onToggleReady, onStartGame, onAddBot, onRemoveBot, onKickPlayer, isStarting = false, onLeaveRoom,
+  room, myPlayerId, onCreateRoom, onJoinRoom, onSpectateRoom, onToggleReady, onStartGame, onAddBot, onRemoveBot, onKickPlayer, isSpectator = false, isStarting = false, onLeaveRoom,
 }) => {
   const { lang, t, pick } = useI18n();
   const idleMotion = useIdleMotion();
@@ -448,7 +450,7 @@ export const Lobby: React.FC<Props> = ({
   const [playerName, setPlayerName] = useState('ONE 01');
   const [roomCode, setRoomCode] = useState('');
   const [selectedToken, setSelectedToken] = useState<VesselToken>('ONE_APUS');
-  const [copied, setCopied] = useState<'code' | 'link' | false>(false);
+  const [copied, setCopied] = useState<'code' | 'link' | 'watch' | false>(false);
   const [showQr, setShowQr] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [manualCode, setManualCode] = useState('');
@@ -468,6 +470,7 @@ export const Lobby: React.FC<Props> = ({
   }, [copied]);
 
   const inviteUrl = room ? `${window.location.origin}/?room=${encodeURIComponent(room.id)}` : '';
+  const watchUrl = room ? `${window.location.origin}/?watch=${encodeURIComponent(room.id)}` : '';
 
   useEffect(() => {
     if (!showQr || !inviteUrl) return;
@@ -504,6 +507,17 @@ export const Lobby: React.FC<Props> = ({
       setCopied('link');
     } catch {
       setManualCode(inviteUrl);
+    }
+  }
+
+  async function copyWatchLink() {
+    if (!room || !watchUrl) return;
+    try {
+      await navigator.clipboard.writeText(watchUrl);
+      setManualCode('');
+      setCopied('watch');
+    } catch {
+      setManualCode(watchUrl);
     }
   }
 
@@ -546,6 +560,18 @@ export const Lobby: React.FC<Props> = ({
                   </button>
                   <button
                     type="button"
+                    data-testid="copy-watch-link-btn"
+                    className="chart-link-button"
+                    onClick={copyWatchLink}
+                    title={pick({ en: 'Copy live spectator link', vi: 'Sao chép link xem trực tiếp (khán giả)', ko: '관전 링크 복사', zh: '复制观战直播链接' })}
+                  >
+                    {copied === 'watch' ? <Check size={14} /> : <Eye size={14} />}
+                    {copied === 'watch'
+                      ? pick({ en: 'Watch link copied', vi: 'Đã chép link xem', ko: '관전 링크 복사됨', zh: '已复制观战链接' })
+                      : pick({ en: 'Watch link', vi: 'Link xem', ko: '관전 링크', zh: '观战链接' })}
+                  </button>
+                  <button
+                    type="button"
                     data-testid="toggle-qr-btn"
                     aria-pressed={showQr}
                     className="chart-link-button"
@@ -577,6 +603,16 @@ export const Lobby: React.FC<Props> = ({
                 <Users size={17} />
                 <h3>{t('lobby.vesselsInRoom')}</h3>
                 <span>{room.players.length}/4</span>
+                {(room.spectatorCount ?? 0) > 0 && (
+                  <span
+                    data-testid="lobby-spectator-count"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-900 border border-sky-300"
+                    title={pick({ en: 'Live spectators', vi: 'Khán giả đang xem', ko: '관전자 수', zh: '在线观众' })}
+                  >
+                    <Eye size={12} aria-hidden="true" />
+                    {room.spectatorCount}
+                  </span>
+                )}
                 {isHost && onAddBot && room.players.length < 4 && (
                   <button
                     type="button"
@@ -652,7 +688,30 @@ export const Lobby: React.FC<Props> = ({
                   );
                 })}
               </ul>
-              {isHost ? (
+              {isSpectator ? (
+                <div
+                  data-testid="lobby-spectator-standby"
+                  className="rounded-lg border border-sky-300 bg-sky-50/90 px-3.5 py-3 text-xs text-sky-950 flex flex-col gap-1"
+                >
+                  <div className="flex items-center gap-1.5 font-extrabold uppercase tracking-wider text-sky-800">
+                    <span className="inline-block w-2 h-2 rounded-full bg-rose-600 animate-pulse" aria-hidden="true" />
+                    {pick({
+                      en: 'Live Spectator Standby',
+                      vi: 'Chế độ khán giả trực tiếp',
+                      ko: '실시간 관전 대기 중',
+                      zh: '实时观战待机中',
+                    })}
+                  </div>
+                  <p className="text-sky-900/90">
+                    {pick({
+                      en: 'Waiting for the host to start the match. You will enter the live broadcast automatically.',
+                      vi: 'Đang chờ chủ phòng bắt đầu trận đấu. Bạn sẽ tự động vào xem trực tiếp ngay khi ván bắt đầu.',
+                      ko: '방장이 게임을 시작하면 자동으로 실시간 관전 화면으로 전환됩니다.',
+                      zh: '正在等待房主开始对局，开局后将自动进入实时观战画面。',
+                    })}
+                  </p>
+                </div>
+              ) : isHost ? (
                 <HostStart
                   key={`${room.id}/${room.players.length === 1 ? 'solo' : 'crew'}`}
                   room={room}
@@ -757,6 +816,23 @@ export const Lobby: React.FC<Props> = ({
                 >
                   {creating ? t('lobby.createButton') : t('lobby.joinButton')}<ArrowRight />
                 </button>
+                {!creating && onSpectateRoom && (
+                  <button
+                    type="button"
+                    data-testid="lobby-spectate-btn"
+                    disabled={!roomCode.trim()}
+                    onClick={() => onSpectateRoom(roomCode, playerName)}
+                    className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded border border-[#103c4d] bg-[#faf8ee] text-[#103c4d] font-bold text-sm hover:bg-[#e9ecde] disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <Eye size={16} aria-hidden="true" />
+                    {pick({
+                      en: 'Watch Live (Spectate)',
+                      vi: 'Xem trực tiếp (Khán giả)',
+                      ko: '실시간 관전하기',
+                      zh: '实时观战',
+                    })}
+                  </button>
+                )}
               </form>
             </>
           )}

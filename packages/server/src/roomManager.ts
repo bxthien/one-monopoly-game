@@ -122,6 +122,7 @@ export interface Room {
   botTradeTimer: NodeJS.Timeout | null;
   socketToPlayer: Map<string, string>; // socketId -> playerId
   playerToSocket: Map<string, string>; // playerId -> socketId
+  spectators: Map<string, { id: string; name: string }>; // socketId -> spectator info
   lastActivityAt: number;
 }
 
@@ -168,7 +169,9 @@ export class RoomManager {
     let removed = 0;
     for (const [roomId, room] of this.rooms.entries()) {
       const idleMs = now - room.lastActivityAt;
-      const hasOnlineHuman = room.players.some((p) => p.isOnline && !this.isBot(room, p.id));
+      const hasOnlineHuman =
+        room.players.some((p) => p.isOnline && !this.isBot(room, p.id)) ||
+        room.spectators.size > 0;
       const isFinished = Boolean(room.gameState?.winnerId);
       const shouldEvict =
         idleMs > STALE_MAX_IDLE_MS ||
@@ -234,6 +237,7 @@ export class RoomManager {
       botTradeTimer: null,
       socketToPlayer: new Map([[socketId, playerId]]),
       playerToSocket: new Map([[playerId, socketId]]),
+      spectators: new Map(),
       lastActivityAt: Date.now(),
     };
 
@@ -420,6 +424,44 @@ export class RoomManager {
       this.onLobbyUpdate(room.id);
     }
     return { success: true, kickedSocketId };
+  }
+
+  public joinAsSpectator(
+    roomId: string,
+    viewerName: string,
+    socketId: string
+  ): { success: boolean; error?: string; room?: Room; spectatorId?: string; viewerName?: string } {
+    const trimmedRoomId = roomId.trim().toUpperCase();
+    const room = this.getRoom(trimmedRoomId);
+    if (!room) {
+      return { success: false, error: 'Phòng không tồn tại!' };
+    }
+    // Remove from any previous spectator room first
+    this.leaveSpectator(socketId);
+
+    const existing = room.spectators.get(socketId);
+    const cleanName = (viewerName || '').trim().slice(0, 24) || 'Spectator';
+    const spectatorId = existing?.id ?? `spec-${crypto.randomUUID().slice(0, 6)}`;
+    room.spectators.set(socketId, { id: spectatorId, name: cleanName });
+    room.lastActivityAt = Date.now();
+
+    if (this.onLobbyUpdate) {
+      this.onLobbyUpdate(room.id);
+    }
+    return { success: true, room, spectatorId, viewerName: cleanName };
+  }
+
+  public leaveSpectator(socketId: string): string | undefined {
+    for (const room of this.rooms.values()) {
+      if (room.spectators.delete(socketId)) {
+        room.lastActivityAt = Date.now();
+        if (this.onLobbyUpdate) {
+          this.onLobbyUpdate(room.id);
+        }
+        return room.id;
+      }
+    }
+    return undefined;
   }
 
   public startGame(
@@ -963,6 +1005,13 @@ export class RoomManager {
 
   public handleDisconnect(socketId: string): void {
     for (const room of this.rooms.values()) {
+      if (room.spectators.delete(socketId)) {
+        room.lastActivityAt = Date.now();
+        if (this.onLobbyUpdate) {
+          this.onLobbyUpdate(room.id);
+        }
+        return;
+      }
       const playerId = room.socketToPlayer.get(socketId);
       if (playerId) {
         room.socketToPlayer.delete(socketId);

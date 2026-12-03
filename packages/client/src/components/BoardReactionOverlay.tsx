@@ -58,8 +58,14 @@ export const BoardReactionOverlay: React.FC<Props> = ({ reactions, quickChats = 
     <div className="board-reaction-layer" aria-hidden="true">
       {reactions.map((reaction) => {
         const sender = players.find(p => p.id === reaction.playerId);
-        const color = sender ? (TOKEN_CONFIG[sender.token]?.color ?? '#E1007A') : '#E1007A';
-        const senderName = sender?.name ?? 'Captain';
+        const color = reaction.isSpectator
+          ? '#0284c7'
+          : sender
+            ? (TOKEN_CONFIG[sender.token]?.color ?? '#E1007A')
+            : '#E1007A';
+        const senderLabel = reaction.isSpectator
+          ? `👁 ${reaction.senderName || 'Spectator'}`
+          : localizeBotName(sender?.name ?? 'Captain', lang);
         // Deterministic pseudo-random scatter across BOTH left & right sides of the board
         const hash = Math.imul(reaction.id * 2654435761, 1597334677) >>> 0;
         const onRight = reaction.id % 2 === 0;
@@ -113,7 +119,7 @@ export const BoardReactionOverlay: React.FC<Props> = ({ reactions, quickChats = 
                 }
                 return <span className="board-reaction-emoji">{item?.value ?? reaction.emoji}</span>;
               })()}
-              <span className="board-reaction-pill">{localizeBotName(senderName, lang)}</span>
+              <span className="board-reaction-pill">{senderLabel}</span>
             </div>
           </div>
         );
@@ -121,8 +127,14 @@ export const BoardReactionOverlay: React.FC<Props> = ({ reactions, quickChats = 
 
       {quickChats.map((chat) => {
         const sender = players.find(p => p.id === chat.playerId);
-        const color = sender ? (TOKEN_CONFIG[sender.token]?.color ?? '#E1007A') : '#E1007A';
-        const senderName = sender?.name ?? 'Captain';
+        const color = chat.isSpectator
+          ? '#0284c7'
+          : sender
+            ? (TOKEN_CONFIG[sender.token]?.color ?? '#E1007A')
+            : '#E1007A';
+        const senderLabel = chat.isSpectator
+          ? `👁 ${chat.senderName || 'Spectator'}`
+          : localizeBotName(sender?.name ?? 'Captain', lang);
         const preset = QUICK_CHAT_PRESETS.find(p => p.id === chat.phraseId);
         if (!preset) return null;
 
@@ -168,7 +180,7 @@ export const BoardReactionOverlay: React.FC<Props> = ({ reactions, quickChats = 
               <div className="board-quick-chat-bubble">
                 <span className="board-quick-chat-text">{preset[lang]}</span>
               </div>
-              <span className="board-reaction-pill">{localizeBotName(senderName, lang)}</span>
+              <span className="board-reaction-pill">{senderLabel}</span>
             </div>
           </div>
         );
