@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { chartQuarterTurn } from './chartProjection.js';
+import { OCEAN_SWELL_GLSL } from './swell.js';
 
 function canvas(size: number) {
   const element = document.createElement('canvas');
@@ -66,101 +68,132 @@ export function createWater(size: number) {
   const colorMap = new THREE.CanvasTexture(seaPaint());
   colorMap.colorSpace = THREE.SRGBColorSpace;
   colorMap.anisotropy = 4;
-  const sea = new THREE.MeshBasicMaterial({ map: colorMap });
   const time = { value: 0 };
-  // Refraction only bends the painted water; targeting lines stay perfectly still.
-  sea.onBeforeCompile = (shader) => {
-    shader.uniforms.uSeaTime = time;
-    shader.fragmentShader = 'uniform float uSeaTime;\n' + shader.fragmentShader;
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <map_fragment>',
-      `
-      vec2 oceanUV = vMapUv;
-      oceanUV.x += .0013 * sin(oceanUV.y*54.0 + uSeaTime*.72);
-      oceanUV.y += .0009 * sin(oceanUV.x*48.0 - uSeaTime*.49);
-      diffuseColor *= texture2D(map, oceanUV);
-    `,
-    );
-  };
-  group.add(surface(size, sea, 0.002));
+  const pixelRatio = { value: 1 };
+  const motion = { value: 1 };
+  const sea = new THREE.ShaderMaterial({
+    uniforms: {
+      seaMap: { value: colorMap },
+      uTime: time,
+      uMotion: motion,
+      uSize: { value: size },
+      uPixelRatio: pixelRatio,
+    },
+    vertexShader: `
+      uniform float uTime, uSize, uMotion;
+      varying vec2 chartCoord, waterUV;
+      varying vec3 crestNormal;
+      varying float chartDepth, crestHeight;
+      ${OCEAN_SWELL_GLSL}
+      void main() {
+        vec3 p = position;
+        vec3 swell = oceanSwell(p.xz, uTime)*uMotion;
+        // The rigid rim meets still water. Ease the last half cell into that edge.
+        vec2 bank = uSize*.5-abs(p.xz);
+        float taper = smoothstep(0., .55, min(bank.x,bank.y));
+        p.y = swell.x*taper;
+        crestHeight = p.y;
+        crestNormal = normalize(vec3(-swell.y*taper, 1., -swell.z*taper));
+        vec3 eye = vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
+        // A chart line belongs to the targeting plane. Find its position on the
+        // camera ray through this moving vertex, so swells never move a boundary.
+        vec2 chartXZ = p.xz-eye.xz*(p.y/eye.y);
+        chartCoord=chartXZ+vec2(uSize*.5);
+        vec4 onChart=projectionMatrix*viewMatrix*vec4(chartXZ.x,0.,chartXZ.y,1.);
+        chartDepth=onChart.z/onChart.w*.5+.5;
+        waterUV=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader: `
+      uniform float uTime,uSize,uPixelRatio;
+      uniform sampler2D seaMap;
+      varying vec2 chartCoord,waterUV;
+      varying vec3 crestNormal;
+      varying float chartDepth,crestHeight;
+      void main(){
+        vec2 uv=waterUV+.006*crestNormal.xz;
+        uv+=.0009*vec2(sin(uv.y*57.+uTime*.86),sin(uv.x*49.-uTime*.58));
+        vec3 water=texture2D(seaMap,clamp(uv,vec2(0.),vec2(1.))).rgb;
+        vec3 n=normalize(crestNormal);
+        float slope=dot(n.xz,vec2(-.77,.64));
+        float highlight=smoothstep(.025,.12,slope);
+        water*=clamp(1.+slope*2.5,.74,1.35);
+        water+=vec3(.032,.083,.089)*highlight+max(crestHeight,0.)*vec3(.02,.05,.06);
+        // Pixel-filter all size+1 rules, including the outside frame. At a low camera
+        // angle this keeps the two axes equally legible on 1x and high-density screens.
+        vec2 px=max(vec2(0.00001),vec2(length(vec2(dFdx(chartCoord.x),dFdy(chartCoord.x))),
+                                           length(vec2(dFdx(chartCoord.y),dFdy(chartCoord.y)))));
+        vec2 toRule=abs(fract(chartCoord+.5)-.5)/px;
+        float nearest=min(toRule.x,toRule.y)/uPixelRatio;
+        vec2 toMajor=abs(fract(chartCoord/5.+.5)-.5)*5./px;
+        float major=min(toMajor.x,toMajor.y)/uPixelRatio;
+        vec2 frame=min(chartCoord,vec2(uSize)-chartCoord)/px;
+        float edge=min(frame.x,frame.y)/uPixelRatio;
+        float line=max(1.-smoothstep(.42,1.02,nearest),1.-smoothstep(.60,1.18,major));
+        line=max(line,1.-smoothstep(.85,1.65,edge));
+        vec3 color=mix(water,vec3(.43,.76,.73),line*.79);
+        gl_FragColor=vec4(color,1.);
+        // Occlude hulls at the chart's logical waterline without intermittently
+        // burying a flat placement outline or miss ring underneath a crest.
+        gl_FragDepth=chartDepth;
+        #include <colorspace_fragment>
+      }`,
+  });
+  // Shader uniforms are separate from the standard material texture properties.
+  sea.addEventListener('dispose', () => colorMap.dispose());
+  const geometry = new THREE.PlaneGeometry(size, size, size * 8, size * 8);
+  geometry.rotateX(-Math.PI / 2);
+  group.add(new THREE.Mesh(geometry, sea));
 
-  const lines: number[] = [];
-  const major: number[] = [];
-  for (let i = 0; i <= size; i++) {
-    const j = i - size / 2;
-    (i === 0 || i === size || i === 5 || i === 10 ? major : lines).push(
-      j,
-      0.013,
-      -size / 2,
-      j,
-      0.013,
-      size / 2,
-      -size / 2,
-      0.013,
-      j,
-      size / 2,
-      0.013,
-      j,
-    );
-  }
-  function grid(vertices: number[], opacity: number) {
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    group.add(
-      new THREE.LineSegments(
-        geom,
-        new THREE.LineBasicMaterial({ color: '#b7eee7', transparent: true, opacity, depthWrite: false }),
-      ),
-    );
-  }
-  grid(lines, 0.54);
-  grid(major, 0.77);
   const rim = 0.64,
     extent = size + rim * 2,
     width = 1536,
     ratio = width / extent;
   const { ctx, element } = canvas(width);
   const r = rim * ratio;
-  ctx.fillStyle = '#173e4a';
-  ctx.fillRect(0, 0, width, width);
-  ctx.clearRect(r, r, width - 2 * r, width - 2 * r);
-  ctx.strokeStyle = '#80b4b2';
-  ctx.lineWidth = ratio * 0.027;
-  ctx.strokeRect(r * 0.08, r * 0.08, width - r * 0.16, width - r * 0.16);
-  ctx.strokeStyle = '#8fae9e';
-  ctx.lineWidth = ratio * 0.016;
-  ctx.strokeRect(r * 0.94, r * 0.94, width - r * 1.88, width - r * 1.88);
-  ctx.font = `bold ${ratio * 0.39}px ui-monospace, monospace`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#eff8ed';
-  function mark(x: number, y: number, text: string, angle: number) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.fillText(text, 0, ratio * 0.015);
-    ctx.restore();
-  }
-  for (let i = 0; i < size; i++) {
-    const at = r + (i + 0.5) * ratio,
-      letter = String.fromCharCode(65 + i);
-    mark(at, width - r * 0.46, letter, 0);
-    mark(at, r * 0.46, letter, Math.PI);
-    mark(r * 0.46, at, String(i + 1), Math.PI / 2);
-    mark(width - r * 0.46, at, String(i + 1), -Math.PI / 2);
-  }
-  for (const x of [r * 0.45, width - r * 0.45])
-    for (const y of [r * 0.45, width - r * 0.45]) {
-      ctx.strokeStyle = '#a2b9ad';
-      ctx.lineWidth = ratio * 0.026;
-      ctx.beginPath();
-      ctx.arc(x, y, ratio * 0.105, 0, 2 * Math.PI);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(x - ratio * 0.05, y + ratio * 0.05);
-      ctx.lineTo(x + ratio * 0.05, y - ratio * 0.05);
-      ctx.stroke();
+  function paintLabels(bearing: number) {
+    ctx.fillStyle = '#173e4a';
+    ctx.fillRect(0, 0, width, width);
+    ctx.clearRect(r, r, width - 2 * r, width - 2 * r);
+    ctx.strokeStyle = '#80b4b2';
+    ctx.lineWidth = ratio * 0.027;
+    ctx.strokeRect(r * 0.08, r * 0.08, width - r * 0.16, width - r * 0.16);
+    ctx.strokeStyle = '#8fae9e';
+    ctx.lineWidth = ratio * 0.016;
+    ctx.strokeRect(r * 0.94, r * 0.94, width - r * 1.88, width - r * 1.88);
+    ctx.font = `bold ${ratio * 0.46}px ui-monospace, monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#eff8ed';
+    function mark(x: number, y: number, text: string, angle: number) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      ctx.fillText(text, 0, ratio * 0.015);
+      ctx.restore();
     }
+    for (let i = 0; i < size; i++) {
+      const at = r + (i + 0.5) * ratio,
+        letter = String.fromCharCode(65 + i);
+      mark(at, width - r * 0.46, letter, bearing);
+      mark(at, r * 0.46, letter, bearing);
+      mark(r * 0.46, at, String(i + 1), bearing);
+      mark(width - r * 0.46, at, String(i + 1), bearing);
+    }
+    for (const x of [r * 0.45, width - r * 0.45])
+      for (const y of [r * 0.45, width - r * 0.45]) {
+        ctx.strokeStyle = '#a2b9ad';
+        ctx.lineWidth = ratio * 0.026;
+        ctx.beginPath();
+        ctx.arc(x, y, ratio * 0.105, 0, 2 * Math.PI);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(x - ratio * 0.05, y + ratio * 0.05);
+        ctx.lineTo(x + ratio * 0.05, y - ratio * 0.05);
+        ctx.stroke();
+      }
+  }
+  paintLabels(0);
   const labelMap = new THREE.CanvasTexture(element);
   labelMap.colorSpace = THREE.SRGBColorSpace;
   labelMap.anisotropy = 8;
@@ -176,5 +209,19 @@ export function createWater(size: number) {
       0.007,
     ),
   );
-  return { group, time };
+  let orientation = 0;
+  return {
+    group,
+    time,
+    pixelRatio,
+    motion,
+    orientLabels(bearing: number) {
+      const quarter = chartQuarterTurn(bearing);
+      if (quarter !== orientation) {
+        orientation = quarter;
+        paintLabels((-quarter * Math.PI) / 2);
+        labelMap.needsUpdate = true;
+      }
+    },
+  };
 }

@@ -13,7 +13,7 @@
   position: relative;
   isolation: isolate;
   width: 100%;
-  aspect-ratio: 1.48;
+  aspect-ratio: 1.18;
   overflow: hidden;
   background:
     radial-gradient(ellipse at 51% 48%, #245364 0%, #183d4d 40%, transparent 76%),
@@ -156,7 +156,7 @@
 }
 @container (max-width: 480px) {
   .ocean-table-stage {
-    aspect-ratio: 1.22;
+    aspect-ratio: 1.04;
   }
   .ocean-table-toolbar {
     padding: 4px 6px;
@@ -185,5 +185,24 @@
   }
   to {
     opacity: 1;
+  }
+}
+
+.ocean-camera-controls .ocean-plan-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding-inline: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ocean-camera-controls .ocean-plan-view[aria-pressed='true'] {
+  color: #a0f6e4;
+  background: #24524f;
+}
+@container (max-width: 360px) {
+  .ocean-table-instruction span {
+    display: none;
   }
 }

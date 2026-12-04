@@ -6,8 +6,15 @@ import { createHarbor } from './harbor.js';
 import { createWater } from './water.js';
 import { createSignals } from './signals.js';
 
-const ELEVATION = Math.PI * 0.267;
-const HOME_ANGLE = Math.PI * 0.129;
+import {
+  aimChart,
+  chartCellAtNDC,
+  chartCellMatrix,
+  HOME_BEARING,
+  HOME_ELEVATION,
+  screenNeighbor,
+} from './chartProjection.js';
+import { applyHullSwell, createHullResponse, type HullResponse } from './swell.js';
 const clamp = (value: number, a: number, b: number) => Math.max(a, Math.min(value, b));
 
 // Free only resources owned by this scene; fleet models own their own factory resources.
@@ -51,9 +58,6 @@ function groundShadow(size: number) {
   return mesh;
 }
 
-// Only the most recently handled board receives short ambient refreshes. Idle charts use zero frames.
-let activeWater: (() => void) | null = null;
-
 export function createTableScene(
   stage: HTMLElement,
   canvas: HTMLCanvasElement,
@@ -96,7 +100,8 @@ function initializeTable(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, software ? 1 : 1.6));
 
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 200);
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let reduced = motionPreference.matches;
   const light = new THREE.DirectionalLight('#ffdfa8', 2.05);
   light.position.set(-12, 19, 8);
   const shadowExtent = (size + 3) * 0.72;
@@ -124,6 +129,8 @@ function initializeTable(
     }
   });
   const water = createWater(size);
+  water.pixelRatio.value = renderer.getPixelRatio();
+  water.motion.value = reduced ? 0 : 1;
   scene.add(water.group, groundShadow(size));
   const waterShadows = new THREE.Mesh(
     new THREE.PlaneGeometry(size, size),
@@ -136,10 +143,8 @@ function initializeTable(
   const signals = createSignals(size);
   scene.add(signals.group);
 
-  const fleet = new Map<string, { model: THREE.Group; shape: string }>();
-  const raycaster = new THREE.Raycaster(),
-    rayPoint = new THREE.Vector3();
-  const waterline = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const fleet = new Map<string, { model: THREE.Group; shape: string; response: HullResponse }>();
+  const raycaster = new THREE.Raycaster();
   const samples: number[] = [];
   harbor.updateMatrixWorld(true);
   const vv = new THREE.Vector3();
@@ -152,15 +157,13 @@ function initializeTable(
       samples.push(vv.x, vv.y, vv.z);
     }
   });
-  const vpos = new THREE.Vector3();
-  let angle = HOME_ANGLE,
-    elevation = ELEVATION,
+  let angle = HOME_BEARING,
+    elevation = HOME_ELEVATION,
     magnification = 1;
   let w = 0,
     h = 0,
     frame = 0,
     timer = 0,
-    deadline = 0,
     disposed = false,
     viewDirty = true,
     visible = true;
@@ -173,10 +176,6 @@ function initializeTable(
     z0: number;
     z1: number;
   } | null = null;
-  function project(x: number, z: number) {
-    vpos.set(x, 0, z).project(camera);
-    return { x: ((vpos.x + 1) * w) / 2, y: ((1 - vpos.y) * h) / 2 };
-  }
   function configure() {
     const s = Math.sin(angle),
       c = Math.cos(angle),
@@ -208,16 +207,11 @@ function initializeTable(
     camera.right = cx + w / (2 * scale);
     camera.top = cy + h / (2 * scale);
     camera.bottom = cy - h / (2 * scale);
-    camera.position.set(40 * s * cv, 40 * sv, 40 * c * cv);
-    camera.lookAt(0, 0, 0);
+    aimChart(camera, angle, elevation);
     camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
-    const half = size / 2,
-      origin = project(-half, -half),
-      col = project(-half + 1, -half),
-      row = project(-half, -half + 1);
-    const px = inputGrid.clientWidth / size;
-    inputGrid.style.transform = `matrix(${(col.x - origin.x) / px},${(col.y - origin.y) / px},${(row.x - origin.x) / px},${(row.y - origin.y) / px},${origin.x},${origin.y})`;
+    water.orientLabels(angle);
+    const matrix = chartCellMatrix(camera, size, w, h, inputGrid.clientWidth / size);
+    inputGrid.style.transform = `matrix(${matrix.join(',')})`;
     stage.style.setProperty('--ocean-bearing', `${-angle}rad`);
     viewDirty = false;
   }
@@ -235,33 +229,42 @@ function initializeTable(
       if (t === 1) transition = null;
     }
     if (viewDirty) configure();
-    water.time.value = now / 1000;
+    const seconds = reduced ? 0 : now / 1000;
+    water.time.value = seconds;
+    for (const { model, response } of fleet.values()) {
+      applyHullSwell(model, response, seconds, reduced);
+    }
     renderer.render(scene, camera);
     if (transition) request();
-    else if (!reduced && !software && activeWater === request && now < deadline && !timer) {
-      timer = window.setTimeout(() => {
-        timer = 0;
-        request();
-      }, 240);
+    else if (!reduced && !timer) {
+      timer = window.setTimeout(
+        () => {
+          timer = 0;
+          request();
+        },
+        software ? 125 : 1000 / 24,
+      );
     }
   }
   function request() {
     if (!disposed && visible && !document.hidden && !frame) frame = requestAnimationFrame(render);
   }
-  function wake() {
-    activeWater = request;
-    deadline = performance.now() + 3000;
+  function updateMotionPreference() {
+    reduced = motionPreference.matches;
+    water.motion.value = reduced ? 0 : 1;
     request();
   }
   function resize() {
-    const rect = stage.getBoundingClientRect(),
-      width = Math.round(rect.width),
-      height = Math.round(rect.height);
-    if (!width || !height) return;
+    // The matrix is applied in the stage's local CSS space. A parent transform
+    // scales the canvas and inputs together; use the untransformed layout here.
+    const layout = getComputedStyle(stage);
+    const width = Number.parseFloat(layout.width);
+    const height = Number.parseFloat(layout.height);
+    if (!(width > 0 && height > 0)) return;
     if (width !== w || height !== h) {
       w = width;
       h = height;
-      renderer.setSize(w, h, false);
+      renderer.setSize(Math.round(w), Math.round(h), false);
       viewDirty = true;
       if (!frame) render(performance.now());
     } else request();
@@ -283,7 +286,7 @@ function initializeTable(
         z0: magnification,
         z1: zoom,
       };
-    wake();
+    request();
   }
   let fleetLayout = '';
   function updateFleet(ships: PlacedShip[]) {
@@ -298,17 +301,23 @@ function initializeTable(
     for (const ship of ships) {
       seen.add(ship.id);
       const shape = `${ship.length}:${ship.isSunk}`;
+      const horizontal = ship.orientation === 'H';
+      const response = createHullResponse(ship.length, horizontal, ship.isSunk);
       let entry = fleet.get(ship.id);
       if (entry?.shape !== shape) {
         if (entry) {
           scene.remove(entry.model);
           disposeFleetShip(entry.model);
         }
-        entry = { shape, model: createFleetShip(ship.id, ship.length, ship.isSunk) };
+        entry = {
+          shape,
+          model: createFleetShip(ship.id, ship.length, ship.isSunk),
+          response,
+        };
         fleet.set(ship.id, entry);
         scene.add(entry.model);
       }
-      const horizontal = ship.orientation === 'H';
+      entry.response = response;
       entry.model.position.set(
         ship.origin.col - size / 2 + (horizontal ? ship.length : 1) / 2,
         0.022,
@@ -338,6 +347,7 @@ function initializeTable(
       : null;
   observerVisible?.observe(stage);
   document.addEventListener('visibilitychange', request);
+  motionPreference.addEventListener('change', updateMotionPreference);
   return {
     update(props: BattleshipBoardProps) {
       updateFleet(props.ships);
@@ -346,23 +356,28 @@ function initializeTable(
     },
     hover(cell: Coord | null) {
       signals.hover(cell);
-      wake();
+      request();
     },
     pick(clientX: number, clientY: number): Coord | null {
       if (!w || !h) return null;
       if (viewDirty) configure();
       const r = stage.getBoundingClientRect();
-      raycaster.setFromCamera(
-        new THREE.Vector2(
-          (2 * (clientX - r.left)) / r.width - 1,
-          1 - (2 * (clientY - r.top)) / r.height,
-        ),
-        camera,
+      const pointer = new THREE.Vector2(
+        (2 * (clientX - r.left)) / r.width - 1,
+        1 - (2 * (clientY - r.top)) / r.height,
       );
-      if (!raycaster.ray.intersectPlane(waterline, rayPoint)) return null;
-      const col = Math.floor(rayPoint.x + size / 2),
-        row = Math.floor(rayPoint.z + size / 2);
-      return row >= 0 && col >= 0 && row < size && col < size ? { row, col } : null;
+      return chartCellAtNDC(camera, raycaster, pointer, size);
+    },
+    neighbor(cell: Coord, dx: number, dy: number) {
+      return screenNeighbor(cell, dx, dy, angle, size);
+    },
+    plan(enabled: boolean) {
+      const target = enabled ? 0 : HOME_BEARING;
+      animateView(
+        angle + Math.atan2(Math.sin(target - angle), Math.cos(target - angle)),
+        enabled ? Math.PI / 2 : HOME_ELEVATION,
+        1,
+      );
     },
     quarterTurn(direction: number) {
       animateView(
@@ -373,8 +388,8 @@ function initializeTable(
     },
     reset() {
       animateView(
-        angle + Math.atan2(Math.sin(HOME_ANGLE - angle), Math.cos(HOME_ANGLE - angle)),
-        ELEVATION,
+        angle + Math.atan2(Math.sin(HOME_BEARING - angle), Math.cos(HOME_BEARING - angle)),
+        HOME_ELEVATION,
         1,
       );
     },
@@ -383,22 +398,22 @@ function initializeTable(
       angle -= dx * 0.01;
       elevation = clamp(elevation + dy * 0.004, 0.52, 1.34);
       viewDirty = true;
-      wake();
+      request();
     },
     zoom(factor: number) {
       transition = null;
       magnification = clamp(magnification * factor, 0.8, 1.7);
       viewDirty = true;
-      wake();
+      request();
     },
     dispose() {
       disposed = true;
       observer.disconnect();
       observerVisible?.disconnect();
       document.removeEventListener('visibilitychange', request);
+      motionPreference.removeEventListener('change', updateMotionPreference);
       if (frame) cancelAnimationFrame(frame);
       if (timer) clearTimeout(timer);
-      if (activeWater === request) activeWater = null;
       for (const { model } of fleet.values()) {
         scene.remove(model);
         disposeFleetShip(model);

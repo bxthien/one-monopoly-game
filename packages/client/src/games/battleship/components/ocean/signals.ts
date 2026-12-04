@@ -130,8 +130,19 @@ export function createSignals(size: number) {
   );
   const hit = shape(impact(false), lit);
   const sunk = shape(impact(true), lit);
+  const impactCells = shape(brackets(0.035, 0.465, 0.14, '#ffffff', '#ffffff'), ink);
+  impactCells.name = 'Impact footprints';
+  const hitInk = new THREE.Color('#ffc29b');
+  const sunkInk = new THREE.Color('#f3a9b1');
   const tinted = shape(new THREE.PlaneGeometry(0.965, 0.965).rotateX(-Math.PI / 2), glass, size);
   const ghostCorners = shape(brackets(0.034, 0.46, 0.246, '#ffffff', '#ffffff'), luminous, size);
+  // Underline the active row and column just inside their printed labels on all four rails.
+  const railTicks = shape(
+    painted([[new THREE.PlaneGeometry(0.7, 0.09).rotateX(-Math.PI / 2), '#9ef1da']]),
+    ink,
+    4,
+  );
+  railTicks.name = 'Active coordinate';
   const recent = new THREE.Mesh(brackets(0.044, 0.451, 0.32, '#f7c363', '#ffe5a0'), ink);
   const focus = new THREE.Mesh(brackets(0.036, 0.391, 0.162, '#b9faf2', '#ffffff'), ink);
   const silhouette = new THREE.Mesh(hullOutline(), outlineMaterial);
@@ -175,7 +186,7 @@ export function createSignals(size: number) {
       const decks = new Map<number, PlacedShip>();
       for (const v of vessels)
         for (const c of getShipCells(v.origin, v.length, v.orientation)) decks.set(key(c), v);
-      missed.count = hit.count = sunk.count = 0;
+      missed.count = hit.count = sunk.count = impactCells.count = 0;
       for (const shot of shots) {
         if (!inside(shot)) continue;
         const v = decks.get(key(shot));
@@ -185,9 +196,12 @@ export function createSignals(size: number) {
           const isSunk = shot.outcome === 'sunk' || v?.isSunk;
           const top = v ? (isSunk ? 0.76 : 0.87) : 0.055;
           insert(isSunk ? sunk : hit, shot, top);
+          // From an oblique angle a deck-height peg can project onto the next row.
+          // Keep a second mark at the corners of its actual square as the hull moves.
+          insert(impactCells, shot, 0, isSunk ? sunkInk : hitInk);
         }
       }
-      [missed, hit, sunk].forEach(finish);
+      [missed, hit, sunk, impactCells].forEach(finish);
     }
     const currentRecent = last && inside(last) ? key(last) : -1;
     if (lastRecent !== currentRecent) {
@@ -226,7 +240,20 @@ export function createSignals(size: number) {
     const current = coord && inside(coord) ? key(coord) : -1;
     if (current === lastHover) return;
     lastHover = current;
-    if (coord) locate(focus, coord, 0.031);
+    railTicks.count = 0;
+    if (coord && current !== -1) {
+      locate(focus, coord, 0.031);
+      const x = coord.col + 0.5 - half;
+      const z = coord.row + 0.5 - half;
+      const rail = half + 0.1;
+      for (const edge of [-rail, rail]) {
+        tx.makeTranslation(x, 0.023, edge);
+        railTicks.setMatrixAt(railTicks.count++, tx);
+        tx.makeRotationY(Math.PI / 2).setPosition(edge, 0.023, z);
+        railTicks.setMatrixAt(railTicks.count++, tx);
+      }
+    }
+    finish(railTicks);
     fits(focus, current !== -1);
   }
   function dispose() {

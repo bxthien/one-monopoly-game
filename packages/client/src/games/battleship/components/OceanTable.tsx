@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Compass, Minus, Plus, RotateCcw, RotateCw, Scan } from 'lucide-react';
+import { Compass, Grid2X2, Minus, Plus, RotateCcw, RotateCw, Scan } from 'lucide-react';
 import { getShipCells, type Coord } from '@one-games/battleship-shared';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 import type { BattleshipBoardProps } from './BattleshipBoardProps.js';
@@ -33,6 +33,7 @@ export function OceanTable(props: OceanTableProps) {
     latest = useRef(props);
   const [unavailable, setUnavailable] = useState(false),
     [ready, setReady] = useState(false);
+  const [plan, setPlan] = useState(false);
   const [focusIndex, setFocusIndex] = useState(0),
     [highlight, setHighlight] = useState<Coord | null>(null);
   const highlighted = useRef<Coord | null>(null);
@@ -55,6 +56,7 @@ export function OceanTable(props: OceanTableProps) {
       started = false,
       board: TableScene | null = null;
     setReady(false);
+    setPlan(false);
     function fail() {
       if (stopped) return;
       setUnavailable(true);
@@ -129,6 +131,7 @@ export function OceanTable(props: OceanTableProps) {
     sunk: pick({ en: 'Sunk', vi: 'Đã chìm', ko: '침몰', zh: '击沉' }),
   };
   const controls = {
+    plan: pick({ en: 'Plan view', vi: 'Nhìn từ trên', ko: '평면 보기', zh: '俯视图' }),
     left: pick({ en: 'Rotate left', vi: 'Xoay trái', ko: '왼쪽 회전', zh: '向左旋转' }),
     right: pick({ en: 'Rotate right', vi: 'Xoay phải', ko: '오른쪽 회전', zh: '向右旋转' }),
     fit: pick({ en: 'Fit table', vi: 'Vừa khung', ko: '탁자 맞춤', zh: '适应桌面' }),
@@ -168,6 +171,7 @@ export function OceanTable(props: OceanTableProps) {
     if (!motion.moving && Math.hypot(e.clientX - motion.x, e.clientY - motion.y) < 6) return;
     if (!motion.moving) {
       motion.moving = true;
+      setPlan(false);
       e.currentTarget.setPointerCapture(e.pointerId);
       e.currentTarget.dataset.orbit = 'true';
       point(null);
@@ -192,17 +196,16 @@ export function OceanTable(props: OceanTableProps) {
   function moveFocus(event: React.KeyboardEvent<HTMLButtonElement>, row: number, col: number) {
     switch (event.key) {
       case 'ArrowUp':
-        row = Math.max(0, row - 1);
-        break;
       case 'ArrowDown':
-        row = Math.min(size - 1, row + 1);
-        break;
       case 'ArrowLeft':
-        col = Math.max(0, col - 1);
+      case 'ArrowRight': {
+        const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft');
+        const dy = Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp');
+        const next = scene.current?.neighbor({ row, col }, dx, dy);
+        if (!next) return;
+        ({ row, col } = next);
         break;
-      case 'ArrowRight':
-        col = Math.min(size - 1, col + 1);
-        break;
+      }
       case 'Home':
         col = 0;
         if (event.ctrlKey) row = 0;
@@ -316,11 +319,27 @@ export function OceanTable(props: OceanTableProps) {
         )}
       </div>
       <div className="ocean-table-toolbar">
-        <span className="ocean-table-instruction">
+        <span className="ocean-table-instruction" title={controls.drag}>
           <Compass size={14} aria-hidden="true" />
-          {controls.drag}
+          <span>{controls.drag}</span>
         </span>
         <div className="ocean-camera-controls">
+          <button
+            type="button"
+            className="ocean-plan-view"
+            aria-label={controls.plan}
+            aria-pressed={plan}
+            title={controls.plan}
+            disabled={!ready}
+            onClick={() => {
+              scene.current?.plan(!plan);
+              setPlan(!plan);
+            }}
+          >
+            <Grid2X2 />
+            <span>{controls.plan}</span>
+          </button>
+          <i aria-hidden="true" />
           <button
             type="button"
             aria-label={controls.left}
@@ -363,7 +382,10 @@ export function OceanTable(props: OceanTableProps) {
             aria-label={controls.fit}
             title={controls.fit}
             disabled={!ready}
-            onClick={() => scene.current?.reset()}
+            onClick={() => {
+              scene.current?.reset();
+              setPlan(false);
+            }}
           >
             <Scan />
           </button>
