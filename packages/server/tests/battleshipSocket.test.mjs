@@ -164,6 +164,9 @@ test('both captains receive the selected shot style, with classic defaults for o
       { expected: 'missile' },
       { shotStyle: 'random', expected: 'random' },
       { shotStyle: 'megalodon', expected: 'megalodon' },
+      { shotStyle: 'octopus', expected: 'octopus' },
+      { shotStyle: 'pirate', aircraft: 'su-30', expected: 'pirate' },
+      { shotStyle: 'animals', expected: 'missile' },
       ...AIRCRAFT_TYPES.map(aircraft => ({ shotStyle: 'plane', aircraft, expected: 'plane' })),
       { shotStyle: 'plane', aircraft: 'auto', expected: 'plane' },
       { shotStyle: 'plane', expected: 'plane' },
@@ -247,7 +250,8 @@ test('plays against Captain bot and supports instant bot rematch', async () => {
     await emitAck(c1, 'game:place_fleet', { roomId, ships: FLEET_A });
     await battleP;
 
-    for (const [col, expectedStyle] of ['plane', 'iceberg'].entries()) {
+    const botCycle = ['plane', 'iceberg', 'tsunami', 'orca', 'megalodon', 'missile', 'octopus', 'pirate'];
+    for (const [col, expectedStyle] of botCycle.entries()) {
       const botUpdate = waitForEvent(c1, 'game:update', packet =>
         packet.events.some(event => event.type === 'SHOT_FIRED' && event.shooterId !== playerId)
       );
