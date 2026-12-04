@@ -223,6 +223,7 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
           onUnavailable={onUnavailable}
           crew={room.players.find((p) => p.id === myPlayerId)?.crew ?? crew}
           playerName={meInGame?.name ?? ''}
+          shipNames={meInGame?.shipNames}
           confirmedShips={meInGame?.ships}
           gridSize={gameState.gridSize}
           isReady={Boolean(meInGame?.isPlacementReady)}

@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
-import { MountainSnow, Plane, Rocket, Waves } from 'lucide-react';
-import { SHOT_STYLES, type ShotStyle } from '@one-games/battleship-shared';
+import { MountainSnow, Plane, Rocket, Shuffle, Waves } from 'lucide-react';
+import { SHOT_STYLES, type ShotStyle, type ShotStyleChoice } from '@one-games/battleship-shared';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 import './shotStylePicker.css';
 
@@ -22,12 +22,37 @@ function OrcaIcon() {
   );
 }
 
+function MegalodonIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="m2 10 4 2c2-2 4-3 6-3l1-5 3 5c2 .4 4.3 1.5 6 3.5l-6 1 4 2.3c-2 1.8-5.5 2.6-8.1 1.7L8 20l.8-3.7L6 15l-4 3 1.2-4Z" />
+      <path d="m17.6 13.4.8 1.1.6-1.4" />
+      <circle cx="18" cy="11.4" r=".65" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+const choices = ['random', ...SHOT_STYLES] as const;
 const styleDetails = {
+  random: { Icon: Shuffle, label: { en: 'Random', vi: 'Ngẫu nhiên', ko: '무작위', zh: '随机' } },
   missile: { Icon: Rocket, label: { en: 'Missile', vi: 'Tên lửa', ko: '미사일', zh: '导弹' } },
   plane: { Icon: Plane, label: { en: 'Air drop', vi: 'Không kích', ko: '공중 투하', zh: '空投' } },
   iceberg: { Icon: MountainSnow, label: { en: 'Iceberg', vi: 'Núi băng', ko: '빙산', zh: '冰山' } },
   tsunami: { Icon: Waves, label: { en: 'Tsunami', vi: 'Sóng thần', ko: '쓰나미', zh: '海啸' } },
   orca: { Icon: OrcaIcon, label: { en: 'Orca', vi: 'Cá kình', ko: '범고래', zh: '虎鲸' } },
+  megalodon: {
+    Icon: MegalodonIcon,
+    label: { en: 'Megalodon', vi: 'Megalodon', ko: '메갈로돈', zh: '巨齿鲨' },
+  },
 } as const;
 
 export function shotStyleLabel(style: ShotStyle = 'missile') {
@@ -36,18 +61,18 @@ export function shotStyleLabel(style: ShotStyle = 'missile') {
 
 const preferenceKey = 'one.fleet.shotStyle';
 
-function readPreference(): ShotStyle {
+function readPreference(): ShotStyleChoice {
   try {
     const saved = localStorage.getItem(preferenceKey);
-    return SHOT_STYLES.find((style) => style === saved) ?? 'plane';
+    return choices.find((style) => style === saved) ?? 'plane';
   } catch {
     return 'plane';
   }
 }
 
-export function useShotStyle(): [ShotStyle, (next: ShotStyle) => void] {
-  const [value, setValue] = useState<ShotStyle>(readPreference);
-  const choose = (next: ShotStyle) => {
+export function useShotStyle(): [ShotStyleChoice, (next: ShotStyleChoice) => void] {
+  const [value, setValue] = useState<ShotStyleChoice>(readPreference);
+  const choose = (next: ShotStyleChoice) => {
     setValue(next);
     try {
       localStorage.setItem(preferenceKey, next);
@@ -59,8 +84,8 @@ export function useShotStyle(): [ShotStyle, (next: ShotStyle) => void] {
 }
 
 interface ShotStylePickerProps {
-  value: ShotStyle;
-  onChange: (next: ShotStyle) => void;
+  value: ShotStyleChoice;
+  onChange: (next: ShotStyleChoice) => void;
 }
 
 export function ShotStylePicker({ value, onChange }: ShotStylePickerProps) {
@@ -75,7 +100,7 @@ export function ShotStylePicker({ value, onChange }: ShotStylePickerProps) {
           {title}
         </span>
         <div className="naval-shot-options">
-          {SHOT_STYLES.map((id) => {
+          {choices.map((id) => {
             const { Icon, label } = styleDetails[id];
             return (
               <label key={id} className="naval-shot-option" data-style={id}>

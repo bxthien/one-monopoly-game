@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { io as createClient } from 'socket.io-client';
+import { SHOT_STYLES } from '@one-games/battleship-shared';
 import { setupSocketServer } from '../dist/socketServer.js';
 import { registerBattleshipSocket } from '../dist/battleship/socketNamespace.js';
 
@@ -88,11 +89,16 @@ test('creates room, joins second player, hides enemy ships, and supports reconne
     const [p1Init, p2Init] = await Promise.all([p1InitPromise, p2InitPromise]);
     assert.equal(p1Init.state.phase, 'PLACEMENT');
     assert.equal(p2Init.state.phase, 'PLACEMENT');
+    const rosters = p1Init.state.players.map(player => player.shipNames);
+    const names = rosters.flatMap(Object.values);
+    assert.equal(new Set(names).size, 10);
+    assert.deepEqual(p2Init.state.players.map(player => player.shipNames), rosters);
 
     const battleStarted = waitForEvent(c1, 'game:update', (d) => d.state.phase === 'BATTLE');
     await emitAck(c1, 'game:place_fleet', { roomId, ships: FLEET_A });
     await emitAck(c2, 'game:place_fleet', { roomId, ships: FLEET_B });
     const update1 = await battleStarted;
+    assert.deepEqual(update1.state.players.map(player => player.shipNames), rosters);
 
     // Hidden state check: Alice must NOT see Bob's ships
     assert.equal(update1.state.players[0].ships.length, 5);
@@ -111,6 +117,8 @@ test('creates room, joins second player, hides enemy ships, and supports reconne
     assert.equal(reJoin.success, true);
     assert.equal(reJoin.room.players[0].crew, 'brine');
     assert.equal(reJoin.state.phase, 'BATTLE');
+    assert.deepEqual(reJoin.state.players.map(player => player.shipNames), rosters);
+    assert.equal(reJoin.state.players[1].ships.length, 0);
 
     // Mutual rematch after surrender
     const endPromise = waitForEvent(c1Reconnect, 'game:update', (d) => d.state.phase === 'GAME_OVER');
@@ -125,7 +133,9 @@ test('creates room, joins second player, hides enemy ships, and supports reconne
 
     const rematchInit = waitForEvent(c1Reconnect, 'game:init', (d) => d.state.phase === 'PLACEMENT');
     await emitAck(c2, 'game:rematch', { roomId });
-    await rematchInit;
+    const nextMatch = await rematchInit;
+    const nextNames = nextMatch.state.players.flatMap(player => Object.values(player.shipNames));
+    assert.equal(new Set([...names, ...nextNames]).size, 20);
 
     c1Reconnect.disconnect();
   } finally {
@@ -152,8 +162,10 @@ test('both captains receive the selected shot style, with classic defaults for o
       { row: 1, col: 9, shotStyle: 'orca' },
       { row: 2, col: 9, shotStyle: { unknown: true } },
       { row: 3, col: 9 },
+      { row: 4, col: 9, shotStyle: 'random' },
+      { row: 5, col: 9, shotStyle: 'megalodon' },
     ];
-    const expectedStyles = ['tsunami', 'orca', 'missile', 'missile'];
+    const expectedStyles = ['tsunami', 'orca', 'missile', 'missile', 'random', 'megalodon'];
     for (const [index, request] of requests.entries()) {
       const packets = clients.map(client => waitForEvent(client, 'game:update',
         packet => packet.events.some(event => event.type === 'SHOT_FIRED')
@@ -163,7 +175,8 @@ test('both captains receive the selected shot style, with classic defaults for o
       const [first, second] = await Promise.all(packets);
       assert.deepEqual(first.events, second.events);
       const event = first.events.find(event => event.type === 'SHOT_FIRED');
-      assert.equal(event.shotStyle, expectedStyles[index]);
+      if (expectedStyles[index] === 'random') assert.ok(SHOT_STYLES.includes(event.shotStyle));
+      else assert.equal(event.shotStyle, expectedStyles[index]);
       assert.equal(event.shooterId, first.state.players[index % 2].id);
       assert.equal(event.outcome, 'miss');
       for (const [seat, packet] of [first, second].entries()) {

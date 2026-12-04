@@ -43,6 +43,12 @@
 .naval-shot-option[data-style='orca'] {
   --style-ink: #d8cbe9;
 }
+.naval-shot-option[data-style='random'] {
+  --style-ink: #a3e5d5;
+}
+.naval-shot-option[data-style='megalodon'] {
+  --style-ink: #a6cde1;
+}
 .naval-shot-option input {
   position: absolute;
   inset: 0;
@@ -107,7 +113,10 @@
   }
   .naval-shot-options {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .naval-shot-option[data-style='random'] {
+    grid-row: span 2;
   }
   .naval-shot-chip {
     flex-direction: column;

@@ -25,6 +25,7 @@ const timings = {
   iceberg: { impact: 1150, duration: 2150 },
   tsunami: { impact: 1000, duration: 1950 },
   orca: { impact: 1100, duration: 2100 },
+  megalodon: { impact: 1300, duration: 2350 },
 } as const satisfies Record<ShotStyle, { impact: number; duration: number }>;
 
 /** Milliseconds from launch to contact, and from launch to the end of the effect. */

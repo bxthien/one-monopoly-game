@@ -20,6 +20,7 @@ export function OceanTable(props: OceanTableProps) {
     mode,
     shots,
     ships,
+    shipNames,
     interactive,
     previewCells,
     lastShot,
@@ -28,7 +29,7 @@ export function OceanTable(props: OceanTableProps) {
     onCellHover,
   } = props;
   const strike = useMemo(() => resolveChartStrike(incomingStrike, ships), [incomingStrike, ships]);
-  const { pick, shipName } = useBattleshipText();
+  const { pick, shipName } = useBattleshipText(shipNames);
   const keyboardHelp = useId();
   const stage = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
@@ -110,7 +111,7 @@ export function OceanTable(props: OceanTableProps) {
 
   useEffect(() => {
     scene.current?.update(latest.current);
-  }, [size, mode, ships, shots, previewCells, lastShot, interactive, strike]);
+  }, [size, mode, ships, shipNames, shots, previewCells, lastShot, interactive, strike]);
 
   useEffect(() => {
     highlighted.current = null;
@@ -126,6 +127,7 @@ export function OceanTable(props: OceanTableProps) {
   for (const ship of chart.ships)
     for (const coord of getShipCells(ship.origin, ship.length, ship.orientation))
       occupied.set(label(coord.row, coord.col), ship);
+  const highlightedShip = highlight && occupied.get(label(highlight.row, highlight.col));
   const modes = {
     own: pick({ en: 'Your fleet', vi: 'Hạm đội của bạn', ko: '내 함대', zh: '我方舰队' }),
     enemy: pick({ en: 'Enemy chart', vi: 'Hải đồ địch', ko: '적 해역', zh: '敌方海域' }),
@@ -322,7 +324,9 @@ export function OceanTable(props: OceanTableProps) {
           </span>
         )}
         {highlight && ready && (
-          <output className="ocean-table-readout">{label(highlight.row, highlight.col)}</output>
+          <output className="ocean-table-readout">
+            {label(highlight.row, highlight.col)}{highlightedShip && ` · ${shipName(highlightedShip.id)}`}
+          </output>
         )}
       </div>
       <div className="ocean-table-toolbar">

@@ -1,4 +1,4 @@
-import { Group, Mesh } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, SRGBColorSpace } from 'three';
 import type { ShipId } from '@one-games/battleship-shared';
 import { ShipGeometry, type Point } from './shipGeometry.js';
 
@@ -78,33 +78,48 @@ function hull(g: ShipGeometry, id: ShipId, length: number) {
   }
 }
 
-type Stroke = [number, number, number, number];
-const letters: Record<string, Stroke[]> = {
-  O: [[.13, .13, .13, .87], [.13, .87, .8, .87], [.8, .87, .8, .13], [.8, .13, .13, .13]],
-  N: [[.13, .13, .13, .87], [.13, .87, .84, .13], [.84, .13, .84, .87]],
-  E: [[.13, .13, .13, .87], [.13, .87, .83, .87], [.13, .5, .7, .5], [.13, .13, .83, .13]],
-  P: [[.12, .13, .12, .87], [.12, .87, .8, .87], [.8, .87, .8, .49], [.8, .49, .12, .49]],
-  I: [[.47, .13, .47, .87]],
-  L: [[.12, .87, .12, .13], [.12, .13, .82, .13]],
-  T: [[.07, .87, .88, .87], [.46, .87, .46, .13]],
-};
-function sideMark(g: ShipGeometry, text: string, centerX: number, bottom: number, z: number, height: number) {
-  // Geometry lettering also survives an offline mesh export for the lobby artwork.
-  for (const side of [-1, 1]) {
-    const coordinate = (u: number, v: number): Point => [centerX + u * side * height, bottom + v * height, side * z];
-    [...text].forEach((letter, i) => {
-      for (const [x0, y0, x1, y1] of letters[letter] || []) {
-        const dx = x1 - x0, dy = y1 - y0;
-        const gain = .085 / Math.hypot(dx, dy);
-        const x = i - text.length / 2;
-        const corners: Point[] = [
-          coordinate(x + x0 - dy * gain, y0 + dx * gain), coordinate(x + x0 + dy * gain, y0 - dx * gain),
-          coordinate(x + x1 + dy * gain, y1 - dx * gain), coordinate(x + x1 - dy * gain, y1 + dx * gain),
-        ];
-        g.quad(corners[0], corners[1], corners[2], corners[3], IVORY);
-      }
-    });
+/** One transparent pair of enamel nameplates shares a texture and a draw call. */
+function hullName(name: string, id: ShipId, length: number, sunk: boolean) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const lettering = name.toUpperCase();
+  const font = '700 48px Arial, sans-serif';
+  ctx.font = font;
+  canvas.width = Math.min(1024, Math.ceil(ctx.measureText(lettering).width) + 10);
+  canvas.height = 62;
+  ctx.font = font;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = sunk ? '#b0c1be' : '#fff2d7';
+  ctx.fillText(lettering, canvas.width / 2, canvas.height / 2 + 1, canvas.width - 8);
+
+  const h = id === 'PILOT_BOAT' ? .115 : .15;
+  const w = Math.min(length * .55, h * canvas.width / canvas.height);
+  const mid = -length * .07;
+  const z = livery[id].beam * .503;
+  const y = id === 'PILOT_BOAT' ? .09 : .095;
+  const vertices: number[] = [];
+  for (const side of [1, -1]) {
+    const left = mid - side * w / 2;
+    const right = mid + side * w / 2;
+    vertices.push(left, y - h / 2, side * z, right, y - h / 2, side * z,
+      right, y + h / 2, side * z, left, y + h / 2, side * z);
   }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute([
+    0, 0, 1, 0, 1, 1, 0, 1,
+    0, 0, 1, 0, 1, 1, 0, 1,
+  ], 2));
+  geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  const mark = new Mesh(geometry, new MeshBasicMaterial({
+    map: texture, transparent: true, depthWrite: false, toneMapped: false,
+  }));
+  mark.name = name;
+  return mark;
 }
 
 function railing(g: ShipGeometry, start: number, end: number, z: number, y: number, count: number) {
@@ -230,7 +245,6 @@ function freighter(g: ShipGeometry, id: ShipId, length: number) {
       g.box([x, .162, side * beam * .501], [.043, .018, .008], DARK);
     }
   }
-  sideMark(g, feeder ? 'P' : 'ONE', -length * .17, .035, beam * .5005, .116);
 }
 
 function pressureTank(g: ShipGeometry, x: number, z: number, total: number, radius: number) {
@@ -261,7 +275,6 @@ function barge(g: ShipGeometry, length: number) {
   g.rod([-length * .17, deckY + .29, 0], [length * .30, deckY + .29, 0], .014, ORANGE);
   for (const f of [-.17, .03, .23]) g.box([length * f, deckY + .14, 0], [.026, .28, .026], STEEL);
   lifeboat(g, x - .006, -.35, deckY + .065);
-  sideMark(g, 'ONE', 0, .034, .439, .105);
 }
 
 function pilot(g: ShipGeometry, length: number) {
@@ -292,7 +305,6 @@ function pilot(g: ShipGeometry, length: number) {
     const fender = [length * .1, .139, side * .356] as Point;
     g.rod([fender[0] - .04, fender[1], fender[2]], [fender[0] + .04, fender[1], fender[2]], .034, DARK);
   }
-  sideMark(g, 'PILOT', -length * .22, .067, .36, .086);
 }
 
 function foredeck(g: ShipGeometry, length: number, id: ShipId) {
@@ -309,7 +321,7 @@ function foredeck(g: ShipGeometry, length: number, id: ShipId) {
 }
 
 /** Centered at its waterline. Bow points along local +X and port along local -Z. */
-export function createFleetShip(id: ShipId, length: number, isSunk = false): Group {
+export function createFleetShip(id: ShipId, length: number, isSunk = false, name?: string): Group {
   const g = new ShipGeometry(isSunk);
   hull(g, id, length);
   if (id === 'BUNKER_BARGE') barge(g, length);
@@ -317,7 +329,12 @@ export function createFleetShip(id: ShipId, length: number, isSunk = false): Gro
   else freighter(g, id, length);
   foredeck(g, length, id);
   const group = g.finish();
-  group.name = id;
+  group.name = name || 'Fleet vessel';
+  group.userData.shipId = id;
+  if (name && typeof document !== 'undefined') {
+    const mark = hullName(name, id, length, isSunk);
+    if (mark) group.add(mark);
+  }
   if (isSunk) {
     // Settle the entire waterline while preserving the caller's position and heading.
     for (const child of group.children) {
@@ -332,6 +349,9 @@ export function disposeFleetShip(group: Group) {
   group.traverse((child) => {
     if (!(child instanceof Mesh)) return;
     child.geometry.dispose();
-    for (const mat of Array.isArray(child.material) ? child.material : [child.material]) mat.dispose();
+    for (const mat of Array.isArray(child.material) ? child.material : [child.material]) {
+      if (mat instanceof MeshBasicMaterial) mat.map?.dispose();
+      mat.dispose();
+    }
   });
 }

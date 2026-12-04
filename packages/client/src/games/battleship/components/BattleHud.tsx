@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Clock3, Crosshair, Flag, Radio, Ship, WifiOff } from 'lucide-react';
-import type { Coord, CrewId, ProjectedBattleshipState, ShotStyle } from '@one-games/battleship-shared';
+import { getShipCells } from '@one-games/battleship-shared';
+import type { Coord, CrewId, ProjectedBattleshipState, ShotStyleChoice } from '@one-games/battleship-shared';
 import type {
   BattleshipReaction,
   BattleshipRoomView,
@@ -28,7 +29,7 @@ interface BattleHudProps {
   myPlayerId: string;
   turnTimer: BattleshipTimerView | null;
   reactions: BattleshipReaction[];
-  onFireShot: (row: number, col: number, style: ShotStyle) => Promise<unknown>;
+  onFireShot: (row: number, col: number, style: ShotStyleChoice) => Promise<unknown>;
   onSurrender: () => Promise<void>;
   onSendReaction: (emoji: string) => Promise<void>;
 }
@@ -101,6 +102,12 @@ export const BattleHud: React.FC<BattleHudProps> = ({
     (lastShot?.targetId === strike.targetId && lastShot.row === strike.row && lastShot.col === strike.col)
       ? lastShot
       : null;
+  const reportTarget = reportResult?.targetId === me.id ? me : opponent;
+  // A hit can identify a vessel only when its projected hull is already visible.
+  const reportShipId = reportResult?.sunkShipId ?? (reportResult?.outcome === 'hit'
+    ? reportTarget.ships.find((ship) => getShipCells(ship.origin, ship.length, ship.orientation)
+        .some((cell) => cell.row === reportResult.row && cell.col === reportResult.col))?.id
+    : undefined);
   const activeFleet = ownView ? me.ships : (opponent.enemyFleetSummary ?? opponent.ships);
   const targetLabel = pick({
     en: 'Target waters',
@@ -119,6 +126,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
     gridSize: gameState.gridSize,
     mode: view,
     ships: subject.ships,
+    shipNames: subject.shipNames,
     shots: subject.incomingShots,
     interactive: !ownView && isMyTurn && !strike,
     strike: strike?.targetId === subject.id ? strike : undefined,
@@ -141,6 +149,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
         <FleetOverview
           gridSize={gameState.gridSize}
           ownFleet={!ownView}
+          shipNames={ownView ? opponent.shipNames : me.shipNames}
           ships={ownView ? opponent.ships : me.ships}
           shots={ownView ? opponent.incomingShots : me.incomingShots}
           onSwap={() => setView(ownView ? 'enemy' : 'own')}
@@ -248,7 +257,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                   {reportResult && (
                     <>
                       {outcome}
-                      {reportResult.sunkShipId ? ` · ${shipName(reportResult.sunkShipId)}` : ''}
+                      {reportShipId ? ` · ${shipName(reportShipId, reportTarget.shipNames)}` : ''}
                       <span>·</span>
                       {reportResult.shooterId === me.id
                         ? pick({ en: 'Your shot', vi: 'Phát bắn của bạn', ko: '내 사격', zh: '我方射击' })
@@ -300,7 +309,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 <strong>{opponent.name}</strong>
               )}
             </div>
-            <FleetStatusBar items={activeFleet} />
+            <FleetStatusBar items={activeFleet} shipNames={subject.shipNames} />
             {opponentRoomPlayer && !opponentRoomPlayer.isOnline && (
               <p className="naval-link-status" role="status">
                 <WifiOff size={14} aria-hidden />

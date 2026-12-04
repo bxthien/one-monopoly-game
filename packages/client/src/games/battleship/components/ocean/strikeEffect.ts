@@ -5,6 +5,7 @@ import { createPlaneShot } from './planeShot.js';
 import { createIcebergShot } from './icebergShot.js';
 import { createTsunamiShot } from './tsunamiShot.js';
 import { createOrcaShot } from './orcaShot.js';
+import { createMegalodonShot } from './megalodonShot.js';
 import { disposeShotModel, type ShotModel } from './shotModel.js';
 import { strikeProgress, type ChartStrike } from '../shotPresentation.js';
 
@@ -133,6 +134,7 @@ const createActor = {
   iceberg: createIcebergShot,
   tsunami: createTsunamiShot,
   orca: createOrcaShot,
+  megalodon: createMegalodonShot,
 } satisfies Record<Exclude<ShotStyle, 'missile'>, () => ShotModel>;
 
 export function createStrikeEffect(size: number) {

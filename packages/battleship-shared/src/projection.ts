@@ -27,9 +27,11 @@ export function projectStateForPlayer(
   viewerId: string
 ): ProjectedBattleshipState {
   const projectPlayer = (player: BattleshipPlayerState): ProjectedBattleshipPlayerState => {
+    const names = player.shipNames ? { shipNames: { ...player.shipNames } } : {};
     if (player.id === viewerId) {
       return {
         ...player,
+        ...names,
         ships: player.ships.map((s) => ({ ...s, origin: { ...s.origin } })),
         incomingShots: player.incomingShots.map((shot) => ({ ...shot })),
         stats: { ...player.stats },
@@ -39,6 +41,7 @@ export function projectStateForPlayer(
     const revealAll = state.phase === 'GAME_OVER';
     return {
       ...player,
+      ...names,
       ships: revealAll
         ? player.ships.map((s) => ({ ...s, origin: { ...s.origin } }))
         : player.ships.filter((s) => s.isSunk).map((s) => ({ ...s, origin: { ...s.origin } })),
