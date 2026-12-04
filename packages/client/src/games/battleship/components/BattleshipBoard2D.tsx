@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { getShipCells } from '@one-games/battleship-shared';
 import type { BattleshipBoardProps } from './BattleshipBoardProps.js';
 import { ShipSvg } from './ShipSvg.js';
+import { ChartStrike2D } from './ChartStrike2D.js';
+import { usePendingImpact } from './usePendingImpact.js';
+import { chartBeforeImpact, resolveChartStrike } from './shotPresentation.js';
 
 const COL_LABELS = 'ABCDEFGHIJKLMNO';
 
@@ -13,9 +16,13 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
   interactive,
   previewCells = [],
   lastShot,
+  strike: incomingStrike,
   onCellClick,
   onCellHover,
 }) => {
+  const strike = useMemo(() => resolveChartStrike(incomingStrike, ships), [incomingStrike, ships]);
+  const pending = usePendingImpact(strike);
+  const chart = chartBeforeImpact({ ships, shots, lastShot, mode }, strike, pending);
   const shotMap = new Map<string, (typeof shots)[number]>();
   for (const s of shots) {
     shotMap.set(`${s.row},${s.col}`, s);
@@ -27,27 +34,21 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
   }
 
   const shipCellMap = new Map<string, { shipId: string; isSunk: boolean }>();
-  for (const ship of ships) {
+  for (const ship of chart.ships) {
     for (const c of getShipCells(ship.origin, ship.length, ship.orientation)) {
       shipCellMap.set(`${c.row},${c.col}`, { shipId: ship.id, isSunk: ship.isSunk });
     }
   }
 
   return (
-    <div
-      className="select-none"
-      onMouseLeave={() => onCellHover?.(null)}
-    >
+    <div className="select-none" onMouseLeave={() => onCellHover?.(null)}>
       {/* Column headers */}
       <div
         className="grid gap-0 mb-1 pl-6"
         style={{ gridTemplateColumns: `repeat(${gridSize}, minmax(0, 1fr))` }}
       >
         {Array.from({ length: gridSize }).map((_, col) => (
-          <div
-            key={col}
-            className="text-center text-[11px] font-bold text-slate-500"
-          >
+          <div key={col} className="text-center text-[11px] font-bold text-slate-500">
             {COL_LABELS[col] ?? col + 1}
           </div>
         ))}
@@ -79,7 +80,7 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
           }}
         >
           {/* Ship SVG overlays */}
-          {ships.map((ship) => {
+          {chart.ships.map((ship) => {
             const leftPct = (ship.origin.col / gridSize) * 100;
             const topPct = (ship.origin.row / gridSize) * 100;
             const widthPct = ((ship.orientation === 'H' ? ship.length : 1) / gridSize) * 100;
@@ -108,20 +109,21 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
             );
           })}
 
+          {strike && <ChartStrike2D strike={strike} size={gridSize} />}
+
           {/* Grid cells */}
           {Array.from({ length: gridSize * gridSize }).map((_, idx) => {
             const row = Math.floor(idx / gridSize);
             const col = idx % gridSize;
             const key = `${row},${col}`;
-            const shot = shotMap.get(key);
+            const record = shotMap.get(key);
+            const shot = pending && strike?.row === row && strike.col === col ? undefined : record;
             const hasPreview = previewMap.has(key);
             const previewValid = previewMap.get(key);
             const shipCell = shipCellMap.get(key);
-            const isLast = lastShot?.row === row && lastShot?.col === col;
+            const isLast = chart.lastShot?.row === row && chart.lastShot.col === col;
 
-            const canClick =
-              interactive &&
-              (mode === 'placement' || (mode === 'enemy' && !shot));
+            const canClick = interactive && (mode === 'placement' || (mode === 'enemy' && !record));
 
             return (
               <button

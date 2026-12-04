@@ -5,6 +5,13 @@ import { createFleetShip, disposeFleetShip } from '../../scene/fleetShips.js';
 import { createHarbor } from './harbor.js';
 import { createWater } from './water.js';
 import { createSignals } from './signals.js';
+import { createStrikeEffect } from './strikeEffect.js';
+import {
+  chartBeforeImpact,
+  STRIKE_DURATION_MS,
+  STRIKE_FLIGHT_MS,
+  strikeProgress,
+} from '../shotPresentation.js';
 
 import {
   aimChart,
@@ -142,7 +149,11 @@ function initializeTable(
   waterShadows.receiveShadow = true;
   scene.add(waterShadows);
   const signals = createSignals(size);
+  let strikeEffect: ReturnType<typeof createStrikeEffect> | undefined;
   scene.add(signals.group);
+  let latestChart: BattleshipBoardProps | undefined;
+  let resyncChart = false;
+  let previousMask = false;
 
   const fleet = new Map<string, { model: THREE.Group; shape: string; response: HullResponse }>();
   const raycaster = new THREE.Raycaster();
@@ -182,6 +193,10 @@ function initializeTable(
       c = Math.cos(angle),
       cv = Math.cos(elevation),
       sv = Math.sin(elevation);
+    const aspect = w / h;
+    const tanHalfFov = Math.tan((FOV_DEG * Math.PI) / 360);
+    const usableX = tanHalfFov * aspect * 0.956;
+    const usableY = tanHalfFov * 0.936;
     let left = Infinity,
       right = -Infinity,
       bottom = Infinity,
@@ -189,25 +204,25 @@ function initializeTable(
     for (let i = 0; i < samples.length; i += 3) {
       const x = samples[i],
         y = samples[i + 1],
-        z = samples[i + 2],
-        sx = x * c - z * s,
-        sy = y * cv - (x * s + z * c) * sv;
-      left = Math.min(left, sx);
-      right = Math.max(right, sx);
-      bottom = Math.min(bottom, sy);
-      top = Math.max(top, sy);
+        z = samples[i + 2];
+      const along = x * s + z * c;
+      const sx = x * c - z * s,
+        sy = y * cv - along * sv,
+        depth = along * cv + y * sv;
+      // Solve the four sides of the perspective frustum including each point's
+      // depth. This uses the available frame while preserving the harbor skyline.
+      left = Math.min(left, sx - depth * usableX);
+      right = Math.max(right, sx + depth * usableX);
+      bottom = Math.min(bottom, sy - depth * usableY);
+      top = Math.max(top, sy + depth * usableY);
     }
-    const padX = w < 480 ? 0.03 : 0.045,
-      padY = w < 480 ? 0.05 : 0.055;
-    const aspect = w / h;
-    const tanHalfFov = Math.tan((FOV_DEG * Math.PI) / 360);
-    const halfH = (top - bottom) / (2 * (1 - 2 * padY));
-    const halfW = (right - left) / (2 * (1 - 2 * padX));
-    const dist =
-      Math.max(halfH / tanHalfFov, halfW / (tanHalfFov * aspect)) / magnification + 2.5;
+    const distance = Math.max((right - left) / (2 * usableX), (top - bottom) / (2 * usableY));
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    aimChart(camera, angle, elevation, dist);
+    aimChart(camera, angle, elevation, distance / magnification);
+    camera.translateX((left + right) / 2);
+    camera.translateY((bottom + top) / 2);
+    camera.updateMatrixWorld();
     water.orientLabels(angle);
     inputGrid.style.transform = chartCellMatrix3d(camera, size, w, h, inputGrid.clientWidth);
     stage.style.setProperty('--ocean-bearing', `${-angle}rad`);
@@ -227,21 +242,54 @@ function initializeTable(
       if (t === 1) transition = null;
     }
     if (viewDirty) configure();
+    const strike = latestChart?.strike;
+    const phase = strike && strikeProgress(strike, now).phase;
+    const mask = phase === 'flight' || phase === 'waiting';
+    if (latestChart && (resyncChart || previousMask !== mask)) {
+      const chart = chartBeforeImpact(latestChart, strike, mask);
+      updateFleet(chart.ships);
+      signals.update(chart.shots, chart.lastShot, latestChart.previewCells || [], chart.ships);
+      previousMask = mask;
+      resyncChart = false;
+    }
+    if (!strikeEffect && strike && phase !== 'done') {
+      strikeEffect = createStrikeEffect(size);
+      scene.add(strikeEffect.group);
+    }
+    strikeEffect?.update(strike, now, reduced);
+    if (stage.dataset.strikePhase !== phase) {
+      if (phase) stage.dataset.strikePhase = phase;
+      else delete stage.dataset.strikePhase;
+    }
+    if (stage.dataset.strikeOutcome !== strike?.outcome) {
+      if (strike) stage.dataset.strikeOutcome = strike.outcome;
+      else delete stage.dataset.strikeOutcome;
+    }
     const seconds = reduced ? 0 : now / 1000;
     water.time.value = seconds;
     for (const { model, response } of fleet.values()) {
       applyHullSwell(model, response, seconds, reduced);
     }
     renderer.render(scene, camera);
-    if (transition) request();
-    else if (!reduced && !timer) {
-      timer = window.setTimeout(
-        () => {
+    if (transition) {
+      request();
+    } else if (!timer) {
+      const playing = phase === 'flight' || phase === 'impact';
+      let delay: number | undefined;
+      if (!reduced) {
+        // Briefly increase the software refresh rate for the falling piece.
+        delay = playing ? (software ? 1000 / 24 : 1000 / 48) : software ? 125 : 1000 / 24;
+      } else if (strike && phase !== 'done') {
+        const until =
+          phase === 'waiting' ? 0 : phase === 'flight' ? STRIKE_FLIGHT_MS : STRIKE_DURATION_MS;
+        delay = Math.max(1, Math.ceil(strike.startedAt + until - now) + 1);
+      }
+      if (delay !== undefined) {
+        timer = window.setTimeout(() => {
           timer = 0;
           request();
-        },
-        software ? 125 : 1000 / 24,
-      );
+        }, delay);
+      }
     }
   }
   function request() {
@@ -249,6 +297,8 @@ function initializeTable(
   }
   function updateMotionPreference() {
     reduced = motionPreference.matches;
+    clearTimeout(timer);
+    timer = 0;
     water.motion.value = reduced ? 0 : 1;
     request();
   }
@@ -359,8 +409,15 @@ function initializeTable(
   motionPreference.addEventListener('change', updateMotionPreference);
   return {
     update(props: BattleshipBoardProps) {
-      updateFleet(props.ships);
-      signals.update(props.shots, props.lastShot, props.previewCells || [], props.ships);
+      if (
+        latestChart?.strike?.id !== props.strike?.id ||
+        latestChart?.strike?.startedAt !== props.strike?.startedAt
+      ) {
+        clearTimeout(timer);
+        timer = 0;
+      }
+      latestChart = props;
+      resyncChart = true;
       request();
     },
     hover(cell: Coord | null) {
@@ -428,6 +485,10 @@ function initializeTable(
         disposeFleetShip(model);
       }
       scene.remove(signals.group);
+      if (strikeEffect) {
+        scene.remove(strikeEffect.group);
+        strikeEffect.dispose();
+      }
       signals.dispose();
       disposeObject(scene);
       renderer.dispose();

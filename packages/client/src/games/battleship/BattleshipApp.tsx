@@ -8,6 +8,7 @@ import { useBattleshipText } from './i18n/battleshipTranslations.js';
 import { battleshipSound } from './utils/sound.js';
 import { BattleshipLobby } from './components/BattleshipLobby.js';
 import { FleetPlacementPanel } from './components/FleetPlacementPanel.js';
+import { FleetReadyBurst, useFleetReadyBurst } from './components/FleetReadyBurst.js';
 import { BattleHud } from './components/BattleHud.js';
 import { BattleshipGameOverModal } from './components/BattleshipGameOverModal.js';
 import './battleship.css';
@@ -20,6 +21,7 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
     initialRoomCode,
     room,
     gameState,
+    strike,
     myPlayerId,
     turnTimer,
     reactions,
@@ -96,9 +98,17 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
 
   const meInGame = gameState?.players.find((p) => p.id === myPlayerId);
   const opponentInGame = gameState?.players.find((p) => p.id !== myPlayerId);
+  const dockRef = React.useRef<HTMLDivElement>(null);
+  const fleetReady = useFleetReadyBurst(
+    room?.id,
+    myPlayerId,
+    isConnected,
+    gameState?.phase,
+    Boolean(meInGame?.isPlacementReady)
+  );
 
   return (
-    <div className="fleet-dock">
+    <div className="fleet-dock" ref={dockRef}>
       <header className="dock-header">
         <div className="dock-bar">
           <div className="dock-brand">
@@ -218,11 +228,11 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
           isReady={Boolean(meInGame?.isPlacementReady)}
           opponentReady={Boolean(opponentInGame?.isPlacementReady)}
           remainingSeconds={turnTimer?.phase === 'PLACEMENT' ? turnTimer.remainingSeconds : null}
-          onConfirmFleet={placeFleet}
+          onConfirmFleet={(ships) => fleetReady.confirm(() => placeFleet(ships))}
         />
       ) : (
         <>
-          {gameState.phase === 'GAME_OVER' && (
+          {gameState.phase === 'GAME_OVER' && !strike && (
             <BattleshipGameOverModal
               gameState={gameState}
               room={room}
@@ -232,6 +242,7 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
             />
           )}
           <BattleHud
+            strike={strike}
             spatial={spatial && !webglFailed}
             onUnavailable={onUnavailable}
             crew={room.players.find((p) => p.id === myPlayerId)?.crew ?? crew}
@@ -247,6 +258,7 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
           />
         </>
       )}
+      {fleetReady.visible && <FleetReadyBurst dock={dockRef} phase={gameState?.phase} />}
     </div>
   );
 };

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type {
   BattleshipEvent,
@@ -7,6 +7,7 @@ import type {
   ProjectedBattleshipState,
   ShipPlacementInput,
 } from '@one-games/battleship-shared';
+import { createShotPlayback, type BattleStrike } from './shotPlayback.js';
 import { battleshipSound } from '../utils/sound.js';
 
 const SESSION_KEY = 'one_battleship_session';
@@ -91,7 +92,14 @@ export function useBattleshipSocket() {
   const [reactions, setReactions] = useState<BattleshipReaction[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const reactionSeq = useRef(0);
+  const reactionTimers = useRef(new Set<number>());
   const myPlayerIdRef = useRef<string | null>(null);
+
+  const clearReactions = useCallback(() => {
+    for (const timer of reactionTimers.current) window.clearTimeout(timer);
+    reactionTimers.current.clear();
+    setReactions([]);
+  }, []);
 
   const [initialRoomCode] = useState<string>(() => {
     try {
@@ -100,6 +108,25 @@ export function useBattleshipSocket() {
       return '';
     }
   });
+
+  const [strike, setStrike] = useState<BattleStrike | null>(null);
+  const playback = useMemo(
+    () =>
+      createShotPlayback({
+        showState: setGameState,
+        showStrike: setStrike,
+        impact: (outcome) => {
+          if (outcome === 'sunk') battleshipSound.playSunk();
+          else if (outcome === 'hit') battleshipSound.playHit();
+          else battleshipSound.playMiss();
+        },
+        result: (winner) => {
+          if (winner === myPlayerIdRef.current) battleshipSound.playWin();
+          else battleshipSound.playLose();
+        },
+      }),
+    []
+  );
 
   useEffect(() => {
     myPlayerIdRef.current = myPlayerId;
@@ -127,7 +154,7 @@ export function useBattleshipSocket() {
               setErrorMsg(null);
               setRoom(res.room);
               setMyPlayerId(res.playerId);
-              if (res.state) setGameState(res.state);
+              if (res.state) playback.restore(res.state);
               if (res.timer) setTurnTimer(res.timer);
             } else {
               clearSavedSession();
@@ -138,6 +165,9 @@ export function useBattleshipSocket() {
     });
 
     socket.on('disconnect', () => {
+      if (socketRef.current !== socket) return;
+      playback.catchUp();
+      clearReactions();
       setIsConnected(false);
     });
 
@@ -147,25 +177,15 @@ export function useBattleshipSocket() {
 
     socket.on('game:init', ({ state }: { state: ProjectedBattleshipState }) => {
       setErrorMsg(null);
-      setGameState(state);
+      clearReactions();
+      playback.restore(state);
       setTurnTimer(null);
     });
 
     socket.on(
       'game:update',
       ({ state, events }: { state: ProjectedBattleshipState; events: BattleshipEvent[] }) => {
-        setGameState(state);
-        for (const ev of events) {
-          if (ev.type === 'SHOT_FIRED') {
-            if (ev.outcome === 'miss') battleshipSound.playMiss();
-            else if (ev.outcome === 'hit') battleshipSound.playHit();
-          } else if (ev.type === 'SHIP_SUNK') {
-            battleshipSound.playSunk();
-          } else if (ev.type === 'GAME_OVER') {
-            if (ev.winnerId === myPlayerIdRef.current) battleshipSound.playWin();
-            else battleshipSound.playLose();
-          }
-        }
+        playback.update(state, events, document.hidden);
       }
     );
 
@@ -176,29 +196,47 @@ export function useBattleshipSocket() {
     socket.on('game:reaction', ({ playerId, emoji }: { playerId: string; emoji: string }) => {
       const id = ++reactionSeq.current;
       setReactions((prev) => [...prev, { id, playerId, emoji }]);
-      setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        reactionTimers.current.delete(timer);
         setReactions((prev) => prev.filter((r) => r.id !== id));
       }, 2400);
+      reactionTimers.current.add(timer);
     });
 
-    return () => {
-      socket.disconnect();
-      socketRef.current = null;
+    const visibilityChanged = () => {
+      if (document.hidden) playback.catchUp();
     };
-  }, []);
+    document.addEventListener('visibilitychange', visibilityChanged);
+    return () => {
+      document.removeEventListener('visibilitychange', visibilityChanged);
+      playback.cancel();
+      clearReactions();
+      socketRef.current = null;
+      socket.disconnect();
+    };
+  }, [clearReactions, playback]);
 
-  const emitAck = useCallback(<T = any>(event: string, payload: unknown): Promise<T> => {
-    return new Promise((resolve) => {
-      const socket = socketRef.current;
-      if (!socket) {
-        resolve({ success: false, error: 'Not connected' } as T);
-        return;
-      }
-      socket.emit(event, payload, (res: T) => {
-        resolve(res);
+  const emitAck = useCallback(
+    <T = any>(event: string, payload: unknown, timeoutMs?: number): Promise<T> => {
+      return new Promise((resolve) => {
+        const socket = socketRef.current;
+        if (!socket || socket.disconnected) {
+          resolve({ success: false, error: 'Not connected' } as T);
+          return;
+        }
+        const timeout =
+          timeoutMs &&
+          window.setTimeout(() => {
+            resolve({ success: false, error: 'Connection timed out' } as T);
+          }, timeoutMs);
+        socket.emit(event, payload, (res: T) => {
+          clearTimeout(timeout);
+          resolve(res);
+        });
       });
-    });
-  }, []);
+    },
+    []
+  );
 
   const createRoom = useCallback(
     async (playerName: string, settings?: Partial<BattleshipSettings>, crew?: CrewId) => {
@@ -207,14 +245,14 @@ export function useBattleshipSocket() {
       if (res?.success) {
         setRoom(res.room);
         setMyPlayerId(res.playerId);
-        setGameState(null);
+        playback.restore(null);
         saveSession({ roomId: res.roomId, sessionToken: res.sessionToken, playerName });
       } else if (res?.error) {
         setErrorMsg(res.error);
       }
       return res;
     },
-    [emitAck]
+    [emitAck, playback]
   );
 
   const playVsBot = useCallback(
@@ -244,14 +282,14 @@ export function useBattleshipSocket() {
       if (res?.success) {
         setRoom(res.room);
         setMyPlayerId(res.playerId);
-        if (res.state) setGameState(res.state);
+        if (res.state) playback.restore(res.state);
         saveSession({ roomId: res.roomId, sessionToken: res.sessionToken, playerName });
       } else if (res?.error) {
         setErrorMsg(res.error);
       }
       return res;
     },
-    [emitAck]
+    [emitAck, playback]
   );
 
   const leaveRoom = useCallback(async () => {
@@ -259,11 +297,12 @@ export function useBattleshipSocket() {
       await emitAck('room:leave', { roomId: room.id });
     }
     clearSavedSession();
+    clearReactions();
     setRoom(null);
-    setGameState(null);
+    playback.restore(null);
     setMyPlayerId(null);
     setTurnTimer(null);
-  }, [room, emitAck]);
+  }, [room, emitAck, playback, clearReactions]);
 
   const updateSettings = useCallback(
     async (settings: Partial<BattleshipSettings>) => {
@@ -308,7 +347,7 @@ export function useBattleshipSocket() {
   const fireShot = useCallback(
     async (row: number, col: number) => {
       if (!room) return { success: false };
-      const res = await emitAck('game:fire', { roomId: room.id, row, col });
+      const res = await emitAck('game:fire', { roomId: room.id, row, col }, 6000);
       if (!res?.success && res?.error) setErrorMsg(res.error);
       return res;
     },
@@ -330,7 +369,8 @@ export function useBattleshipSocket() {
   const sendReaction = useCallback(
     async (emoji: string) => {
       if (!room) return;
-      await emitAck('game:reaction', { roomId: room.id, emoji });
+      const res = await emitAck('game:reaction', { roomId: room.id, emoji }, 5000);
+      if (!res?.success) throw new Error(res?.error || 'Signal could not be sent');
     },
     [room, emitAck]
   );
@@ -340,6 +380,7 @@ export function useBattleshipSocket() {
     initialRoomCode,
     room,
     gameState,
+    strike,
     myPlayerId,
     turnTimer,
     reactions,

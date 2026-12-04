@@ -1,0 +1,140 @@
+.fleet-ready-burst {
+  --flare-sweep: clamp(64px, 13vw, 125px);
+  position: fixed;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fleet-ready-art {
+  position: absolute;
+  inset: 0;
+}
+
+.fleet-ready-art > span {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+
+.fleet-ready-halo {
+  width: 230px;
+  height: 230px;
+  margin: -115px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #c6f8a228, #79e6c819 38%, transparent 69%);
+  animation: fleet-ready-halo 900ms 170ms ease-out both;
+}
+
+.fleet-ready-ring {
+  width: 156px;
+  height: 156px;
+  margin: -78px;
+  border: 1px solid #90edce;
+  border-radius: 50%;
+  box-shadow: 0 0 12px #91f7ca7a, inset 0 0 12px #91f7ca35;
+  animation: fleet-ready-ring 850ms 190ms ease-out both;
+}
+
+.fleet-ready-ring--inner {
+  width: 117px;
+  height: 117px;
+  margin: -58.5px;
+  border-color: #fff1bb;
+  animation-delay: 252ms;
+}
+
+.fleet-ready-trail {
+  width: 3px;
+  height: 45px;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: linear-gradient(#ffffd9, #94f3bc7a 57%, transparent);
+  box-shadow: 0 -4px 13px #ceffb8bf;
+  animation: fleet-ready-trail 330ms ease-out both;
+}
+
+.fleet-ready-spark {
+  width: 3px;
+  height: 12px;
+  margin: -6px -1.5px;
+  border-radius: 50%;
+  background: linear-gradient(#fff8e3, #acffd5 52%, transparent 99%);
+  filter: drop-shadow(0 0 5px #89ffbf);
+  animation: fleet-ready-spark 780ms var(--spark-delay) cubic-bezier(.07, .54, .29, 1) both;
+}
+
+.fleet-ready-spark:nth-of-type(3n) {
+  width: 4px;
+  height: 8px;
+  background: linear-gradient(#fff8e3, #ffd986 60%, transparent 99%);
+  filter: drop-shadow(0 0 5px #ffd089);
+}
+
+.fleet-ready-label {
+  z-index: 1;
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 8px 13px;
+  border: 1px solid #69b9a5;
+  border-radius: 999px;
+  color: #f3fff3;
+  background: #103733f5;
+  box-shadow: 0 6px 21px #0417168c;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: fleet-ready-label 1400ms ease-out both;
+}
+
+.fleet-ready-label > svg {
+  color: #a7efc3;
+}
+
+@keyframes fleet-ready-trail {
+  from { opacity: 0; transform: translateY(115px) scaleY(.4); }
+  35% { opacity: 1; transform: translateY(44px) scaleY(1.1); }
+  to { opacity: 0; transform: translateY(-5px) scaleY(.26); }
+}
+
+@keyframes fleet-ready-halo {
+  from { opacity: 0; transform: scale(.25); }
+  22% { opacity: 1; }
+  to { opacity: 0; transform: scale(1.33); }
+}
+
+@keyframes fleet-ready-ring {
+  from { opacity: 0; transform: scale(.18); }
+  22% { opacity: .85; }
+  to { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes fleet-ready-spark {
+  from { opacity: 0; transform: rotate(var(--spark-angle)) translateY(-8px) scale(.45); }
+  16% { opacity: .94; }
+  to {
+    opacity: 0;
+    transform: rotate(var(--spark-angle)) translateY(calc(-1 * var(--flare-sweep) * var(--spark-reach))) scale(.31);
+  }
+}
+
+@keyframes fleet-ready-label {
+  0%, 18% { opacity: 0; transform: translateY(6px) scale(.96); }
+  33%, 73% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fleet-ready-art {
+    display: none;
+  }
+
+  .fleet-ready-label {
+    animation: none;
+  }
+}

@@ -1,10 +1,12 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Compass, Grid2X2, Minus, Plus, RotateCcw, RotateCw, Scan } from 'lucide-react';
 import { getShipCells, type Coord } from '@one-games/battleship-shared';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 import type { BattleshipBoardProps } from './BattleshipBoardProps.js';
 import { BattleshipBoard2D } from './BattleshipBoard2D.js';
 import type { TableScene } from './ocean/tableScene.js';
+import { usePendingImpact } from './usePendingImpact.js';
+import { chartBeforeImpact, resolveChartStrike } from './shotPresentation.js';
 import './OceanTable.css';
 
 type OceanTableProps = BattleshipBoardProps & { onUnavailable?: () => void };
@@ -21,9 +23,11 @@ export function OceanTable(props: OceanTableProps) {
     interactive,
     previewCells,
     lastShot,
+    strike: incomingStrike,
     onCellClick,
     onCellHover,
   } = props;
+  const strike = useMemo(() => resolveChartStrike(incomingStrike, ships), [incomingStrike, ships]);
   const { pick, shipName } = useBattleshipText();
   const keyboardHelp = useId();
   const stage = useRef<HTMLDivElement>(null),
@@ -45,7 +49,7 @@ export function OceanTable(props: OceanTableProps) {
     lastY: number;
     moving: boolean;
   } | null>(null);
-  latest.current = props;
+  latest.current = strike === incomingStrike ? props : { ...props, strike };
 
   useEffect(() => {
     const host = stage.current,
@@ -106,7 +110,7 @@ export function OceanTable(props: OceanTableProps) {
 
   useEffect(() => {
     scene.current?.update(latest.current);
-  }, [size, mode, ships, shots, previewCells, lastShot, interactive]);
+  }, [size, mode, ships, shots, previewCells, lastShot, interactive, strike]);
 
   useEffect(() => {
     highlighted.current = null;
@@ -114,10 +118,12 @@ export function OceanTable(props: OceanTableProps) {
     scene.current?.hover(null);
   }, [interactive, mode]);
 
-  const currentShot = lastShot && shots.find((shot) => same(shot, lastShot));
+  const pending = usePendingImpact(strike);
+  const chart = chartBeforeImpact(props, strike, pending);
+  const currentShot = chart.lastShot && chart.shots.find((shot) => same(shot, chart.lastShot ?? null));
   const shotCells = new Map(shots.map((shot) => [label(shot.row, shot.col), shot]));
   const occupied = new Map<string, (typeof ships)[number]>();
-  for (const ship of ships)
+  for (const ship of chart.ships)
     for (const coord of getShipCells(ship.origin, ship.length, ship.orientation))
       occupied.set(label(coord.row, coord.col), ship);
   const modes = {
@@ -282,7 +288,8 @@ export function OceanTable(props: OceanTableProps) {
               col = idx % size,
               coord = { row, col },
               key = label(row, col),
-              shot = shotCells.get(key),
+              shot =
+                pending && strike?.row === row && strike.col === col ? undefined : shotCells.get(key),
               ship = occupied.get(key);
             return (
               <button

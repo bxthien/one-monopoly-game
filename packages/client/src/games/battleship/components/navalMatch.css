@@ -8,9 +8,9 @@
   --naval-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --naval-mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
   color: var(--naval-paper);
-  max-width: 1216px;
+  max-width: 1540px;
   margin-inline: auto;
-  padding: clamp(20px, 3vw, 42px) clamp(16px, 4vw, 48px) 48px;
+  padding: clamp(15px, 1.8vw, 25px) clamp(14px, 2vw, 32px) 36px;
   font-family: inherit;
   text-align: start;
 }
@@ -46,7 +46,7 @@
 .naval-match-heading {
   justify-content: space-between;
   gap: 18px;
-  margin: 0 0 clamp(18px, 2vw, 26px);
+  margin: 0 0 clamp(12px, 1.3vw, 19px);
 }
 .naval-match-heading h2,
 .naval-report h2 {
@@ -110,10 +110,125 @@
 }
 .naval-match-layout {
   display: grid;
-  grid-template-columns: minmax(0, 2.25fr) minmax(265px, 0.94fr);
-  gap: clamp(15px, 2vw, 27px);
+  grid-template-columns: minmax(0, 1fr) clamp(245px, 21%, 305px);
+  gap: clamp(12px, 1.3vw, 20px);
   align-items: start;
 }
+/* The detailed chart keeps the larger column. The secondary chart never creates a renderer. */
+.naval-battle-layout {
+  grid-template-columns: clamp(188px, 17%, 238px) minmax(0, 1fr);
+  grid-template-areas: 'overview main' 'controls main';
+  grid-template-rows: auto 1fr;
+}
+.naval-battle-layout > .naval-chart-card {
+  grid-area: main;
+}
+.naval-battle-layout > .naval-rail {
+  grid-area: controls;
+}
+.naval-battle-layout .naval-panel-head {
+  min-height: 45px;
+  padding: 9px 13px;
+}
+.naval-battle-layout .naval-crew-row {
+  padding: 10px 13px;
+}
+.naval-battle-layout .naval-status-list {
+  padding: 0 13px 4px;
+}
+.naval-battle-layout .naval-status-list li {
+  padding-block: 8px;
+}
+.naval-battle-layout .naval-status-list strong {
+  font-size: 13px;
+}
+.naval-battle-layout .naval-rail {
+  gap: 12px;
+}
+
+.naval-overview {
+  grid-area: overview;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+  padding: 14px 13px 12px;
+  border: 1px solid #44646a;
+  border-radius: 12px;
+  background: #102b36;
+  color: var(--naval-paper);
+  text-align: start;
+}
+.naval-overview:hover {
+  background: #163641;
+  border-color: #86bbb1;
+}
+.naval-overview-map {
+  display: block;
+  width: min(100%, 150px);
+  aspect-ratio: 1;
+  box-shadow: 0 4px 16px #05151b55;
+}
+.naval-overview-sea {
+  fill: #245461;
+  stroke: #82b9b6;
+  stroke-width: 0.9;
+}
+.naval-overview-lines {
+  fill: none;
+  stroke: #79aaa9;
+  stroke-width: 0.45;
+  opacity: 0.72;
+}
+.naval-overview-hull {
+  fill: #c2dad2;
+  stroke: #173c44;
+  stroke-width: 0.65;
+}
+.naval-overview-wreck {
+  fill: #ba826e;
+  stroke: #583c32;
+  stroke-width: 0.65;
+}
+.naval-overview-deck {
+  fill: none;
+  stroke: #436a70;
+  stroke-width: 2.2;
+  stroke-dasharray: 5 1.8;
+}
+.naval-overview-miss {
+  fill: #b5dcdd;
+}
+.naval-overview-hit {
+  fill: none;
+  stroke: #ffac79;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+}
+.naval-overview-copy {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px 6px;
+}
+.naval-overview-copy strong {
+  font: 700 21px/1.15 var(--naval-display);
+}
+.naval-overview-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #aedfd3;
+  font-size: 11px;
+  font-weight: 650;
+}
+.naval-overview-action svg {
+  flex: none;
+}
+
 .naval-chart-card,
 .naval-panel,
 .naval-report-card {
@@ -134,8 +249,8 @@
 }
 .naval-chart-header,
 .naval-panel-head {
-  min-height: 59px;
-  padding: 14px 20px;
+  min-height: 51px;
+  padding: 10px 17px;
 }
 .naval-chart-header {
   background: #102331;
@@ -173,7 +288,7 @@
   background: radial-gradient(ellipse at 45% 40%, #174453 0%, #102d3b 55%, #0a202d 92%);
 }
 .naval-chart-stage--flat > .select-none {
-  width: min(100%, 63vh);
+  width: min(100%, 76dvh, 820px);
   margin-inline: auto;
 }
 .naval-chart-stage--flat .text-slate-500 {
@@ -215,8 +330,8 @@
   fill: #e9ae82;
 }
 .naval-chart-foot {
-  padding: 12px 18px;
-  min-height: 56px;
+  padding: 9px 15px;
+  min-height: 44px;
   border-top: 1px solid var(--naval-quiet-line);
 }
 .naval-chart-hint,
@@ -622,12 +737,34 @@
 .naval-report-actions .naval-tool {
   min-height: 38px;
 }
+@media (min-width: 721px) {
+  /* A wide chart can extend below the fold. Keep its camera controls in the header. */
+  .naval-chart-stage > .ocean-table {
+    display: flex;
+    flex-direction: column;
+  }
+  .naval-chart-stage .ocean-table-toolbar {
+    order: -1;
+    border-top: 0;
+    border-bottom: 1px solid #3f626b;
+  }
+  .naval-chart-stage .ocean-table-stage {
+    max-height: min(84dvh, 920px);
+  }
+}
 @media (max-width: 960px) {
   .naval-match {
-    padding-inline: 18px;
+    padding-inline: 14px;
   }
   .naval-match-layout {
-    grid-template-columns: minmax(0, 1.8fr) minmax(235px, 1fr);
+    grid-template-columns: minmax(0, 1fr) 235px;
+  }
+  .naval-battle-layout {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .naval-overview {
+    padding: 10px;
+    gap: 7px;
   }
   .naval-chart-header,
   .naval-panel-head {
@@ -643,17 +780,41 @@
 }
 @media (max-width: 720px) {
   .naval-match {
-    padding: 21px 12px 28px;
+    padding: 15px 6px 25px;
   }
   .naval-match-heading {
     align-items: flex-start;
     flex-wrap: wrap;
-    row-gap: 10px;
-    margin-bottom: 14px;
+    row-gap: 8px;
+    margin: 0 6px 10px;
   }
   .naval-match-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 13px;
+  }
+  .naval-battle-layout {
+    grid-template-areas: 'overview' 'main' 'controls';
+    grid-template-rows: auto;
+    gap: 8px;
+  }
+  .naval-overview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 13px 6px 8px;
+    border-radius: 9px;
+  }
+  .naval-overview-map {
+    width: 52px;
+    flex: none;
+  }
+  .naval-overview-copy {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+  }
+  .naval-overview-action {
+    font-size: 12px;
   }
   .naval-chart-card,
   .naval-panel,
@@ -669,7 +830,7 @@
     padding: 10px 12px;
   }
   .naval-chart-stage--flat {
-    padding: 10px;
+    padding: 6px;
   }
   .naval-chart-stage--flat > .select-none {
     width: min(100%, 500px);
