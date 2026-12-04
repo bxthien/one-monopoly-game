@@ -1,8 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { getShipCells, type Coord } from '@one-games/battleship-shared';
 import {
-  STRIKE_DURATION_MS,
-  STRIKE_FLIGHT_MS,
+  strikeTiming,
   strikeProgress,
   type ChartStrike,
 } from './shotPresentation.js';
@@ -65,7 +64,7 @@ function target(ctx: CanvasRenderingContext2D, x: number, y: number, radius: num
   }
 }
 
-function flight(ctx: CanvasRenderingContext2D, strike: ChartStrike, size: number, progress: number) {
+function missileFlight(ctx: CanvasRenderingContext2D, strike: ChartStrike, size: number, progress: number) {
   const x = strike.col + 0.5,
     y = strike.row + 0.5;
   const t = progress * 0.22 + progress * progress * 0.78;
@@ -237,6 +236,311 @@ function burst(
   ctx.restore();
 }
 
+function crossChart(x: number, size: number) {
+  return x < size / 2 ? -1 : 1;
+}
+
+function paintBomb(ctx: CanvasRenderingContext2D, x: number, y: number, angle: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  polygon(ctx, [[-0.16, -0.1], [-0.065, -0.055], [-0.065, 0.055], [-0.16, 0.1]], '#c24b49', '#3f4250');
+  const body = ctx.createLinearGradient(0, -0.1, 0, 0.1);
+  body.addColorStop(0, '#9aadb3');
+  body.addColorStop(0.38, '#536974');
+  body.addColorStop(1, '#273646');
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 0.16, 0.096, 0, 0, TAU);
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.strokeStyle = '#182a37';
+  ctx.lineWidth = 0.02;
+  ctx.stroke();
+  polygon(ctx, [[0.06, -0.088], [0.1, -0.071], [0.1, 0.073], [0.06, 0.09]], '#fed184');
+  ctx.restore();
+}
+
+function paintPlane(ctx: CanvasRenderingContext2D) {
+  const wing = '#7eacae';
+  const dark = '#214556';
+  polygon(ctx, [
+    [-0.48, -0.065], [-0.57, -0.29], [-0.43, -0.27], [-0.24, -0.075],
+    [-0.24, 0.075], [-0.43, 0.27], [-0.57, 0.29], [-0.48, 0.065],
+  ], wing, dark);
+  polygon(ctx, [
+    [-0.18, -0.058], [-0.37, -0.64], [-0.19, -0.65], [0.25, -0.122],
+    [0.25, 0.122], [-0.19, 0.65], [-0.37, 0.64], [-0.18, 0.058],
+  ], wing, dark);
+  polygon(ctx, [[-0.35, -0.58], [-0.27, -0.64], [-0.19, -0.64], [-0.133, -0.566]], '#ef8055');
+  polygon(ctx, [[-0.35, 0.58], [-0.27, 0.64], [-0.19, 0.64], [-0.133, 0.566]], '#ef8055');
+  const body = ctx.createLinearGradient(0, -0.153, 0, 0.153);
+  body.addColorStop(0, '#fff4d5');
+  body.addColorStop(0.56, '#dbe6d5');
+  body.addColorStop(1, '#7eabae');
+  ctx.beginPath();
+  ctx.moveTo(-0.62, 0);
+  ctx.quadraticCurveTo(-0.27, -0.165, 0.35, -0.145);
+  ctx.quadraticCurveTo(0.61, -0.143, 0.64, 0);
+  ctx.quadraticCurveTo(0.61, 0.143, 0.35, 0.145);
+  ctx.quadraticCurveTo(-0.27, 0.165, -0.62, 0);
+  ctx.fillStyle = body;
+  ctx.fill();
+  ctx.strokeStyle = dark;
+  ctx.lineWidth = 0.025;
+  ctx.stroke();
+  ellipse(ctx, 0.255, 0, 0.2, 0.08, '#2d6174');
+  ellipse(ctx, 0.281, -0.027, 0.113, 0.022, '#9fe6df');
+  ellipse(ctx, 0.637, 0, 0.08, 0.234, '#c9f0e94f', -0.13);
+  ellipse(ctx, 0.633, 0, 0.069, 0.07, '#d28356');
+  ellipse(ctx, 0.665, 0, 0.034, 0.035, '#f3c17b');
+}
+
+function planeFlight(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: number) {
+  const direction = crossChart(x, size);
+  const rise = y > 1.3 ? -0.98 : 0.96;
+  const release = 0.39;
+  const releaseX = x - direction * 0.63;
+  const planeX = releaseX + direction * (p - release) * 4.25;
+  const planeY = y + rise + Math.sin(p * TAU) * 0.075;
+  const latchOffset = Math.sign(rise) * 0.25;
+  target(ctx, x, y, 0.38 + 0.07 * (1 - p), '#ffc58a');
+  const drop = clamp((p - release) / (1 - release));
+  if (p >= release) {
+    const bx = releaseX + (x - releaseX) * drop;
+    const by = y + (rise + Math.sin(release * TAU) * 0.075 - latchOffset) * (1 - drop ** 2);
+    const pitch = Math.atan2(y - by, x - bx);
+    for (let i = 1; i <= 3; i++) {
+      const back = Math.max(0, drop - i * 0.077);
+      ellipse(
+        ctx,
+        releaseX + (x - releaseX) * back,
+        y + (rise + Math.sin(release * TAU) * 0.075 - latchOffset) * (1 - back ** 2),
+        0.07 - i * 0.012, 0.046, `rgba(245,224,179,${0.29 - i * 0.049})`,
+      );
+    }
+    paintBomb(ctx, bx, by, pitch);
+  }
+
+  ctx.save();
+  ctx.translate(planeX, planeY);
+  ctx.scale(direction * 1.35, 1.1);
+  for (let i = 1; i <= 4; i++) {
+    ellipse(ctx, -0.55 - 0.19 * i, -0.027 * Math.sin(i + p * 13), 0.07 + i * 0.019, 0.052 + i * 0.018,
+      `rgba(195,233,230,${0.28 - 0.05 * i})`);
+  }
+  paintPlane(ctx);
+  ctx.restore();
+  if (p < release) paintBomb(ctx, planeX, planeY - latchOffset, direction > 0 ? 0 : Math.PI);
+}
+
+function paintIceberg(ctx: CanvasRenderingContext2D) {
+  polygon(ctx, [
+    [-0.61, 0.1], [-0.36, -0.3], [-0.15, -0.19], [0.17, -0.68], [0.41, -0.32],
+    [0.63, -0.12], [0.56, 0.071], [0.22, 0.14], [-0.21, 0.16],
+  ], '#a9e9ed', '#268396');
+  polygon(ctx, [[-0.61, 0.1], [-0.36, -0.30], [-0.15, -0.19], [-0.29, 0.01]], '#e9fcf0');
+  polygon(ctx, [[-0.29, 0.01], [-0.15, -0.19], [0.17, -0.68], [0.08, 0.027]], '#e8fdff');
+  polygon(ctx, [[0.08, 0.027], [0.17, -0.68], [0.41, -0.32], [0.34, 0.041]], '#81cadc');
+  polygon(ctx, [[0.34, 0.041], [0.41, -0.32], [0.63, -0.12], [0.56, 0.071]], '#c2efd9');
+  polygon(ctx, [
+    [-0.61, 0.1], [-0.29, 0.01], [0.08, 0.027], [0.34, 0.041],
+    [0.56, 0.071], [0.22, 0.14], [-0.21, 0.16],
+  ], '#50a8be');
+  polygon(ctx, [[-0.33, -0.15], [-0.13, -0.17], [-0.24, -0.056]], '#b3dbe3');
+}
+
+function icebergFlight(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: number) {
+  const direction = crossChart(x, size);
+  const px = x - direction * (1 - p) * 2.2;
+  const py = y + (1 - p) * (y < size / 2 ? 0.44 : -0.44);
+  target(ctx, x, y, 0.39, '#c6f3e7');
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.rotate((1 - p) * direction * 0.1);
+  ellipse(ctx, -direction * 0.23, 0.06, 1.08, 0.218, '#abdbe83b');
+  ring(ctx, -direction * 0.25, 0.061, 0.72 + p * 0.16, '#c8f4e3', 0.028, 0.22);
+  paintIceberg(ctx);
+  ctx.restore();
+}
+
+function icebergAftermath(ctx: CanvasRenderingContext2D, strike: ChartStrike, x: number, y: number, p: number) {
+  if (strike.outcome === 'miss') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x - 0.7, y - 0.75, 1.4, 0.9);
+    ctx.clip();
+    ctx.translate(x, y + 0.83 * p);
+    ctx.globalAlpha = clamp(1 - p);
+    paintIceberg(ctx);
+    ctx.restore();
+    return;
+  }
+
+  if (p < 0.24) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = 1 - p / 0.24;
+    paintIceberg(ctx);
+    ctx.beginPath();
+    ctx.moveTo(0.17, -0.61);
+    ctx.lineTo(0.097, -0.39);
+    ctx.lineTo(0.213, -0.25);
+    ctx.lineTo(0.074, -0.12);
+    ctx.lineTo(0.124, 0.105);
+    ctx.moveTo(0.213, -0.25);
+    ctx.lineTo(0.337, -0.206);
+    ctx.lineTo(0.419, -0.274);
+    ctx.strokeStyle = '#316c87';
+    ctx.lineWidth = 0.024;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.globalAlpha = clamp(1 - p * 1.43);
+  for (let i = 0; i < 7; i++) {
+    const angle = (TAU * i) / 7;
+    const distance = 0.19 + (0.55 + 0.1 * (i % 3)) * p;
+    const lift = Math.sin(p * Math.PI) * (0.36 + (i % 3) * 0.12);
+    const shard = (1 - p * 0.55) * (0.16 + 0.05 * (i % 3));
+    ctx.save();
+    ctx.translate(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance * 0.8 - lift);
+    ctx.rotate(angle + p * 2.1);
+    polygon(ctx, [[-shard * 0.75, 0], [0, -shard * 1.15], [shard * 0.58, -shard * 0.17], [shard * 0.3, shard * 0.56]],
+      ['#d7fff6', '#89d4e4', '#b7edf0'][i % 3], '#448c9d');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawWave(ctx: CanvasRenderingContext2D, strength: number, phase: number) {
+  const turquoise = ctx.createLinearGradient(0, -0.67, 0, 0.34);
+  turquoise.addColorStop(0, '#c3f6e6');
+  turquoise.addColorStop(0.34, '#52cdbb');
+  turquoise.addColorStop(0.7, '#1a9fae');
+  turquoise.addColorStop(1, '#176982');
+  ctx.save();
+  ctx.scale(1, strength);
+  ctx.beginPath();
+  ctx.moveTo(-1.35, 0.29);
+  ctx.bezierCurveTo(-1.09, 0.03, -0.66, 0.21, -0.49, -0.04);
+  ctx.bezierCurveTo(-0.2, -0.45, -0.13, -0.69, 0.22, -0.61);
+  ctx.bezierCurveTo(0.41, -0.57, 0.39, -0.38, 0.24, -0.34);
+  ctx.bezierCurveTo(0.19, -0.53, -0.04, -0.36, 0.01, -0.24);
+  ctx.bezierCurveTo(0.18, 0.015, 0.05, 0.2, 0.32, 0.27);
+  ctx.bezierCurveTo(-0.06, 0.47, -0.68, 0.41, -1.35, 0.29);
+  ctx.fillStyle = turquoise;
+  ctx.fill();
+  ctx.lineWidth = 0.035;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#d2faee';
+  ctx.beginPath();
+  ctx.moveTo(-0.8, 0.145);
+  ctx.bezierCurveTo(-0.3, 0.135, -0.33, -0.51, 0.048, -0.603);
+  ctx.bezierCurveTo(0.295, -0.681, 0.466, -0.498, 0.259, -0.37);
+  ctx.stroke();
+  for (let i = 0; i < 7; i++) {
+    ellipse(ctx, -0.13 - i * 0.185, 0.345 - (i % 3) * 0.077,
+      0.045 + 0.034 * Math.sin(phase * 10 + i), 0.021, '#e0fff4');
+  }
+  for (let i = 0; i < 4; i++) {
+    ellipse(ctx, 0.36 + (i % 2) * 0.112, -0.49 - i * 0.092 + Math.sin(phase * 9 + i) * 0.052,
+      0.039 - i * 0.004, 0.021, '#beeae8', 0.6);
+  }
+  ctx.restore();
+}
+
+function tsunamiFlight(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: number) {
+  const direction = crossChart(x, size);
+  target(ctx, x, y, 0.39, '#b9f3eb');
+  ctx.save();
+  ctx.translate(x - direction * (1 - p) * 2.35, y);
+  ctx.scale(direction, 1);
+  ellipse(ctx, -0.31, 0.25, 0.92, 0.21, '#69cfcb49');
+  drawWave(ctx, 0.76 + p * 0.49, p);
+  ctx.restore();
+}
+
+function waveAftermath(ctx: CanvasRenderingContext2D, x: number, y: number, direction: number, p: number) {
+  if (p > 0.65) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(direction, 1);
+  ctx.globalAlpha = clamp(1 - p * 1.55);
+  drawWave(ctx, Math.max(0.12, 1.25 - p * 2.15), p + 1);
+  ctx.restore();
+}
+
+function paintOrca(ctx: CanvasRenderingContext2D) {
+  polygon(ctx, [[-1.04, -0.04], [-1.19, -0.19], [-1.48, -0.31], [-1.37, -0.06],
+    [-1.44, 0.13], [-1.25, 0.098], [-1.01, 0.061]], '#1c3546', '#0a1f2b');
+  ctx.beginPath();
+  ctx.moveTo(-0.87, -0.07);
+  ctx.quadraticCurveTo(-0.66, -0.28, -0.72, -0.56);
+  ctx.quadraticCurveTo(-0.5, -0.54, -0.43, -0.18);
+  ctx.closePath();
+  ctx.fillStyle = '#243a50';
+  ctx.fill();
+  const back = ctx.createLinearGradient(0, -0.29, 0, 0.3);
+  back.addColorStop(0, '#527883');
+  back.addColorStop(0.26, '#253b4e');
+  back.addColorStop(0.83, '#101f2b');
+  back.addColorStop(1, '#1a3546');
+  ctx.beginPath();
+  ctx.moveTo(-1.15, 0.015);
+  ctx.bezierCurveTo(-0.94, -0.145, -0.73, -0.3, -0.35, -0.271);
+  ctx.bezierCurveTo(-0.1, -0.259, 0.025, -0.159, 0, 0.01);
+  ctx.bezierCurveTo(-0.055, 0.19, -0.36, 0.28, -0.66, 0.175);
+  ctx.quadraticCurveTo(-0.88, 0.14, -1.15, 0.015);
+  ctx.fillStyle = back;
+  ctx.fill();
+  ctx.strokeStyle = '#0c2635';
+  ctx.lineWidth = 0.023;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-0.97, 0.103);
+  ctx.quadraticCurveTo(-0.36, 0.08, -0.035, 0.037);
+  ctx.bezierCurveTo(-0.09, 0.206, -0.397, 0.245, -0.67, 0.174);
+  ctx.closePath();
+  ctx.fillStyle = '#e1f6ee';
+  ctx.fill();
+  ellipse(ctx, -0.314, -0.073, 0.145, 0.06, '#e7f7eb', -0.18);
+  ellipse(ctx, -0.154, -0.084, 0.027, 0.019, '#07121e');
+  ellipse(ctx, -0.145, -0.088, 0.007, 0.006, '#ffffff');
+  ctx.beginPath();
+  ctx.moveTo(-0.389, 0.092);
+  ctx.quadraticCurveTo(-0.32, 0.259, -0.555, 0.393);
+  ctx.quadraticCurveTo(-0.665, 0.39, -0.65, 0.293);
+  ctx.quadraticCurveTo(-0.638, 0.166, -0.55, 0.085);
+  ctx.fillStyle = '#28475a';
+  ctx.fill();
+}
+
+function orcaFlight(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: number) {
+  const direction = crossChart(x, size);
+  const launchX = x - direction * 2.44;
+  const px = launchX + direction * p * 2.44;
+  const air = Math.sin(Math.PI * p);
+  const py = y - Math.min(1.12, y - 0.15) * air;
+  target(ctx, x, y, 0.39, '#b3eef1');
+  ellipse(ctx, px, y, 0.22 + 0.18 * air, 0.068, `rgba(11,49,63,${0.53 - 0.25 * air})`);
+  if (p < 0.52) splash(ctx, launchX, y, Math.min(0.95, p / 0.57));
+  for (let i = 1; i <= 6; i++) {
+    const t = clamp(p - i * 0.037);
+    const lift = Math.sin(Math.PI * t);
+    const dx = launchX + direction * (t * 2.44 - (0.35 + i * 0.06));
+    const dy = y - Math.min(1.07, y - 0.14) * lift + 0.12 + 0.061 * i;
+    ellipse(ctx, dx, dy, 0.034 + i * 0.004, 0.018 + i * 0.004,
+      `rgba(193,244,238,${0.7 - i * 0.08})`, 0.35 * direction);
+  }
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.scale(direction, 1);
+  ctx.rotate(-Math.cos(Math.PI * p) * 0.58);
+  paintOrca(ctx);
+  ctx.restore();
+}
+
 function affectedCells(strike: ChartStrike): Coord[] {
   if (strike.outcome !== 'sunk' || !strike.ship) return [strike];
   const cells = getShipCells(strike.ship.origin, strike.ship.length, strike.ship.orientation);
@@ -252,6 +556,7 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
     if (!element || !ctx) return;
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
     const cells = affectedCells(strike);
+    const timing = strikeTiming(strike.style);
     let frame = 0,
       timer = 0;
     function cancel() {
@@ -285,14 +590,32 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
         if (phase === 'flight') target(ctx, x, y, 0.38, '#ffe6a8');
         else if (strike.outcome === 'miss') ring(ctx, x, y, 0.39, '#a7edef', 0.057);
         else cells.forEach((c) => target(ctx, c.col + 0.5, c.row + 0.5, 0.37, '#fca27c'));
-        const boundary = strike.startedAt + (phase === 'flight' ? STRIKE_FLIGHT_MS : STRIKE_DURATION_MS);
+        const boundary = strike.startedAt + (phase === 'flight' ? timing.impact : timing.duration);
         timer = window.setTimeout(draw, Math.max(1, Math.ceil(boundary - now) + 1));
         return;
       }
-      if (phase === 'flight') flight(ctx, strike, size, progress);
-      else if (strike.outcome === 'miss') splash(ctx, x, y, progress);
-      else
-        cells.forEach((cell, index) => {
+      if (phase === 'flight') {
+        switch (strike.style) {
+          case 'plane':
+            planeFlight(ctx, x, y, size, progress);
+            break;
+          case 'iceberg':
+            icebergFlight(ctx, x, y, size, progress);
+            break;
+          case 'tsunami':
+            tsunamiFlight(ctx, x, y, size, progress);
+            break;
+          case 'orca':
+            orcaFlight(ctx, x, y, size, progress);
+            break;
+          default:
+            missileFlight(ctx, strike, size, progress);
+        }
+      } else {
+        if (strike.style === 'iceberg') icebergAftermath(ctx, strike, x, y, progress);
+        if (strike.style === 'tsunami') waveAftermath(ctx, x, y, crossChart(x, size), progress);
+        if (strike.outcome === 'miss') splash(ctx, x, y, progress);
+        else cells.forEach((cell, index) => {
           const delay = cells.length === 1 ? 0 : (index * 0.34) / (cells.length - 1);
           const local = (progress - delay) / (1 - delay);
           burst(
@@ -304,6 +627,7 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
             0.7 + index * 0.81,
           );
         });
+      }
       frame = requestAnimationFrame(draw);
     };
     const observer = new ResizeObserver(draw);
@@ -321,6 +645,7 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
       ref={canvas}
       data-testid="bs-strike-2d"
       data-outcome={strike.outcome}
+      data-style={strike.style ?? 'missile'}
       aria-hidden="true"
       style={{
         position: 'absolute',

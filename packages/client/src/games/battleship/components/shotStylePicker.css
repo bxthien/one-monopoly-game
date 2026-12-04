@@ -1,0 +1,125 @@
+.naval-shot-picker {
+  container-type: inline-size;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--naval-quiet-line);
+  background: #0d202c;
+}
+.naval-shot-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 16px;
+}
+.naval-shot-picker-title {
+  flex: none;
+  color: var(--naval-muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+.naval-shot-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+.naval-shot-option {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  --style-ink: #ecc195;
+}
+.naval-shot-option[data-style='plane'] {
+  --style-ink: #b9dccc;
+}
+.naval-shot-option[data-style='iceberg'] {
+  --style-ink: #a3dbef;
+}
+.naval-shot-option[data-style='tsunami'] {
+  --style-ink: #8fc6ec;
+}
+.naval-shot-option[data-style='orca'] {
+  --style-ink: #d8cbe9;
+}
+.naval-shot-option input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.naval-shot-chip {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  min-height: 30px;
+  border: 1px solid #3a515d;
+  border-radius: 6px;
+  color: #d9e4df;
+  background: #142c39;
+  font-size: 12px;
+  font-weight: 620;
+  line-height: 1.2;
+  text-align: center;
+}
+.naval-shot-chip svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  stroke-width: 1.75;
+  color: var(--style-ink);
+}
+.naval-shot-option input:checked + .naval-shot-chip {
+  border-color: #e59a72;
+  box-shadow: inset 0 -2px 0 #e59a72;
+  color: #ffead8;
+  background: #4a342d;
+}
+.naval-shot-option input:checked + .naval-shot-chip svg {
+  color: #ffc39a;
+}
+.naval-shot-option input:focus-visible + .naval-shot-chip {
+  outline: 2px solid #f9e7b5;
+  outline-offset: 1px;
+}
+@media (hover: hover) {
+  .naval-shot-option:hover .naval-shot-chip {
+    border-color: #91b8b1;
+  }
+}
+@container (max-width: 580px) {
+  .naval-shot-picker-row {
+    display: block;
+    padding: 5px 8px 7px;
+  }
+  .naval-shot-picker-title {
+    display: block;
+    margin: 0 0 4px 1px;
+    font-size: 11px;
+  }
+  .naval-shot-options {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .naval-shot-chip {
+    flex-direction: column;
+    gap: 3px;
+    min-height: 43px;
+    padding: 4px 2px;
+    font-size: 11px;
+  }
+}
+@media (forced-colors: active) {
+  .naval-shot-option input:checked + .naval-shot-chip {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

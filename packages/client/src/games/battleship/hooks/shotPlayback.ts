@@ -1,9 +1,9 @@
-import type { BattleshipEvent, ProjectedBattleshipState } from '@one-games/battleship-shared';
 import {
-  STRIKE_DURATION_MS,
-  STRIKE_FLIGHT_MS,
-  type ChartStrike,
-} from '../components/shotPresentation.js';
+  normalizeShotStyle,
+  type BattleshipEvent,
+  type ProjectedBattleshipState,
+} from '@one-games/battleship-shared';
+import { strikeTiming, type ChartStrike } from '../components/shotPresentation.js';
 
 export type BattleStrike = ChartStrike & { targetId: string };
 
@@ -46,6 +46,8 @@ export function createShotPlayback({ showState, showStrike, impact, result }: Pl
       return;
     }
     const { state, shot } = active;
+    const style = normalizeShotStyle(shot.shotStyle);
+    const timing = strikeTiming(style);
     const target = state.players.find((player) => player.id === shot.targetId);
     const ship = shot.sunkShipId && target?.ships.find((s) => s.id === shot.sunkShipId);
     showStrike({
@@ -54,17 +56,18 @@ export function createShotPlayback({ showState, showStrike, impact, result }: Pl
       row: shot.row,
       col: shot.col,
       outcome: shot.outcome,
+      style,
       startedAt: performance.now(),
       ...(ship ? { ship } : {}),
     });
     impactTimer = setTimeout(() => {
       showState(state);
       impact(shot.outcome);
-    }, STRIKE_FLIGHT_MS);
+    }, timing.impact);
     finishTimer = setTimeout(() => {
       if (state.winnerId) result(state.winnerId);
       next();
-    }, STRIKE_DURATION_MS);
+    }, timing.duration);
   }
 
   function update(state: ProjectedBattleshipState, events: BattleshipEvent[], hidden: boolean) {

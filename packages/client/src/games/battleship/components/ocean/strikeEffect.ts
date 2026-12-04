@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FLEET_SPEC } from '@one-games/battleship-shared';
+import { FLEET_SPEC, type ShotStyle } from '@one-games/battleship-shared';
+import { createPlaneShot } from './planeShot.js';
+import { createIcebergShot } from './icebergShot.js';
+import { createTsunamiShot } from './tsunamiShot.js';
+import { createOrcaShot } from './orcaShot.js';
+import { disposeShotModel, type ShotModel } from './shotModel.js';
 import { strikeProgress, type ChartStrike } from '../shotPresentation.js';
 
 const TAU = Math.PI * 2;
@@ -123,10 +128,25 @@ function flashGeometry() {
   return geometry;
 }
 
+const createActor = {
+  plane: createPlaneShot,
+  iceberg: createIcebergShot,
+  tsunami: createTsunamiShot,
+  orca: createOrcaShot,
+} satisfies Record<Exclude<ShotStyle, 'missile'>, () => ShotModel>;
+
 export function createStrikeEffect(size: number) {
   const group = new THREE.Group();
   group.name = 'Active chart strike';
   group.visible = false;
+  let model: { style: Exclude<ShotStyle, 'missile'>; actor: ShotModel } | undefined;
+
+  function disposeActor() {
+    if (!model) return;
+    group.remove(model.actor.group);
+    disposeShotModel(model.actor.group);
+    model = undefined;
+  }
 
   const coat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.17 });
   const rocket = new THREE.Mesh(missileGeometry(), coat);
@@ -386,8 +406,11 @@ export function createStrikeEffect(size: number) {
         return;
       }
       const { phase, progress } = strikeProgress(strike, now);
-      group.visible = phase === 'flight' || phase === 'impact';
-      if (!group.visible) return;
+      if (phase !== 'flight' && phase !== 'impact') {
+        group.visible = false;
+        return;
+      }
+      group.visible = true;
       rocket.visible = false;
       crown.visible = false;
       for (const mesh of pools) {
@@ -397,6 +420,23 @@ export function createStrikeEffect(size: number) {
 
       const x = strike.col + 0.5 - half,
         z = strike.row + 0.5 - half;
+      const style = strike.style ?? 'missile';
+      if (style === 'missile') {
+        if (model) model.actor.group.visible = false;
+      } else {
+        if (model?.style !== style) {
+          disposeActor();
+          model = { style, actor: createActor[style]() };
+          group.add(model.actor.group);
+        }
+        const actor = model.actor;
+        actor.group.visible = true;
+        actor.group.position.set(x, 0, z);
+        // The actor enters from the board interior, including at an edge or corner.
+        actor.group.rotation.y = x === 0 && z === 0 ? -0.22 : Math.atan2(-z, x);
+        const fixedPose = phase === 'flight' ? 0.6 : 0.24;
+        actor.pose(phase, reduced ? fixedPose : progress, strike.outcome);
+      }
       if (reduced) {
         const color =
           phase === 'flight' ? colors.brass : strike.outcome === 'miss' ? colors.seaGlass : colors.coral;
@@ -413,8 +453,21 @@ export function createStrikeEffect(size: number) {
             );
           }
         }
-      } else if (phase === 'flight') flight(x, z, progress);
-      else impact(strike, x, z, progress);
+      } else if (phase === 'flight') {
+        if (style === 'missile') flight(x, z, progress);
+        else {
+          ring(x, z, mix(0.56, 0.38, progress), style === 'plane' ? colors.brass : colors.seaGlass);
+          rings.material.opacity = mix(0.43, 0.9, progress);
+        }
+      } else if (style === 'iceberg' && strike.outcome === 'miss') {
+        // Quiet water and small bubbles surround ice slipping under the surface.
+        // Other misses break the surface and use the larger water crown.
+        ring(x, z, 0.26 + progress * 0.86, colors.foam);
+        ring(x, z, 0.18 + progress * 0.54, colors.seaGlass);
+        rings.material.opacity = (1 - progress) * 0.84;
+      } else {
+        impact(strike, x, z, progress);
+      }
 
       for (const mesh of pools) {
         mesh.instanceMatrix.needsUpdate = true;
@@ -422,6 +475,7 @@ export function createStrikeEffect(size: number) {
       }
     },
     dispose() {
+      disposeActor();
       rocket.geometry.dispose();
       coat.dispose();
       crown.geometry.dispose();

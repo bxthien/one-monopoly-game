@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import {
+  botShotStyle,
   createInitialState,
   DEFAULT_BATTLESHIP_SETTINGS,
   dispatch,
@@ -12,6 +13,7 @@ import {
   type BattleshipState,
   type ProjectedBattleshipState,
   type ShipPlacementInput,
+  type ShotStyle,
 } from '@one-games/battleship-shared';
 import { chooseBotShot, type BotDifficulty } from './bot.js';
 import { BattleshipTurnTimer } from './turnTimer.js';
@@ -277,10 +279,10 @@ export class BattleshipRoomManager {
     this.applyAction(room, { type: 'PLACE_FLEET', playerId, ships });
   }
 
-  fireShot(roomId: string, playerId: string, row: number, col: number): void {
+  fireShot(roomId: string, playerId: string, row: number, col: number, shotStyle?: ShotStyle): void {
     const room = this.requireRoom(roomId);
     if (!room.gameState) throw new Error('Match has not started');
-    this.applyAction(room, { type: 'FIRE_SHOT', playerId, row, col });
+    this.applyAction(room, { type: 'FIRE_SHOT', playerId, row, col, shotStyle });
   }
 
   surrender(roomId: string, playerId: string): void {
@@ -496,6 +498,7 @@ export class BattleshipRoomManager {
         try {
           this.applyAction(room, {
             type: 'FIRE_SHOT',
+            shotStyle: current.isBot ? botShotStyle(current.stats.shotsFired) : 'missile',
             playerId: current.id,
             row: shot.row,
             col: shot.col,
@@ -546,6 +549,7 @@ export class BattleshipRoomManager {
       try {
         this.applyAction(room, {
           type: 'FIRE_SHOT',
+          shotStyle: botShotStyle(current.stats.shotsFired),
           playerId: current.id,
           row: shot.row,
           col: shot.col,

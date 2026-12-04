@@ -4,10 +4,12 @@ import {
   createInitialState,
   type BattleshipEvent,
   type ProjectedBattleshipState,
+  type ShotStyle,
 } from '@one-games/battleship-shared';
 import {
   STRIKE_DURATION_MS,
   STRIKE_FLIGHT_MS,
+  strikeTiming,
 } from '../src/games/battleship/components/shotPresentation.js';
 import { createShotPlayback } from '../src/games/battleship/hooks/shotPlayback.js';
 
@@ -18,15 +20,19 @@ function setup() {
   ]);
   state.phase = 'BATTLE';
   const events: string[] = [];
+  const styles: (ShotStyle | undefined)[] = [];
   const playback = createShotPlayback({
     showState: (s) => events.push(`chart:${s?.turnNumber}`),
-    showStrike: (s) => events.push(s ? `flight:${s.id}` : 'clear'),
+    showStrike: (s) => {
+      events.push(s ? `flight:${s.id}` : 'clear');
+      if (s) styles.push(s.style);
+    },
     impact: (outcome) => events.push(outcome),
     result: (winner) => events.push(`winner:${winner}`),
   });
   playback.restore(state);
   events.length = 0;
-  return { state, events, playback };
+  return { state, events, styles, playback };
 }
 
 function fire(previous: ProjectedBattleshipState, col: number, final = false) {
@@ -90,4 +96,25 @@ test('a restored snapshot or a hidden tab cancels pending effects and their soun
   playback.update(first.next, [first.shot], false);
   assert.deepEqual(events, ['flight:b/0/2']);
   playback.cancel();
+});
+
+test('queued shots keep the shooter’s choice and reveal each result at its own contact time', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { state, playback, events, styles } = setup();
+  const iceberg = fire(state, 0);
+  const orca = fire(iceberg.next, 1, true);
+  playback.update(iceberg.next, [{ ...iceberg.shot, shotStyle: 'iceberg' }], false);
+  playback.update(orca.next, [{ ...orca.shot, shotStyle: 'orca' }], false);
+  const iceTime = strikeTiming('iceberg');
+  t.mock.timers.tick(iceTime.impact - 1);
+  assert.deepEqual(events, ['flight:b/0/0']);
+  t.mock.timers.tick(1);
+  assert.deepEqual(events.splice(0), ['flight:b/0/0', 'chart:2', 'hit']);
+  t.mock.timers.tick(iceTime.duration - iceTime.impact);
+  assert.deepEqual(styles, ['iceberg', 'orca']);
+  const whaleTime = strikeTiming('orca');
+  t.mock.timers.tick(whaleTime.impact);
+  assert.deepEqual(events.splice(0), ['flight:b/0/1', 'chart:3', 'sunk']);
+  t.mock.timers.tick(whaleTime.duration - whaleTime.impact);
+  assert.deepEqual(events, ['winner:a', 'clear']);
 });

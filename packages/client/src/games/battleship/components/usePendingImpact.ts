@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { STRIKE_FLIGHT_MS, type ChartStrike } from './shotPresentation.js';
+import { strikeTiming, type ChartStrike } from './shotPresentation.js';
 
 /** Only the impact boundary needs to re-render the chart's buttons and revealed fleet. */
 export function usePendingImpact(strike?: ChartStrike) {
   const [, refresh] = useState(0);
-  const pending = !!strike && performance.now() < strike.startedAt + STRIKE_FLIGHT_MS;
+  const impactAt = strike && strike.startedAt + strikeTiming(strike.style).impact;
+  const pending = impactAt !== undefined && performance.now() < impactAt;
   useEffect(() => {
-    if (!strike || !pending) return;
-    const delay = Math.max(0, Math.ceil(strike.startedAt + STRIKE_FLIGHT_MS - performance.now()));
+    if (impactAt === undefined || !pending) return;
+    const delay = Math.max(0, Math.ceil(impactAt - performance.now()));
     const timer = setTimeout(() => refresh((version) => version + 1), delay + 1);
     return () => clearTimeout(timer);
-  }, [strike?.id, strike?.startedAt, pending]);
+  }, [impactAt, pending]);
   return pending;
 }

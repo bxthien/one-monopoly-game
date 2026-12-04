@@ -4,11 +4,13 @@ import {
   type PlacedShip,
   type ShotOutcome,
   type ShotRecord,
+  type ShotStyle,
 } from '@one-games/battleship-shared';
 
 export interface ChartStrike extends Coord {
   id: string;
   outcome: ShotOutcome;
+  style?: ShotStyle;
   /** Timestamp on performance.now()'s clock, shared by either board view. */
   startedAt: number;
   ship?: PlacedShip;
@@ -17,6 +19,19 @@ export interface ChartStrike extends Coord {
 export const STRIKE_FLIGHT_MS = 450;
 export const STRIKE_DURATION_MS = 1350;
 
+const timings = {
+  missile: { impact: STRIKE_FLIGHT_MS, duration: STRIKE_DURATION_MS },
+  plane: { impact: 1000, duration: 1900 },
+  iceberg: { impact: 1150, duration: 2150 },
+  tsunami: { impact: 1000, duration: 1950 },
+  orca: { impact: 1100, duration: 2100 },
+} as const satisfies Record<ShotStyle, { impact: number; duration: number }>;
+
+/** Milliseconds from launch to contact, and from launch to the end of the effect. */
+export function strikeTiming(style: ShotStyle = 'missile') {
+  return timings[style];
+}
+
 export interface StrikeProgress {
   phase: 'waiting' | 'flight' | 'impact' | 'done';
   progress: number;
@@ -24,12 +39,13 @@ export interface StrikeProgress {
 
 export function strikeProgress(strike: ChartStrike, now: number): StrikeProgress {
   const elapsed = now - strike.startedAt;
+  const { impact, duration } = strikeTiming(strike.style);
   if (elapsed < 0) return { phase: 'waiting', progress: 0 };
-  if (elapsed < STRIKE_FLIGHT_MS) return { phase: 'flight', progress: elapsed / STRIKE_FLIGHT_MS };
-  if (elapsed < STRIKE_DURATION_MS) {
+  if (elapsed < impact) return { phase: 'flight', progress: elapsed / impact };
+  if (elapsed < duration) {
     return {
       phase: 'impact',
-      progress: (elapsed - STRIKE_FLIGHT_MS) / (STRIKE_DURATION_MS - STRIKE_FLIGHT_MS),
+      progress: (elapsed - impact) / (duration - impact),
     };
   }
   return { phase: 'done', progress: 1 };

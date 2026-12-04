@@ -1,3 +1,4 @@
+import { normalizeShotStyle } from './shotStyle.js';
 import { getShipCells, validateFleetPlacement } from './placement.js';
 import {
   DEFAULT_GRID_SIZE,
@@ -217,6 +218,7 @@ function handleFireShot(
   const events: BattleshipEvent[] = [
     {
       type: 'SHOT_FIRED',
+      shotStyle: normalizeShotStyle(action.shotStyle),
       shooterId: activePlayer.id,
       targetId: targetPlayer.id,
       row,
