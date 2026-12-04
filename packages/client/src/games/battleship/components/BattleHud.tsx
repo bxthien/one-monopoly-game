@@ -4,11 +4,14 @@ import type { Coord, ProjectedBattleshipState } from '@one-games/battleship-shar
 import type { BattleshipReaction, BattleshipRoomView, BattleshipTimerView } from '../hooks/useBattleshipSocket.js';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 import { BattleshipBoard2D } from './BattleshipBoard2D.js';
+import { BattleshipBoard3D } from './BattleshipBoard3D.js';
+import { CaptainBadge } from './CaptainBadge.js';
 import { FleetStatusBar } from './FleetStatusBar.js';
 
 const REACTION_EMOJIS = ['⚓', '🚢', '💥', '👏', '😂', '🔥'] as const;
 
 interface BattleHudProps {
+  is3D: boolean;
   gameState: ProjectedBattleshipState;
   room: BattleshipRoomView;
   myPlayerId: string;
@@ -21,6 +24,7 @@ interface BattleHudProps {
 
 export const BattleHud: React.FC<BattleHudProps> = ({
   gameState,
+  is3D,
   room,
   myPlayerId,
   turnTimer,
@@ -30,11 +34,13 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   onSendReaction,
 }) => {
   const { pick } = useBattleshipText();
+  const Board = is3D ? BattleshipBoard3D : BattleshipBoard2D;
   const [mobileTab, setMobileTab] = useState<'enemy' | 'own'>('enemy');
   const [confirmSurrender, setConfirmSurrender] = useState(false);
 
   const me = gameState.players.find((p) => p.id === myPlayerId) ?? gameState.players[0];
   const opponent = gameState.players.find((p) => p.id !== me.id) ?? gameState.players[1];
+  const firstFleetId = gameState.players[0].id;
   const opponentRoomPlayer = room.players.find((p) => p.id === opponent.id);
   const isMyTurn =
     gameState.phase === 'BATTLE' &&
@@ -163,13 +169,13 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             mobileTab === 'own' ? 'block' : 'hidden lg:block'
           }`}
         >
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <h3 className="text-sm font-black text-slate-900">
               {pick({ en: 'Your Fleet', vi: 'Hạm đội của bạn', ko: '내 함대', zh: '我方舰队' })}
             </h3>
-            <span className="text-xs font-bold text-slate-500">{me.name}</span>
+            <CaptainBadge kind={me.id === firstFleetId ? 'mira' : 'rook'} player={me.name} />
           </div>
-          <BattleshipBoard2D
+          <Board
             gridSize={gameState.gridSize}
             mode="own"
             ships={me.ships}
@@ -186,13 +192,13 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             isMyTurn ? 'border-[#E1007A]/60' : 'border-slate-200'
           } ${mobileTab === 'enemy' ? 'block' : 'hidden lg:block'}`}
         >
-          <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <h3 className="text-sm font-black text-slate-900">
               {pick({ en: 'Enemy Waters', vi: 'Hải đồ đối thủ', ko: '적 해역', zh: '敌方海域' })}
             </h3>
-            <span className="text-xs font-bold text-slate-500">{opponent.name}</span>
+            <CaptainBadge kind={opponent.id === firstFleetId ? 'mira' : 'rook'} player={opponent.name} />
           </div>
-          <BattleshipBoard2D
+          <Board
             gridSize={gameState.gridSize}
             mode="enemy"
             ships={opponent.ships}

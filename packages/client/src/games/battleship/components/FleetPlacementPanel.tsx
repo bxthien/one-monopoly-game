@@ -12,10 +12,12 @@ import {
 } from '@one-games/battleship-shared';
 import { Check, RotateCw, Shuffle, Trash2 } from 'lucide-react';
 import { BattleshipBoard2D } from './BattleshipBoard2D.js';
+import { BattleshipBoard3D } from './BattleshipBoard3D.js';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 import { battleshipSound } from '../utils/sound.js';
 
 interface FleetPlacementPanelProps {
+  is3D: boolean;
   gridSize: number;
   isReady: boolean;
   opponentReady: boolean;
@@ -25,12 +27,14 @@ interface FleetPlacementPanelProps {
 
 export const FleetPlacementPanel: React.FC<FleetPlacementPanelProps> = ({
   gridSize,
+  is3D,
   isReady,
   opponentReady,
   remainingSeconds,
   onConfirmFleet,
 }) => {
   const { pick, shipName } = useBattleshipText();
+  const Board = is3D ? BattleshipBoard3D : BattleshipBoard2D;
   const [placed, setPlaced] = useState<PlacedShip[]>(() => generateRandomFleet(gridSize));
   const [selectedShipId, setSelectedShipId] = useState<ShipId | null>(null);
   const [orientation, setOrientation] = useState<Orientation>('H');
@@ -155,7 +159,7 @@ export const FleetPlacementPanel: React.FC<FleetPlacementPanelProps> = ({
             </span>
           )}
         </div>
-        <BattleshipBoard2D
+        <Board
           gridSize={gridSize}
           mode="placement"
           ships={placed}

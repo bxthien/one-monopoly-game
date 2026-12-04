@@ -1,0 +1,109 @@
+/* The letters, vessels, shot pegs and hit targets share one projected waterline. */
+.bs3-scene {
+  container-type: inline-size;
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1.095;
+  display: grid;
+  place-items: center;
+  perspective: 1300px;
+  perspective-origin: 50% 43%;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.bs3-slab {
+  position: relative;
+  width: 90%;
+  box-sizing: border-box;
+  padding: 4.1% 2.0% 2.1% 4.1%;
+  border-radius: clamp(6px, 2.5cqw, 15px);
+  border: 1px solid #204b57;
+  background:
+    radial-gradient(circle at 2% 2%, #c8e0dc 0 .25%, #42646a .3% .62%, transparent .75%),
+    radial-gradient(circle at 98.5% 98.3%, #c8d6c1 0 .22%, #4a6867 .34% .58%, transparent .73%),
+    linear-gradient(145deg, #7a9e9c, #3c6a71 27%, #204955 57%, #153847 92%);
+  box-shadow: inset 0 0 0 2px #a0c6bf94, inset 0 0 0 4px #1d4e5980,
+    0 2px 0 #648c86, 0 4px 0 #164854, 0 5px 0 #c9b285, 0 7px 0 #37525a,
+    0 10px 0 #183d49, 0 12px 0 #143844, 0 17px 15px -8px #052a3f80,
+    0 28px 33px -18px #042b416e;
+  transform: rotateX(27deg) rotateZ(-1.25deg);
+  transform-style: preserve-3d;
+}
+/* The near and starboard edges fold down from the chart into its metal base. */
+.bs3-slab::before, .bs3-slab::after {
+  content: ''; position: absolute; pointer-events: none; transform-origin: 0 0;
+}
+.bs3-slab::before {
+  top: 100%; left: 1.6%; width: 96.8%; height: clamp(9px, 2.8cqw, 17px);
+  background: linear-gradient(#658a88 0 12%, #1d5360 12% 24%, #d7bb8c 24% 36%, #294d56 36% 79%, #122f3a 79%);
+  transform: rotateX(-90deg);
+}
+.bs3-slab::after {
+  top: 1.6%; left: 100%; height: 96.8%; width: clamp(9px, 2.8cqw, 17px);
+  background: linear-gradient(90deg, #557b7b 0 12%, #1d4753 12% 24%, #ae9876 24% 36%, #213f4b 36% 79%, #0c2c36 79%);
+  transform: rotateY(90deg);
+}
+.bs3-ocean {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  transform-style: preserve-3d;
+  background: url('./battleship-ocean-chart.svg') center/cover, #16526c;
+  box-shadow: 0 0 0 1px #89c7c9, 0 0 0 3px #214f5a, inset 0 0 16px #011b3a70;
+}
+.bs3-axis {
+  position: absolute;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  color: #effcf7;
+  font: 700 clamp(8px, 2.25cqw, 13px)/1 ui-monospace, monospace;
+  text-shadow: 0 1px 1px #173840;
+  font-variant-numeric: tabular-nums;
+}
+.bs3-letters {inset: -4.5% 0 100%; grid-template-columns: repeat(var(--bs3-size), 1fr);}
+.bs3-numbers {inset: 0 100% 0 -4.7%; grid-template-rows: repeat(var(--bs3-size), 1fr);}
+.bs3-cells {
+  position: absolute; inset: 0; display: grid;
+  grid-template: repeat(var(--bs3-size), minmax(0, 1fr)) / repeat(var(--bs3-size), minmax(0, 1fr));
+  transform: translateZ(.35px);
+}
+.bs3-cell {
+  -webkit-appearance: none; appearance: none; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; min-width: 0; min-height: 0; touch-action: manipulation;
+  box-shadow: inset 1px 1px #b5f0ed52;
+}
+.bs3-cell[aria-disabled='false'] {cursor: crosshair;}
+@media (hover: hover) {
+  .bs3-cell[aria-disabled='false']:hover {background-color: #91ebf640; box-shadow: inset 0 0 0 2px #a7fffc;}
+}
+.bs3-cell[data-last] {box-shadow: inset 0 0 0 2px #ffe7a9;}
+.bs3-cell[data-preview='valid'] {background: #4eeab581; box-shadow: inset 0 0 0 2px #a5ffdd;}
+.bs3-cell[data-preview='invalid'] {background: #f2487694; box-shadow: inset 0 0 0 2px #ffc1d2;}
+.bs3-cell:focus-visible {outline: 3px solid #fff6af; outline-offset: -3px; background-color: #f9eaa02e;}
+.bs3-vessel {position: absolute; pointer-events: none; transform-style: preserve-3d;}
+.bs3-impact {
+  position: absolute; width: calc(100% / var(--bs3-size)); height: calc(100% / var(--bs3-size));
+  display: grid; place-items: center; pointer-events: none; transform: translateZ(2.2cqw);
+}
+.bs3-impact i {
+  width: 52%; aspect-ratio: 1; display: grid; place-items: center;
+  border: 1.5px solid #ffe7b5; border-radius: 50%; color: #fff;
+  background: radial-gradient(circle at 32% 25%, #ffacb3, #e93a65 39%, #a5184a 73%);
+  box-shadow: 0 2px 0 #701f44, 1px 4px 5px #0725399c;
+  font: 900 clamp(8px, 3.4cqw, 21px)/.85 system-ui, sans-serif;
+}
+.bs3-impact[data-outcome='sunk'] i {background: radial-gradient(circle at 33% 23%, #8a7484, #3e374a 60%); border-color: #ff93b6;}
+.bs3-impact[data-outcome='miss'] {transform: translateZ(1px);}
+.bs3-impact[data-outcome='miss'] i {
+  width: 29%; background: radial-gradient(circle at 32% 24%, white, #c9eff5 42%, #6facbd 77%);
+  border-color: #e5fdff; box-shadow: 0 1px 0 #66949c, 0 0 0 3px #b5f5ff39, 1px 2px 2px #113f53;
+}
+.bs3-impact[data-recent] i {animation: bs3-peg-in .38s ease-out both;}
+@keyframes bs3-peg-in {from {transform: translateY(-25%) scale(1.4);} to {transform: translateY(0) scale(1);}}
+@media (prefers-reduced-motion: reduce) {.bs3-impact[data-recent] i {animation: none;}}
+@media (max-width: 600px) {
+  .bs3-scene {aspect-ratio: 1.035;}
+  .bs3-slab {width: 94%; transform: rotateX(22deg) rotateZ(-.75deg);}
+}
