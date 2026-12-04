@@ -1,0 +1,742 @@
+.naval-match {
+  --naval-line: #2b4656;
+  --naval-quiet-line: #223947;
+  --naval-cyan: #88d7cb;
+  --naval-paper: #f5efdf;
+  --naval-muted: #aec1c6;
+  --naval-orange: #ff936b;
+  --naval-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --naval-mono: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+  color: var(--naval-paper);
+  max-width: 1216px;
+  margin-inline: auto;
+  padding: clamp(20px, 3vw, 42px) clamp(16px, 4vw, 48px) 48px;
+  font-family: inherit;
+  text-align: start;
+}
+.naval-match *,
+.naval-match *::before,
+.naval-match *::after {
+  box-sizing: border-box;
+}
+.naval-match-heading,
+.naval-chart-header,
+.naval-chart-foot,
+.naval-panel-head,
+.naval-header-tools,
+.naval-chart-hint,
+.naval-clock,
+.naval-tool,
+.naval-primary,
+.naval-roster-row,
+.naval-roster-grid,
+.naval-roster-position,
+.naval-opponent-status,
+.naval-shot-report,
+.naval-status-list li,
+.naval-vessel-condition,
+.naval-crew-row,
+.naval-link-status,
+.naval-result-emblem,
+.naval-report-overview,
+.naval-report-actions {
+  display: flex;
+  align-items: center;
+}
+.naval-match-heading {
+  justify-content: space-between;
+  gap: 18px;
+  margin: 0 0 clamp(18px, 2vw, 26px);
+}
+.naval-match-heading h2,
+.naval-report h2 {
+  margin: 0;
+  font-family: var(--naval-display);
+  font-size: clamp(35px, 3.8vw, 52px);
+  line-height: 1.04;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--naval-paper);
+}
+.naval-match-heading p,
+.naval-report-overview p {
+  margin: 8px 0 0;
+  color: var(--naval-muted);
+  font-size: clamp(13px, 1.1vw, 15px);
+  line-height: 1.5;
+}
+.naval-match-heading p:has(.naval-signal-dot) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.naval-match-heading .naval-turn-active {
+  color: #ffc4a8;
+}
+.naval-header-tools {
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+.naval-clock,
+.naval-count,
+.naval-chart-dims,
+.naval-turn-count,
+.naval-roster-position {
+  font: 600 12px/1.2 var(--naval-mono);
+  font-variant-numeric: tabular-nums;
+}
+.naval-clock,
+.naval-count {
+  padding: 7px 9px;
+  border: 1px solid var(--naval-line);
+  border-radius: 5px;
+}
+.naval-clock {
+  gap: 7px;
+  white-space: nowrap;
+  color: var(--naval-cyan);
+  background: #0d212f;
+}
+.naval-count {
+  color: var(--naval-cyan);
+  background: #132e37;
+  white-space: nowrap;
+}
+.naval-chart-dims,
+.naval-turn-count {
+  color: #abc0c4;
+  white-space: nowrap;
+}
+.naval-match-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) minmax(265px, 0.94fr);
+  gap: clamp(15px, 2vw, 27px);
+  align-items: start;
+}
+.naval-chart-card,
+.naval-panel,
+.naval-report-card {
+  border: 1px solid var(--naval-line);
+  border-radius: 14px;
+  background: #102331;
+  box-shadow: 0 9px 32px -22px #000c;
+  min-width: 0;
+}
+.naval-chart-card {
+  overflow: hidden;
+}
+.naval-chart-header,
+.naval-chart-foot,
+.naval-panel-head {
+  justify-content: space-between;
+  gap: 12px;
+}
+.naval-chart-header,
+.naval-panel-head {
+  min-height: 59px;
+  padding: 14px 20px;
+}
+.naval-chart-header {
+  background: #102331;
+  border-bottom: 1px solid var(--naval-quiet-line);
+}
+.naval-match h3 {
+  font-family: var(--naval-display);
+  color: var(--naval-paper);
+  font-size: 22px;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: 0;
+  margin: 0;
+}
+.naval-chart-header h3 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.naval-chart-header h3 svg,
+.naval-panel-head > svg {
+  color: var(--naval-cyan);
+}
+.naval-chart-stage {
+  min-width: 0;
+  width: 100%;
+  background: #091c29;
+}
+.naval-chart-stage > .ocean-table {
+  border: 0;
+  border-radius: 0;
+}
+.naval-chart-stage--flat {
+  padding: clamp(10px, 1.8vw, 23px);
+  background: radial-gradient(ellipse at 45% 40%, #174453 0%, #102d3b 55%, #0a202d 92%);
+}
+.naval-chart-stage--flat > .select-none {
+  width: min(100%, 63vh);
+  margin-inline: auto;
+}
+.naval-chart-stage--flat .text-slate-500 {
+  color: #b7d7d7;
+}
+.naval-chart-stage--flat .bs-chart-grid {
+  background-color: #24616c;
+  background-image:
+    radial-gradient(ellipse at 22% 6%, #3a8b9166, transparent 74%),
+    linear-gradient(152deg, #346e7922, #194955aa);
+  border: 1px solid #74bbbf;
+  border-radius: 5px;
+}
+.naval-chart-stage--flat .bs-chart-grid > button {
+  border-color: #88c4c238;
+}
+.naval-chart-stage--flat .bs-cell-interactive:hover {
+  background-color: #b3e6d533;
+  box-shadow: inset 0 0 0 2px #a6e8df;
+}
+.naval-chart-stage--flat .bs-chart-grid > div:has(> div[style*='rotate']) {
+  container-type: size;
+}
+.naval-chart-stage--flat .bs-chart-grid > div > div[style*='rotate'] {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100cqh;
+  height: 100cqw;
+  transform: translate(-50%, -50%) rotate(90deg) !important;
+}
+.naval-chart-stage--flat .bs-chart-grid svg [fill='#E1007A'] {
+  fill: #d4d5bf;
+}
+.naval-chart-stage--flat .bs-chart-grid svg [fill='#9D174D'] {
+  fill: #586d78;
+}
+.naval-chart-stage--flat .bs-chart-grid svg [fill='#F472B6'] {
+  fill: #e9ae82;
+}
+.naval-chart-foot {
+  padding: 12px 18px;
+  min-height: 56px;
+  border-top: 1px solid var(--naval-quiet-line);
+}
+.naval-chart-hint,
+.naval-shot-report {
+  gap: 8px;
+  color: #d7e4de;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.naval-shot-report {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.naval-shot-report > svg {
+  margin-right: 2px;
+  color: var(--naval-cyan);
+}
+.naval-shot-report > strong {
+  font-family: var(--naval-mono);
+  color: var(--naval-paper);
+}
+.naval-signal-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: var(--naval-cyan);
+  flex-shrink: 0;
+}
+.naval-signal-dot.is-pending {
+  background: #b3b693;
+}
+.naval-signal-dot.is-hot {
+  background: var(--naval-orange);
+}
+.naval-match button:not(:disabled) {
+  cursor: pointer;
+}
+.naval-match button:focus-visible {
+  outline: 2px solid #ffb88e;
+  outline-offset: 3px;
+}
+.naval-chart-stage button:focus-visible {
+  outline-offset: -3px;
+  z-index: 2;
+}
+.naval-tool,
+.naval-primary {
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 13px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+  font-weight: 650;
+  border-radius: 7px;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.naval-tool {
+  border: 1px solid #365160;
+  color: #d7e3e3;
+  background: #112836;
+}
+.naval-tool:not(:disabled):hover {
+  background: #1c3a48;
+  border-color: #63928f;
+}
+.naval-tool svg,
+.naval-primary svg {
+  flex-shrink: 0;
+}
+.naval-tool kbd {
+  padding: 2px 4px;
+  color: #b7c6c7;
+  background: #0b1d29;
+  border: 1px solid #385260;
+  border-radius: 3px;
+  font: 10px/1.15 var(--naval-mono);
+}
+.naval-match .naval-urgent {
+  border-color: #92563e;
+  color: #ffc6ac;
+}
+.naval-primary {
+  color: #201710;
+  background: #ff8b5c;
+  border: 1px solid #ffa47f;
+  min-height: 44px;
+  font-weight: 750;
+}
+.naval-primary:not(:disabled):hover {
+  background: #ffa077;
+}
+.naval-tool:disabled,
+.naval-primary:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+.naval-rail {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.naval-panel {
+  overflow: hidden;
+}
+.naval-panel-head {
+  border-bottom: 1px solid var(--naval-quiet-line);
+}
+.naval-roster {
+  padding: 2px 12px 0;
+  display: grid;
+}
+.naval-roster-row {
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+  min-height: 58px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 8px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--naval-quiet-line);
+  color: var(--naval-paper);
+  background: transparent;
+  transition: background-color 0.15s;
+}
+.naval-roster-row:last-child {
+  border-bottom-color: transparent;
+}
+.naval-roster-row:not(:disabled):hover {
+  background: #163343;
+}
+.naval-roster-row.is-selected {
+  background: #323032;
+  border-color: #9b674e;
+  border-radius: 6px;
+}
+.naval-roster-copy {
+  min-width: 0;
+}
+.naval-roster-copy strong,
+.naval-status-list strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+.naval-roster-grid {
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--naval-muted);
+}
+.naval-cell-strip {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  height: 8px;
+}
+.naval-cell-strip i {
+  display: block;
+  width: 9px;
+  height: 5px;
+  background: #83b9b9;
+  border-radius: 1px;
+}
+.is-selected .naval-cell-strip i {
+  background: var(--naval-orange);
+}
+.naval-roster-position {
+  font-size: 11px;
+  color: #a8c2c6;
+  gap: 7px;
+}
+.naval-roster-position svg {
+  color: var(--naval-cyan);
+}
+.naval-pair-actions {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 8px;
+  padding: 14px 18px 17px;
+}
+.naval-ready-controls {
+  padding: 16px 18px;
+  background: #0d202d;
+  border-top: 1px solid var(--naval-quiet-line);
+}
+.naval-ready-controls > button {
+  width: 100%;
+  justify-content: space-between;
+  padding-inline: 15px;
+}
+.naval-opponent-status {
+  justify-content: center;
+  gap: 7px;
+  color: var(--naval-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  margin: 11px 0 0;
+}
+.naval-opponent-status .naval-signal-dot {
+  width: 5px;
+  height: 5px;
+}
+.naval-chart-switcher {
+  padding-block: 9px;
+}
+.naval-view-options {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--naval-line);
+  border-radius: 7px;
+  background: #0c1c28;
+}
+.naval-view-options button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #aebfc3;
+  font-family: inherit;
+  line-height: 1.2;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 8px 10px;
+}
+.naval-view-options button[aria-pressed='true'] {
+  background: #274651;
+  border-color: #49717a;
+  color: #e3f5ef;
+}
+.naval-view-options button:hover {
+  color: white;
+}
+.naval-crew-row {
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  justify-content: space-between;
+  padding: 13px 18px;
+  background: #112937;
+  color: #c1d2d4;
+  font-size: 12px;
+}
+.naval-crew-row > span {
+  font-weight: 640;
+}
+.naval-status-list {
+  list-style: none;
+  padding: 2px 18px 7px;
+  margin: 0;
+}
+.naval-status-list li {
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--naval-quiet-line);
+}
+.naval-status-list li:first-child {
+  border: 0;
+}
+.naval-status-list li > span:first-child {
+  display: grid;
+  gap: 4px;
+}
+.naval-vessel-condition {
+  gap: 6px;
+  color: var(--naval-cyan);
+  font-size: 11px;
+  font-weight: 600;
+}
+.naval-vessel-condition i {
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.naval-status-list li.is-sunk strong {
+  color: #bdc1be;
+  text-decoration: line-through;
+}
+.naval-status-list li.is-sunk .naval-cell-strip i {
+  background: #647076;
+}
+.naval-status-list li.is-sunk .naval-vessel-condition {
+  color: #f3a88e;
+}
+.naval-link-status {
+  gap: 7px;
+  font-size: 12px;
+  color: #fbc4a8;
+  border-top: 1px solid var(--naval-quiet-line);
+  padding: 11px 18px;
+  margin: 0;
+}
+.naval-emoji-actions {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+  padding: 13px;
+}
+.naval-emoji-actions button {
+  color: white;
+  height: 38px;
+  background: #173342;
+  border-radius: 5px;
+  font-size: 18px;
+}
+.naval-emoji-actions button:hover {
+  background: #254955;
+}
+.naval-incoming-signals:empty {
+  display: none;
+}
+.naval-incoming-signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 13px 12px;
+}
+.naval-incoming-signals span {
+  font-size: 11px;
+  color: #c7dcdd;
+  padding: 3px 6px;
+  border-radius: 3px;
+  background: #142c39;
+}
+.naval-report {
+  padding-bottom: 0;
+}
+.naval-report-card {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr auto;
+  gap: 22px;
+  align-items: center;
+  padding: 22px;
+  border-top: 2px solid #f59b70;
+}
+.naval-report-overview {
+  gap: 14px;
+  min-width: 0;
+}
+.naval-result-emblem {
+  flex-shrink: 0;
+  width: 52px;
+  height: 59px;
+  justify-content: center;
+  border: 1px solid var(--naval-line);
+  border-radius: 11px;
+  color: var(--naval-cyan);
+  background: #15323f;
+}
+.naval-result-emblem.is-victory {
+  color: #ffb083;
+  border-color: #804f37;
+  background: #3a302d;
+}
+.naval-report h2 {
+  scroll-margin: 100px;
+  font-size: clamp(28px, 2.5vw, 36px);
+  overflow-wrap: anywhere;
+}
+.naval-report-overview p {
+  font-size: 13px;
+  margin-top: 5px;
+}
+.naval-report-stats table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.naval-report-stats th,
+.naval-report-stats td {
+  padding: 4px 5px;
+  text-align: end;
+}
+.naval-report-stats th:first-child {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.naval-report-stats thead th {
+  color: #b0c2c6;
+  border-bottom: 1px solid var(--naval-line);
+  font-size: 11px;
+  font-weight: 600;
+}
+.naval-report-stats tbody td {
+  font-family: var(--naval-mono);
+}
+.naval-report-actions {
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.naval-report-actions .naval-primary,
+.naval-report-actions .naval-tool {
+  min-height: 38px;
+}
+@media (max-width: 960px) {
+  .naval-match {
+    padding-inline: 18px;
+  }
+  .naval-match-layout {
+    grid-template-columns: minmax(0, 1.8fr) minmax(235px, 1fr);
+  }
+  .naval-chart-header,
+  .naval-panel-head {
+    padding-inline: 14px;
+  }
+  .naval-report-card {
+    grid-template-columns: 1.2fr 1fr;
+  }
+  .naval-report-actions {
+    grid-column: 1/-1;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 720px) {
+  .naval-match {
+    padding: 21px 12px 28px;
+  }
+  .naval-match-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    row-gap: 10px;
+    margin-bottom: 14px;
+  }
+  .naval-match-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 13px;
+  }
+  .naval-chart-card,
+  .naval-panel,
+  .naval-report-card {
+    border-radius: 10px;
+  }
+  .naval-chart-header,
+  .naval-panel-head {
+    min-height: 49px;
+    padding-block: 10px;
+  }
+  .naval-chart-foot {
+    padding: 10px 12px;
+  }
+  .naval-chart-stage--flat {
+    padding: 10px;
+  }
+  .naval-chart-stage--flat > .select-none {
+    width: min(100%, 500px);
+  }
+  .naval-roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 4px 10px;
+    column-gap: 8px;
+  }
+  .naval-roster-row {
+    min-height: 54px;
+    gap: 5px;
+    padding: 8px 5px;
+  }
+  .naval-roster-position {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+  }
+  .naval-roster-position svg {
+    display: none;
+  }
+  .naval-pair-actions,
+  .naval-ready-controls {
+    padding: 12px;
+  }
+  .naval-emoji-actions button,
+  .naval-view-options button,
+  .naval-tool {
+    min-height: 42px;
+  }
+  .naval-header-tools {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .naval-report {
+    padding-bottom: 0;
+  }
+  .naval-report-card {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 16px;
+  }
+  .naval-rail {
+    gap: 13px;
+  }
+}
+@media (max-width: 390px) {
+  .naval-chart-switcher {
+    padding-inline: 8px;
+  }
+  .naval-view-options button {
+    padding: 8px 7px;
+    gap: 5px;
+  }
+  .naval-chart-foot {
+    gap: 6px;
+  }
+  .naval-tool kbd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .naval-match *,
+  .naval-match *::before,
+  .naval-match *::after {
+    transition-duration: 0s !important;
+    animation-duration: 0.01ms !important;
+  }
+}

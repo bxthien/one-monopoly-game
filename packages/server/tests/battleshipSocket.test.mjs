@@ -71,13 +71,14 @@ test('creates room, joins second player, hides enemy ships, and supports reconne
       waitForEvent(c2, 'connect'),
     ]);
 
-    const createRes = await emitAck(c1, 'room:create', { playerName: 'Alice' });
+    const createRes = await emitAck(c1, 'room:create', { playerName: 'Alice', crew: 'brine' });
     assert.equal(createRes.success, true);
     const roomId = createRes.roomId;
     const p1Token = createRes.sessionToken;
 
     const joinRes = await emitAck(c2, 'room:join', { roomId, playerName: 'Bob' });
     assert.equal(joinRes.success, true);
+    assert.deepEqual(joinRes.room.players.map(p => p.crew), ['brine', 'kitt']);
 
     const p1InitPromise = waitForEvent(c1, 'game:init');
     const p2InitPromise = waitForEvent(c2, 'game:init');
@@ -108,6 +109,7 @@ test('creates room, joins second player, hides enemy ships, and supports reconne
       sessionToken: p1Token,
     });
     assert.equal(reJoin.success, true);
+    assert.equal(reJoin.room.players[0].crew, 'brine');
     assert.equal(reJoin.state.phase, 'BATTLE');
 
     // Mutual rematch after surrender

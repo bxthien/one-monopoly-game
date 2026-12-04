@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { AlertCircle, Anchor, ArrowLeft, Box, Grid2X2, Volume2, VolumeX, X } from 'lucide-react';
+import type { CrewId } from '@one-games/battleship-shared';
+import { AlertCircle, Compass, ArrowLeft, Volume2, VolumeX, X } from 'lucide-react';
 import type { GameComponentProps } from '../../registry.js';
 import { LanguageToggle } from '../../components/LanguageToggle.js';
 import { useBattleshipSocket } from './hooks/useBattleshipSocket.js';
@@ -10,6 +11,7 @@ import { FleetPlacementPanel } from './components/FleetPlacementPanel.js';
 import { BattleHud } from './components/BattleHud.js';
 import { BattleshipGameOverModal } from './components/BattleshipGameOverModal.js';
 import './battleship.css';
+import './dock.css';
 
 export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => {
   const { pick } = useBattleshipText();
@@ -39,25 +41,41 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
   } = useBattleshipSocket();
 
   const [isMuted, setIsMuted] = useState(() => battleshipSound.isMuted());
-  const [is3D, setIs3D] = useState(() => {
+
+  const [crew, setCrew] = useState<CrewId>(() => {
     try {
-      return localStorage.getItem('one-battleship-board-view') !== '2d';
+      return localStorage.getItem('one.fleet.crew') === 'brine' ? 'brine' : 'kitt';
+    } catch {
+      return 'kitt';
+    }
+  });
+  const [spatial, setSpatial] = useState(() => {
+    try {
+      return localStorage.getItem('one.fleet.view') !== 'chart';
     } catch {
       return true;
     }
   });
-  const viewLabel = pick({ en: '3D chart', vi: 'Hải đồ 3D', ko: '3D 해도', zh: '3D 海图' });
-
-  const toggleBoardView = () => {
-    const next = !is3D;
-    setIs3D(next);
+  const [webglFailed, setWebglFailed] = useState(false);
+  const chooseCrew = (next: CrewId) => {
+    setCrew(next);
     try {
-      localStorage.setItem('one-battleship-board-view', next ? '3d' : '2d');
+      localStorage.setItem('one.fleet.crew', next);
     } catch {
-      // The view still changes when storage is unavailable.
+      /* Optional preference. */
     }
   };
-
+  const chooseView = (next: boolean) => {
+    setSpatial(next);
+    try {
+      localStorage.setItem('one.fleet.view', next ? 'ocean' : 'chart');
+    } catch {
+      /* Optional preference. */
+    }
+  };
+  const onUnavailable = React.useCallback(() => {
+    setWebglFailed(true);
+  }, []);
   const handleBack = async () => {
     if (gameState && gameState.phase !== 'GAME_OVER') {
       const ok = window.confirm(
@@ -80,71 +98,77 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
   const opponentInGame = gameState?.players.find((p) => p.id !== myPlayerId);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-cyan-50/40 to-pink-50/30 text-slate-900">
-      <header className="w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-md sticky top-0 z-30">
-        <div className="max-w-6xl mx-auto px-3 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-1.5 sm:gap-2.5">
+    <div className="fleet-dock">
+      <header className="dock-header">
+        <div className="dock-bar">
+          <div className="dock-brand">
+            <span>
+              <Compass size={24} />
+            </span>
+            ONE <b>Battleship</b>
+          </div>
+          <div className="dock-tools">
             {onBackToHub && (
               <button
+                className="dock-back"
                 type="button"
                 onClick={handleBack}
-                aria-label={pick({ en: 'Games', vi: 'Game khác', ko: '게임 목록', zh: '大厅' })}
-                className="inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700"
+                aria-label={pick({
+                  en: 'Game hub',
+                  vi: 'Sảnh trò chơi',
+                  ko: '게임 허브',
+                  zh: '游戏大厅',
+                })}
               >
-                <ArrowLeft size={14} />
-                <span className="hidden sm:inline">
-                  {pick({ en: 'Games', vi: 'Game khác', ko: '게임 목록', zh: '大厅' })}
+                <ArrowLeft size={16} />
+                <span>
+                  {pick({ en: 'Game hub', vi: 'Sảnh trò chơi', ko: '게임 허브', zh: '游戏大厅' })}
                 </span>
               </button>
             )}
-            <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-lg bg-[#E1007A] text-white flex items-center justify-center shadow-sm">
-              <Anchor size={18} />
-            </div>
-            <div>
-              <h1 className="text-sm sm:text-base font-black tracking-tight text-slate-900 whitespace-nowrap">
-                ONE Battleship
-              </h1>
-              <p className="text-[11px] text-slate-500 hidden sm:block">
-                {pick({
-                  en: '10×10 Maritime Fleet Duel',
-                  vi: 'Hải Chiến Đội Tàu ONE 10×10',
-                  ko: '10×10 해상 함대 대전',
-                  zh: '10×10 海上舰队对决',
-                })}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1 sm:gap-2 ml-auto">
-            {room && (
-              <span className="px-1.5 sm:px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-mono font-bold text-slate-700">
-                {room.id}
-              </span>
-            )}
             {gameState && (
-              <button
-                type="button"
-                onClick={toggleBoardView}
-                aria-label={viewLabel}
-                aria-pressed={is3D}
-                className={`bs-view-toggle ${is3D ? 'bs-view-toggle-active' : ''}`}
-                data-testid="bs-view-toggle"
+              <div
+                className="dock-view"
+                role="group"
+                aria-label={pick({
+                  en: 'Board view',
+                  vi: 'Góc nhìn',
+                  ko: '보드 보기',
+                  zh: '棋盘视图',
+                })}
               >
-                {is3D ? <Box size={15} /> : <Grid2X2 size={15} />}
-                {is3D ? '3D' : '2D'}
-              </button>
+                <button
+                  type="button"
+                  disabled={webglFailed}
+                  aria-pressed={spatial && !webglFailed}
+                  onClick={() => chooseView(true)}
+                >
+                  3D
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!spatial || webglFailed}
+                  onClick={() => chooseView(false)}
+                >
+                  2D
+                </button>
+              </div>
             )}
             <button
               type="button"
+              className="dock-icon"
+              aria-pressed={!isMuted}
+              aria-label={pick({
+                en: 'Game sound',
+                vi: 'Âm thanh',
+                ko: '게임 사운드',
+                zh: '游戏声音',
+              })}
               onClick={() => setIsMuted(battleshipSound.toggleMute())}
-              className="p-1.5 sm:p-2 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600"
-              aria-label="Toggle sound"
             >
-              {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+              {isMuted ? <VolumeX size={17} /> : <Volume2 size={17} />}
             </button>
-            <div className="bs-language-control">
-              <LanguageToggle variant="light" />
-            </div>
+            <LanguageToggle />
           </div>
         </div>
       </header>
@@ -168,13 +192,15 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
 
       {!room || !gameState || !myPlayerId ? (
         <BattleshipLobby
+          crew={crew}
+          chooseCrew={chooseCrew}
           isConnected={isConnected}
           initialRoomCode={initialRoomCode}
           room={room}
           myPlayerId={myPlayerId}
-          onCreateRoom={createRoom}
-          onPlayVsBot={playVsBot}
-          onJoinRoom={joinRoom}
+          onCreateRoom={(name, settings) => createRoom(name, settings, crew)}
+          onPlayVsBot={(name, difficulty, settings) => playVsBot(name, difficulty, settings, crew)}
+          onJoinRoom={(id, name) => joinRoom(id, name, crew)}
           onUpdateSettings={updateSettings}
           onAddBot={addBot}
           onRemoveBot={removeBot}
@@ -183,13 +209,15 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
         />
       ) : gameState.phase === 'PLACEMENT' ? (
         <FleetPlacementPanel
-          is3D={is3D}
+          spatial={spatial && !webglFailed}
+          onUnavailable={onUnavailable}
+          crew={room.players.find((p) => p.id === myPlayerId)?.crew ?? crew}
+          playerName={meInGame?.name ?? ''}
+          confirmedShips={meInGame?.ships}
           gridSize={gameState.gridSize}
           isReady={Boolean(meInGame?.isPlacementReady)}
           opponentReady={Boolean(opponentInGame?.isPlacementReady)}
-          remainingSeconds={
-            turnTimer?.phase === 'PLACEMENT' ? turnTimer.remainingSeconds : null
-          }
+          remainingSeconds={turnTimer?.phase === 'PLACEMENT' ? turnTimer.remainingSeconds : null}
           onConfirmFleet={placeFleet}
         />
       ) : (
@@ -204,7 +232,10 @@ export const BattleshipApp: React.FC<GameComponentProps> = ({ onBackToHub }) => 
             />
           )}
           <BattleHud
-            is3D={is3D}
+            spatial={spatial && !webglFailed}
+            onUnavailable={onUnavailable}
+            crew={room.players.find((p) => p.id === myPlayerId)?.crew ?? crew}
+            opponentCrew={room.players.find((p) => p.id !== myPlayerId)?.crew}
             gameState={gameState}
             room={room}
             myPlayerId={myPlayerId}

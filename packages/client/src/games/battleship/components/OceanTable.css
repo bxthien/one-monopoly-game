@@ -1,0 +1,189 @@
+.ocean-table {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  min-width: 0;
+  container-type: inline-size;
+  border: 1px solid #355263;
+  border-radius: 12px;
+  background: #102c3b;
+  overflow: hidden;
+}
+.ocean-table-stage {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  aspect-ratio: 1.48;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 51% 48%, #245364 0%, #183d4d 40%, transparent 76%),
+    radial-gradient(circle, #8bbab31b 0.75px, transparent 0.95px) 0 0 / 11px 11px,
+    #102b3a;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.ocean-table-stage[data-orbit='true'],
+.ocean-table-stage[data-orbit='true'] .ocean-table-cell {
+  cursor: grabbing;
+}
+.ocean-table-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ocean-table-inputs {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  display: grid;
+  touch-action: none;
+}
+.ocean-table[data-tested-ready='false'] .ocean-table-inputs {
+  visibility: hidden;
+}
+.ocean-table-cell {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  touch-action: none;
+}
+.ocean-table-cell[aria-disabled='false'] {
+  cursor: crosshair;
+}
+.ocean-table-cell[aria-disabled='true'] {
+  cursor: grab;
+}
+.ocean-table-cell:focus:not(:focus-visible) {
+  outline: none;
+}
+.ocean-table-cell:focus-visible {
+  outline: 2px solid #fff1b1;
+  outline-offset: -3px;
+}
+.ocean-table-loading,
+.ocean-table-readout {
+  position: absolute;
+  z-index: 2;
+  font:
+    600 0.75rem/1.2 ui-monospace,
+    monospace;
+  color: #e1f1ed;
+  pointer-events: none;
+}
+.ocean-table-loading {
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+.ocean-table-readout {
+  left: 0.8rem;
+  bottom: 0.65rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #89c2c375;
+  background: #102c39e6;
+  border-radius: 4px;
+}
+.ocean-table-toolbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 9px;
+  background: #102b39;
+  color: #b8cec9;
+  border-top: 1px solid #3f626b;
+}
+.ocean-table-instruction {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ocean-camera-controls {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.ocean-camera-controls i {
+  height: 15px;
+  width: 1px;
+  background: #41606c;
+  margin-inline: 4px;
+}
+.ocean-camera-controls button {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 5px;
+  color: #cbe0df;
+  background: transparent;
+}
+.ocean-camera-controls button:disabled {
+  opacity: 0.4;
+}
+.ocean-camera-controls button:not(:disabled):hover,
+.ocean-camera-controls button:focus-visible {
+  color: #ffffff;
+  background: #295364;
+}
+.ocean-camera-controls button:focus-visible {
+  outline: 2px solid #97f0db;
+}
+.ocean-camera-controls svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+}
+.ocean-table-fallback {
+  padding: 10px;
+  border-radius: 9px;
+  background: #e4f4ee;
+  color: #123841;
+}
+@container (max-width: 480px) {
+  .ocean-table-stage {
+    aspect-ratio: 1.22;
+  }
+  .ocean-table-toolbar {
+    padding: 4px 6px;
+  }
+  .ocean-camera-controls button {
+    width: 27px;
+  }
+}
+@container (max-width: 285px) {
+  .ocean-table-instruction {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .ocean-camera-controls button {
+    width: 24px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ocean-table[data-tested-ready='true'] .ocean-table-canvas {
+    animation: ocean-table-reveal 0.35s ease-out;
+  }
+}
+@keyframes ocean-table-reveal {
+  from {
+    opacity: 0.1;
+  }
+  to {
+    opacity: 1;
+  }
+}

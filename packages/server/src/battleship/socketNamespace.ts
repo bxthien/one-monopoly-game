@@ -1,3 +1,4 @@
+import type { CrewId } from '@one-games/battleship-shared';
 import type { Namespace, Server, Socket } from 'socket.io';
 import {
   projectStateForPlayer,
@@ -19,6 +20,7 @@ function serializeRoom(room: BattleshipRoom) {
     players: room.players.map((p) => ({
       id: p.id,
       name: p.name,
+      crew: p.crew,
       isBot: p.isBot,
       ...(p.botDifficulty ? { botDifficulty: p.botDifficulty } : {}),
       isOnline: p.isOnline,
@@ -72,7 +74,7 @@ export function registerBattleshipSocket(
     socket.on(
       'room:create',
       (
-        data: { playerName: string; settings?: Partial<BattleshipSettings> },
+        data: { playerName: string; crew?: CrewId; settings?: Partial<BattleshipSettings> },
         callback?: (res: any) => void
       ) => {
         if (options?.isEnabled && !options.isEnabled()) {
@@ -83,7 +85,8 @@ export function registerBattleshipSocket(
           const { room, playerId, sessionToken } = roomManager.createRoom(
             data?.playerName ?? 'Captain ONE',
             socket.id,
-            data?.settings
+            data?.settings,
+            data?.crew
           );
           socket.join(room.id);
           const serialized = serializeRoom(room);
@@ -107,7 +110,7 @@ export function registerBattleshipSocket(
     socket.on(
       'room:join',
       (
-        data: { roomId: string; playerName: string; sessionToken?: string },
+        data: { roomId: string; playerName: string; crew?: CrewId; sessionToken?: string },
         callback?: (res: any) => void
       ) => {
         try {
@@ -116,7 +119,8 @@ export function registerBattleshipSocket(
               data?.roomId ?? '',
               data?.playerName ?? 'Captain 2',
               socket.id,
-              data?.sessionToken
+              data?.sessionToken,
+              data?.crew
             );
           socket.join(room.id);
           const serialized = serializeRoom(room);

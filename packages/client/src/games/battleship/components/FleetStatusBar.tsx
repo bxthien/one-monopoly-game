@@ -1,5 +1,5 @@
 import React from 'react';
-import type { EnemyShipSummary, PlacedShip } from '@one-games/battleship-shared';
+import { FLEET_SPEC, type EnemyShipSummary, type PlacedShip } from '@one-games/battleship-shared';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 
 interface FleetStatusBarProps {
@@ -7,22 +7,39 @@ interface FleetStatusBarProps {
 }
 
 export const FleetStatusBar: React.FC<FleetStatusBarProps> = ({ items }) => {
-  const { shipName } = useBattleshipText();
+  const { pick, shipName } = useBattleshipText();
   return (
-    <div className="flex flex-wrap gap-1.5 mt-3">
-      {items.map((ship) => (
-        <div
-          key={ship.id}
-          className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition-colors ${
-            ship.isSunk
-              ? 'bg-slate-100 border-slate-200 text-slate-400 line-through'
-              : 'bg-pink-50/70 border-pink-200 text-slate-800'
-          }`}
-        >
-          <span>{shipName(ship.id)}</span>
-          <span className="text-[10px] opacity-70">({ship.length})</span>
-        </div>
-      ))}
-    </div>
+    <ul className="naval-status-list">
+      {FLEET_SPEC.map((spec) => {
+        const ship = items.find((s) => s.id === spec.id);
+        if (!ship) return null;
+        return (
+          <li className={ship.isSunk ? 'is-sunk' : ''} key={ship.id}>
+            <span>
+              <strong>{shipName(ship.id)}</strong>
+              <span
+                className="naval-cell-strip"
+                aria-label={pick({
+                  en: `${ship.length} cells`,
+                  vi: `${ship.length} ô`,
+                  ko: `${ship.length}칸`,
+                  zh: `${ship.length} 格`,
+                })}
+              >
+                {Array.from({ length: ship.length }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </span>
+            </span>
+            <span className="naval-vessel-condition">
+              <i />
+              {ship.isSunk
+                ? pick({ en: 'Sunk', vi: 'Đã chìm', ko: '침몰', zh: '已沉没' })
+                : pick({ en: 'Afloat', vi: 'Còn nổi', ko: '항해 중', zh: '浮航中' })}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 };

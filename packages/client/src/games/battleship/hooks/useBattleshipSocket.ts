@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type {
   BattleshipEvent,
+  CrewId,
   BattleshipSettings,
   ProjectedBattleshipState,
   ShipPlacementInput,
@@ -20,6 +21,7 @@ export interface BattleshipRoomPlayerView {
   id: string;
   name: string;
   isBot: boolean;
+  crew?: CrewId;
   botDifficulty?: 'cadet' | 'captain';
   isOnline: boolean;
 }
@@ -196,8 +198,8 @@ export function useBattleshipSocket() {
   }, []);
 
   const createRoom = useCallback(
-    async (playerName: string, settings?: Partial<BattleshipSettings>) => {
-      const res = await emitAck('room:create', { playerName, settings });
+    async (playerName: string, settings?: Partial<BattleshipSettings>, crew?: CrewId) => {
+      const res = await emitAck('room:create', { playerName, settings, crew });
       if (res?.success) {
         setRoom(res.room);
         setMyPlayerId(res.playerId);
@@ -215,9 +217,10 @@ export function useBattleshipSocket() {
     async (
       playerName: string,
       difficulty: 'cadet' | 'captain',
-      settings?: Partial<BattleshipSettings>
+      settings?: Partial<BattleshipSettings>,
+      crew?: CrewId
     ) => {
-      const created = await createRoom(playerName, settings);
+      const created = await createRoom(playerName, settings, crew);
       if (!created?.success) return created;
       const botRes = await emitAck('room:add_bot', { roomId: created.roomId, difficulty });
       if (!botRes?.success) {
@@ -230,8 +233,8 @@ export function useBattleshipSocket() {
   );
 
   const joinRoom = useCallback(
-    async (roomId: string, playerName: string) => {
-      const res = await emitAck('room:join', { roomId, playerName });
+    async (roomId: string, playerName: string, crew?: CrewId) => {
+      const res = await emitAck('room:join', { roomId, playerName, crew });
       if (res?.success) {
         setRoom(res.room);
         setMyPlayerId(res.playerId);

@@ -6,6 +6,7 @@ import {
   generateRandomFleet,
   projectStateForPlayer,
   type BattleshipAction,
+  type CrewId,
   type BattleshipEvent,
   type BattleshipSettings,
   type BattleshipState,
@@ -24,6 +25,7 @@ const EMPTY_ROOM_TTL_MS = 5 * 60_000;
 export interface BattleshipRoomPlayer {
   id: string;
   name: string;
+  crew: CrewId;
   isBot: boolean;
   botDifficulty?: BotDifficulty;
   isOnline: boolean;
@@ -84,6 +86,14 @@ function sanitizeName(name: string, fallback = 'Captain ONE'): string {
   return trimmed.length > 0 ? trimmed : fallback;
 }
 
+function selectCrew(requested: unknown, fallback: CrewId): CrewId {
+  return requested === 'brine' || requested === 'kitt' ? requested : fallback;
+}
+
+function otherCrew(crew: CrewId): CrewId {
+  return crew === 'kitt' ? 'brine' : 'kitt';
+}
+
 export class BattleshipRoomManager {
   private rooms = new Map<string, BattleshipRoom>();
   private callbacks: BattleshipRoomCallbacks;
@@ -99,7 +109,8 @@ export class BattleshipRoomManager {
   createRoom(
     playerName: string,
     socketId: string,
-    rawSettings?: Partial<BattleshipSettings>
+    rawSettings?: Partial<BattleshipSettings>,
+    crew?: CrewId
   ): { room: BattleshipRoom; playerId: string; sessionToken: string } {
     const roomId = this.generateRoomId();
     const playerId = crypto.randomUUID();
@@ -108,6 +119,7 @@ export class BattleshipRoomManager {
     const player: BattleshipRoomPlayer = {
       id: playerId,
       name: sanitizeName(playerName),
+      crew: selectCrew(crew, 'kitt'),
       isBot: false,
       isOnline: true,
       sessionToken,
@@ -142,7 +154,8 @@ export class BattleshipRoomManager {
     roomIdInput: string,
     playerName: string,
     socketId: string,
-    sessionToken?: string
+    sessionToken?: string,
+    crew?: CrewId
   ): {
     room: BattleshipRoom;
     playerId: string;
@@ -192,6 +205,7 @@ export class BattleshipRoomManager {
     room.players.push({
       id: playerId,
       name: sanitizeName(playerName, 'Captain 2'),
+      crew: selectCrew(crew, otherCrew(room.players[0].crew)),
       isBot: false,
       isOnline: true,
       sessionToken: newSessionToken,
@@ -230,6 +244,7 @@ export class BattleshipRoomManager {
     const botId = `bot-${crypto.randomUUID().slice(0, 8)}`;
     room.players.push({
       id: botId,
+      crew: otherCrew(room.players[0].crew),
       name: difficulty === 'captain' ? 'Captain ONE (Bot)' : 'Cadet ONE (Bot)',
       isBot: true,
       botDifficulty: difficulty,

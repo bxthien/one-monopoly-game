@@ -1,30 +1,48 @@
 import React, { useEffect, useState } from 'react';
-import { Clock, Flag, WifiOff } from 'lucide-react';
-import type { Coord, ProjectedBattleshipState } from '@one-games/battleship-shared';
-import type { BattleshipReaction, BattleshipRoomView, BattleshipTimerView } from '../hooks/useBattleshipSocket.js';
+import { Clock3, Crosshair, Flag, Radio, Ship, WifiOff } from 'lucide-react';
+import type { Coord, CrewId, ProjectedBattleshipState } from '@one-games/battleship-shared';
+import type {
+  BattleshipReaction,
+  BattleshipRoomView,
+  BattleshipTimerView,
+} from '../hooks/useBattleshipSocket.js';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 import { BattleshipBoard2D } from './BattleshipBoard2D.js';
-import { BattleshipBoard3D } from './BattleshipBoard3D.js';
-import { CaptainBadge } from './CaptainBadge.js';
+import { OceanTable } from './OceanTable.js';
+import { CrewBadge } from './CrewBadge.js';
 import { FleetStatusBar } from './FleetStatusBar.js';
+import './navalMatch.css';
 
-const REACTION_EMOJIS = ['⚓', '🚢', '💥', '👏', '😂', '🔥'] as const;
+const signals = [
+  ['⚓', { en: 'Anchor', vi: 'Mỏ neo', ko: '닻', zh: '船锚' }],
+  ['🚢', { en: 'Ship', vi: 'Tàu', ko: '함선', zh: '轮船' }],
+  ['💥', { en: 'Explosion', vi: 'Vụ nổ', ko: '폭발', zh: '爆炸' }],
+  ['👏', { en: 'Applause', vi: 'Vỗ tay', ko: '박수', zh: '鼓掌' }],
+  ['😂', { en: 'Laugh', vi: 'Cười', ko: '웃음', zh: '大笑' }],
+  ['🔥', { en: 'Fire', vi: 'Lửa', ko: '불꽃', zh: '火焰' }],
+] as const;
 
 interface BattleHudProps {
-  is3D: boolean;
+  spatial: boolean;
+  crew: CrewId;
+  opponentCrew?: CrewId;
+  onUnavailable?: () => void;
   gameState: ProjectedBattleshipState;
   room: BattleshipRoomView;
   myPlayerId: string;
   turnTimer: BattleshipTimerView | null;
   reactions: BattleshipReaction[];
-  onFireShot: (row: number, col: number) => Promise<any>;
+  onFireShot: (row: number, col: number) => Promise<unknown>;
   onSurrender: () => Promise<void>;
   onSendReaction: (emoji: string) => Promise<void>;
 }
 
 export const BattleHud: React.FC<BattleHudProps> = ({
+  spatial,
+  crew,
+  opponentCrew,
+  onUnavailable,
   gameState,
-  is3D,
   room,
   myPlayerId,
   turnTimer,
@@ -33,210 +51,256 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   onSurrender,
   onSendReaction,
 }) => {
-  const { pick } = useBattleshipText();
-  const Board = is3D ? BattleshipBoard3D : BattleshipBoard2D;
-  const [mobileTab, setMobileTab] = useState<'enemy' | 'own'>('enemy');
+  const { pick, shipName } = useBattleshipText();
+  const me = gameState.players.find((p) => p.id === myPlayerId) ?? gameState.players[0];
+  const opponent = gameState.players.find((p) => p.id !== me.id)!;
+  const opponentRoomPlayer = room.players.find((p) => p.id === opponent.id);
+  const inBattle = gameState.phase === 'BATTLE';
+  const isMyTurn = inBattle && gameState.players[gameState.activePlayerIndex].id === me.id;
+  const [view, setView] = useState<'enemy' | 'own'>(isMyTurn || !inBattle ? 'enemy' : 'own');
   const [confirmSurrender, setConfirmSurrender] = useState(false);
 
-  const me = gameState.players.find((p) => p.id === myPlayerId) ?? gameState.players[0];
-  const opponent = gameState.players.find((p) => p.id !== me.id) ?? gameState.players[1];
-  const firstFleetId = gameState.players[0].id;
-  const opponentRoomPlayer = room.players.find((p) => p.id === opponent.id);
-  const isMyTurn =
-    gameState.phase === 'BATTLE' &&
-    gameState.players[gameState.activePlayerIndex].id === me.id;
-
-  // Mobile auto-tab switching
+  // Follow a turn change after the shot marker has had time to appear.
   useEffect(() => {
-    if (gameState.phase !== 'BATTLE') return;
-    if (isMyTurn) {
-      const t = setTimeout(() => setMobileTab('enemy'), 350);
-      return () => clearTimeout(t);
-    } else if (gameState.lastShot?.targetId === me.id) {
-      setMobileTab('own');
-    }
-  }, [isMyTurn, gameState.lastShot, gameState.phase, me.id]);
+    if (!inBattle) return;
+    const timer = window.setTimeout(() => setView(isMyTurn ? 'enemy' : 'own'), 650);
+    return () => window.clearTimeout(timer);
+  }, [inBattle, isMyTurn]);
 
-  const lastShotOnOwn: Coord | null =
-    gameState.lastShot?.targetId === me.id
-      ? { row: gameState.lastShot.row, col: gameState.lastShot.col }
-      : null;
-
-  const lastShotOnEnemy: Coord | null =
-    gameState.lastShot?.targetId === opponent.id
-      ? { row: gameState.lastShot.row, col: gameState.lastShot.col }
-      : null;
+  const ownView = view === 'own';
+  const subject = ownView ? me : opponent;
+  const lastShot = gameState.lastShot;
+  const activeFleet = ownView ? me.ships : (opponent.enemyFleetSummary ?? opponent.ships);
+  const targetLabel = pick({ en: 'Target waters', vi: 'Hải phận địch', ko: '표적 해역', zh: '目标海域' });
+  const homeLabel = pick({ en: 'Your fleet', vi: 'Hạm đội của bạn', ko: '내 함대', zh: '我的舰队' });
+  const outcome =
+    lastShot?.outcome === 'sunk'
+      ? pick({ en: 'Sunk', vi: 'Đánh chìm', ko: '격침', zh: '击沉' })
+      : lastShot?.outcome === 'hit'
+        ? pick({ en: 'Hit', vi: 'Trúng', ko: '명중', zh: '命中' })
+        : pick({ en: 'Miss', vi: 'Trượt', ko: '빗나감', zh: '未命中' });
+  const chartProps = {
+    gridSize: gameState.gridSize,
+    mode: view,
+    ships: subject.ships,
+    shots: subject.incomingShots,
+    interactive: !ownView && isMyTurn,
+    lastShot: lastShot?.targetId === subject.id ? lastShot : null,
+    onCellClick: ({ row, col }: Coord) => {
+      if (!ownView && isMyTurn && !subject.incomingShots.some((s) => s.row === row && s.col === col))
+        void onFireShot(row, col);
+    },
+  };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-5 space-y-4">
-      {/* Turn & Timer Bar */}
-      <div className="rounded-2xl bg-white border border-slate-200 px-4 py-3 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span
-            className={`px-3 py-1 rounded-full text-xs font-black tracking-wide ${
-              isMyTurn
-                ? 'bg-[#E1007A] text-white'
-                : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            {isMyTurn
-              ? pick({ en: 'YOUR TURN — FIRE!', vi: 'LƯỢT CỦA BẠN — BẮN!', ko: '내 턴 — 발사!', zh: '你的回合 — 开火！' })
-              : pick({ en: `${opponent.name}'s Turn`, vi: `Lượt của ${opponent.name}`, ko: `${opponent.name}의 턴`, zh: `${opponent.name} 的回合` })}
-          </span>
-
-          {opponentRoomPlayer && !opponentRoomPlayer.isOnline && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">
-              <WifiOff size={13} />
-              {pick({ en: 'Opponent disconnected', vi: 'Đối thủ mất kết nối', ko: '상대 연결 끊김', zh: '对手已断线' })}
-            </span>
-          )}
+    <main className="naval-match">
+      <div className="naval-match-heading">
+        <div>
+          <h2>
+            {inBattle
+              ? pick({ en: 'Battle stations', vi: 'Vị trí chiến đấu', ko: '전투 배치', zh: '战斗指挥' })
+              : pick({ en: 'Final charts', vi: 'Hải đồ cuối trận', ko: '최종 해도', zh: '终局海图' })}
+          </h2>
+          <p className={isMyTurn ? 'naval-turn-active' : ''} role="status">
+            {inBattle && <span className={`naval-signal-dot ${isMyTurn ? 'is-hot' : 'is-pending'}`} />}
+            {!inBattle
+              ? pick({
+                  en: 'Both fleets are now visible.',
+                  vi: 'Vị trí cả hai hạm đội đã được mở.',
+                  ko: '양측 함대 배치가 공개되었습니다.',
+                  zh: '双方舰队位置现已公开。',
+                })
+              : isMyTurn
+                ? pick({
+                    en: 'Your turn. Select a target to fire.',
+                    vi: 'Lượt của bạn. Chọn mục tiêu để bắn.',
+                    ko: '내 차례입니다. 발사할 표적을 선택하세요.',
+                    zh: '轮到你了。选择目标开火。',
+                  })
+                : pick({
+                    en: `${opponent.name} is taking aim.`,
+                    vi: `${opponent.name} đang ngắm bắn.`,
+                    ko: `${opponent.name}님이 조준 중입니다.`,
+                    zh: `${opponent.name} 正在瞄准。`,
+                  })}
+          </p>
         </div>
-
-        <div className="flex items-center gap-3">
-          {turnTimer && turnTimer.phase === 'BATTLE' && (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-mono font-bold">
-              <Clock size={14} className={turnTimer.remainingSeconds <= 5 ? 'text-rose-600' : 'text-slate-500'} />
+        <div className="naval-header-tools">
+          {inBattle && turnTimer?.phase === 'BATTLE' && (
+            <span
+              className={`naval-clock ${turnTimer.remainingSeconds <= 5 ? 'naval-urgent' : ''}`}
+              role="timer"
+            >
+              <Clock3 size={15} aria-hidden />
               {turnTimer.remainingSeconds}s
             </span>
           )}
-
-          {gameState.phase === 'BATTLE' && (
-            confirmSurrender ? (
-              <div className="flex items-center gap-1.5">
+          {inBattle &&
+            (confirmSurrender ? (
+              <>
                 <button
                   type="button"
+                  className="naval-tool naval-urgent"
                   onClick={() => {
                     setConfirmSurrender(false);
-                    onSurrender();
+                    void onSurrender();
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-xs font-bold"
                 >
-                  {pick({ en: 'Confirm Surrender', vi: 'Xác nhận đầu hàng', ko: '항복 확인', zh: '确认投降' })}
+                  {pick({
+                    en: 'Confirm surrender',
+                    vi: 'Xác nhận đầu hàng',
+                    ko: '항복 확인',
+                    zh: '确认投降',
+                  })}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmSurrender(false)}
-                  className="px-2 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-bold"
-                >
+                <button type="button" className="naval-tool" onClick={() => setConfirmSurrender(false)}>
                   {pick({ en: 'Cancel', vi: 'Hủy', ko: '취소', zh: '取消' })}
                 </button>
-              </div>
+              </>
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmSurrender(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold text-slate-600 transition-colors"
-              >
-                <Flag size={13} />
+              <button type="button" className="naval-tool" onClick={() => setConfirmSurrender(true)}>
+                <Flag size={14} aria-hidden />
                 {pick({ en: 'Surrender', vi: 'Đầu hàng', ko: '항복', zh: '投降' })}
               </button>
-            )
-          )}
+            ))}
         </div>
       </div>
 
-      {/* Mobile Tab Switcher */}
-      <div className="grid grid-cols-2 gap-2 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileTab('enemy')}
-          className={`py-2 rounded-xl text-xs font-extrabold border transition-colors ${
-            mobileTab === 'enemy'
-              ? 'bg-[#E1007A] text-white border-[#E1007A]'
-              : 'bg-white text-slate-700 border-slate-200'
-          }`}
-        >
-          {pick({ en: 'Enemy Chart', vi: 'Hải đồ địch', ko: '적 해역', zh: '敌方海域' })}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobileTab('own')}
-          className={`py-2 rounded-xl text-xs font-extrabold border transition-colors ${
-            mobileTab === 'own'
-              ? 'bg-slate-900 text-white border-slate-900'
-              : 'bg-white text-slate-700 border-slate-200'
-          }`}
-        >
-          {pick({ en: 'Your Fleet', vi: 'Hạm đội của bạn', ko: '내 함대', zh: '我方舰队' })}
-        </button>
-      </div>
-
-      {/* Boards */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Own Fleet */}
-        <div
-          className={`lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm ${
-            mobileTab === 'own' ? 'block' : 'hidden lg:block'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h3 className="text-sm font-black text-slate-900">
-              {pick({ en: 'Your Fleet', vi: 'Hạm đội của bạn', ko: '내 함대', zh: '我方舰队' })}
-            </h3>
-            <CaptainBadge kind={me.id === firstFleetId ? 'mira' : 'rook'} player={me.name} />
-          </div>
-          <Board
-            gridSize={gameState.gridSize}
-            mode="own"
-            ships={me.ships}
-            shots={me.incomingShots}
-            interactive={false}
-            lastShot={lastShotOnOwn}
-          />
-          <FleetStatusBar items={me.ships} />
-        </div>
-
-        {/* Enemy Chart */}
-        <div
-          className={`lg:col-span-7 bg-white rounded-2xl border-2 p-4 sm:p-5 shadow-sm transition-colors ${
-            isMyTurn ? 'border-[#E1007A]/60' : 'border-slate-200'
-          } ${mobileTab === 'enemy' ? 'block' : 'hidden lg:block'}`}
-        >
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h3 className="text-sm font-black text-slate-900">
-              {pick({ en: 'Enemy Waters', vi: 'Hải đồ đối thủ', ko: '적 해역', zh: '敌方海域' })}
-            </h3>
-            <CaptainBadge kind={opponent.id === firstFleetId ? 'mira' : 'rook'} player={opponent.name} />
-          </div>
-          <Board
-            gridSize={gameState.gridSize}
-            mode="enemy"
-            ships={opponent.ships}
-            shots={opponent.incomingShots}
-            interactive={isMyTurn}
-            lastShot={lastShotOnEnemy}
-            onCellClick={(coord) => {
-              if (isMyTurn) {
-                onFireShot(coord.row, coord.col);
-              }
-            }}
-          />
-          <FleetStatusBar items={opponent.enemyFleetSummary ?? opponent.ships} />
-        </div>
-      </div>
-
-      {/* Reactions bar */}
-      <div className="flex items-center justify-between flex-wrap gap-3 bg-white rounded-2xl border border-slate-200 px-4 py-2.5 shadow-sm">
-        <div className="flex items-center gap-1.5">
-          {REACTION_EMOJIS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => onSendReaction(emoji)}
-              className="w-9 h-9 rounded-xl hover:bg-slate-100 text-lg flex items-center justify-center transition-transform active:scale-90"
+      <div className="naval-match-layout">
+        <section className="naval-chart-card" aria-label={ownView ? homeLabel : targetLabel}>
+          <header className="naval-chart-header naval-chart-switcher">
+            <div
+              className="naval-view-options"
+              role="group"
+              aria-label={pick({
+                en: 'Displayed chart',
+                vi: 'Hải đồ hiển thị',
+                ko: '표시 해도',
+                zh: '显示海图',
+              })}
             >
-              {emoji}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-2 min-h-[28px]">
-          {reactions.slice(-4).map((r) => (
-            <span key={r.id} className="text-xl bs-reaction-float">
-              {r.emoji}
+              <button type="button" aria-pressed={!ownView} onClick={() => setView('enemy')}>
+                <Crosshair size={15} aria-hidden />
+                {targetLabel}
+              </button>
+              <button type="button" aria-pressed={ownView} onClick={() => setView('own')}>
+                <Ship size={15} aria-hidden />
+                {homeLabel}
+              </button>
+            </div>
+            <span className="naval-chart-dims">
+              {gameState.gridSize} × {gameState.gridSize}
             </span>
-          ))}
-        </div>
+          </header>
+          <div className={`naval-chart-stage ${spatial ? '' : 'naval-chart-stage--flat'}`}>
+            {spatial ? (
+              <OceanTable {...chartProps} onUnavailable={onUnavailable} />
+            ) : (
+              <BattleshipBoard2D {...chartProps} />
+            )}
+          </div>
+          <div className="naval-chart-foot">
+            <span className="naval-shot-report" role="status">
+              <Radio size={16} aria-hidden />
+              {lastShot ? (
+                <>
+                  <strong>
+                    {String.fromCharCode(65 + lastShot.col)}
+                    {lastShot.row + 1}
+                  </strong>
+                  {outcome}
+                  {lastShot.sunkShipId ? ` · ${shipName(lastShot.sunkShipId)}` : ''}
+                  <span>·</span>
+                  {lastShot.shooterId === me.id
+                    ? pick({ en: 'Your shot', vi: 'Phát bắn của bạn', ko: '내 사격', zh: '我方射击' })
+                    : opponent.name}
+                </>
+              ) : (
+                pick({
+                  en: 'Waiting for the first shot',
+                  vi: 'Đang chờ phát bắn đầu tiên',
+                  ko: '첫 사격 대기 중',
+                  zh: '等待首次射击',
+                })
+              )}
+            </span>
+            <span className="naval-turn-count">
+              {pick({
+                en: `Turn ${gameState.turnNumber}`,
+                vi: `Lượt ${gameState.turnNumber}`,
+                ko: `${gameState.turnNumber}턴`,
+                zh: `第 ${gameState.turnNumber} 回合`,
+              })}
+            </span>
+          </div>
+        </section>
+
+        <aside className="naval-rail">
+          <section className="naval-panel">
+            <header className="naval-panel-head">
+              <h3>
+                {pick({ en: 'Fleet status', vi: 'Tình trạng hạm đội', ko: '함대 상태', zh: '舰队状态' })}
+              </h3>
+              <span className="naval-count">
+                {activeFleet.filter((s) => !s.isSunk).length} / {activeFleet.length}
+              </span>
+            </header>
+            <div className="naval-crew-row">
+              <span>
+                {ownView
+                  ? pick({ en: 'Your command', vi: 'Chỉ huy của bạn', ko: '내 지휘부', zh: '我方指挥' })
+                  : pick({ en: 'Opponent', vi: 'Đối thủ', ko: '상대', zh: '对手' })}
+              </span>
+              {ownView ? (
+                <CrewBadge crew={crew} name={me.name} />
+              ) : opponentCrew ? (
+                <CrewBadge crew={opponentCrew} name={opponent.name} />
+              ) : (
+                <strong>{opponent.name}</strong>
+              )}
+            </div>
+            <FleetStatusBar items={activeFleet} />
+            {opponentRoomPlayer && !opponentRoomPlayer.isOnline && (
+              <p className="naval-link-status" role="status">
+                <WifiOff size={14} aria-hidden />
+                {pick({
+                  en: 'Opponent disconnected',
+                  vi: 'Đối thủ mất kết nối',
+                  ko: '상대 연결 끊김',
+                  zh: '对手已断线',
+                })}
+              </p>
+            )}
+          </section>
+
+          <section className="naval-panel naval-reactions">
+            <header className="naval-panel-head">
+              <h3>{pick({ en: 'Send a signal', vi: 'Gửi tín hiệu', ko: '신호 보내기', zh: '发送信号' })}</h3>
+              <Radio size={16} aria-hidden />
+            </header>
+            <div className="naval-emoji-actions">
+              {signals.map(([emoji, name]) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  title={pick(name)}
+                  aria-label={pick(name)}
+                  onClick={() => void onSendReaction(emoji)}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+            <div className="naval-incoming-signals" aria-live="polite">
+              {reactions.slice(-3).map((r) => (
+                <span key={r.id}>
+                  {r.playerId === me.id ? me.name : opponent.name} {r.emoji}
+                </span>
+              ))}
+            </div>
+          </section>
+        </aside>
       </div>
-    </div>
+    </main>
   );
 };

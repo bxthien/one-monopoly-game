@@ -1,3 +1,5 @@
+export type CrewId = 'kitt' | 'brine';
+
 export const DEFAULT_GRID_SIZE = 10;
 export const MIN_GRID_SIZE = 8;
 export const MAX_GRID_SIZE = 15;

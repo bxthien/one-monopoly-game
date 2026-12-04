@@ -50,7 +50,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     id: 'battleship',
     path: GAME_ROUTE_PATHS.battleship,
     icon: 'battleship',
-    badge: '1v1 • 10×10 • 3D/2D',
+    badge: '1v1 • 3D/2D',
     title: {
       en: 'ONE Battleship',
       vi: 'ONE Battleship',

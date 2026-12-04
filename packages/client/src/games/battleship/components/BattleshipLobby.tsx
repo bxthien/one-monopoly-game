@@ -1,22 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { Bot, Check, Copy, Play, Ship, Users, Wifi } from 'lucide-react';
-import type { BattleshipSettings } from '@one-games/battleship-shared';
+import { ArrowRight, Check, Copy, Grid2X2, Ship, UsersRound } from 'lucide-react';
+import type { BattleshipSettings, CrewId } from '@one-games/battleship-shared';
 import type { BattleshipRoomView } from '../hooks/useBattleshipSocket.js';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 
+import { CrewBadge, CrewPicker } from './CrewBadge.js';
+
 interface BattleshipLobbyProps {
+  crew: CrewId;
+  chooseCrew: (id: CrewId) => void;
   isConnected: boolean;
   initialRoomCode: string;
   room: BattleshipRoomView | null;
   myPlayerId: string | null;
-  onCreateRoom: (playerName: string, settings?: Partial<BattleshipSettings>) => Promise<any>;
+  onCreateRoom: (playerName: string, settings?: Partial<BattleshipSettings>) => Promise<unknown>;
   onPlayVsBot: (
     playerName: string,
     difficulty: 'cadet' | 'captain',
     settings?: Partial<BattleshipSettings>
-  ) => Promise<any>;
-  onJoinRoom: (roomId: string, playerName: string) => Promise<any>;
+  ) => Promise<unknown>;
+  onJoinRoom: (roomId: string, playerName: string) => Promise<unknown>;
   onUpdateSettings: (settings: Partial<BattleshipSettings>) => Promise<void>;
   onAddBot: (difficulty: 'cadet' | 'captain') => Promise<void>;
   onRemoveBot: () => Promise<void>;
@@ -27,6 +31,8 @@ interface BattleshipLobbyProps {
 export const BattleshipLobby: React.FC<BattleshipLobbyProps> = ({
   isConnected,
   initialRoomCode,
+  crew,
+  chooseCrew,
   room,
   myPlayerId,
   onCreateRoom,
@@ -39,6 +45,7 @@ export const BattleshipLobby: React.FC<BattleshipLobbyProps> = ({
   onLeaveRoom,
 }) => {
   const { pick } = useBattleshipText();
+  const [mode, setMode] = useState<'solo' | 'host' | 'join'>(initialRoomCode ? 'join' : 'solo');
   const [playerName, setPlayerName] = useState('Captain ONE');
   const [roomCodeInput, setRoomCodeInput] = useState(initialRoomCode);
   const [botDifficulty, setBotDifficulty] = useState<'cadet' | 'captain'>('captain');
@@ -77,319 +84,339 @@ export const BattleshipLobby: React.FC<BattleshipLobbyProps> = ({
     };
   }, [room?.id]);
 
+  const nameLabel = pick({
+    en: 'Captain name',
+    vi: 'Tên thuyền trưởng',
+    ko: '함장 이름',
+    zh: '舰长名称',
+  });
+  const deploy = pick({
+    en: 'Deploy fleet',
+    vi: 'Triển khai đội tàu',
+    ko: '함대 배치',
+    zh: '部署舰队',
+  });
+  const hostLabel = pick({ en: 'Host room', vi: 'Tạo phòng', ko: '방 만들기', zh: '创建房间' });
+  const joinLabel = pick({ en: 'Join room', vi: 'Vào phòng', ko: '참가하기', zh: '加入房间' });
+  const roomCode = pick({ en: 'Room code', vi: 'Mã phòng', ko: '방 코드', zh: '房间码' });
+
   if (!room) {
+    const modes = [
+      { id: 'solo', text: pick({ en: 'Solo', vi: 'Chơi đơn', ko: '혼자 하기', zh: '单人' }) },
+      { id: 'host', text: hostLabel },
+      { id: 'join', text: joinLabel },
+    ] as const;
+    const launch = async (event: React.FormEvent) => {
+      event.preventDefault();
+      if (busy || !isConnected) return;
+      setBusy(true);
+      try {
+        if (mode === 'solo') await onPlayVsBot(playerName, botDifficulty);
+        else if (mode === 'host') await onCreateRoom(playerName);
+        else await onJoinRoom(roomCodeInput.trim(), playerName);
+      } finally {
+        setBusy(false);
+      }
+    };
     return (
-      <div className="max-w-4xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#E1007A]/10 text-[#E1007A] flex items-center justify-center">
-              <Ship size={22} />
-            </div>
-            <div>
-              <h2 className="text-lg font-black text-slate-900">
-                {pick({
-                  en: 'Create Match or Solo vs Bot',
-                  vi: 'Tạo phòng hoặc Đấu Bot',
-                  ko: '방 만들기 / AI 대전',
-                  zh: '创建房间或人机对战',
-                })}
-              </h2>
-              <p className="text-xs text-slate-500">
-                {isConnected
-                  ? pick({ en: 'Server connected', vi: 'Đã kết nối máy chủ', ko: '서버 연결됨', zh: '服务器已连接' })
-                  : pick({ en: 'Connecting...', vi: 'Đang kết nối...', ko: '연결 중...', zh: '连接中...' })}
-              </p>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-slate-600 mb-1.5">
-              {pick({ en: 'Captain Name', vi: 'Tên thuyền trưởng', ko: '선장 이름', zh: '船长名称' })}
-            </label>
-            <input
-              type="text"
-              maxLength={24}
-              value={playerName}
-              onChange={(e) => setPlayerName(e.target.value)}
-              data-testid="bs-player-name"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:border-[#E1007A]"
-            />
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-              <span className="flex items-center gap-1.5">
-                <Bot size={15} className="text-[#E1007A]" />
-                {pick({ en: 'Bot Difficulty', vi: 'Độ khó Bot', ko: 'AI 난이도', zh: 'AI 难度' })}
-              </span>
-              <div className="inline-flex rounded-lg bg-white border border-slate-200 p-0.5">
-                {(['cadet', 'captain'] as const).map((lvl) => (
-                  <button
-                    key={lvl}
-                    type="button"
-                    onClick={() => setBotDifficulty(lvl)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-bold capitalize transition-colors ${
-                      botDifficulty === lvl
-                        ? 'bg-[#E1007A] text-white'
-                        : 'text-slate-600 hover:bg-slate-100'
-                    }`}
-                  >
-                    {lvl}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={!isConnected || busy}
-              data-testid="bs-play-bot-btn"
-              onClick={async () => {
-                setBusy(true);
-                await onPlayVsBot(playerName, botDifficulty);
-                setBusy(false);
-              }}
-              className="w-full py-2.5 rounded-xl bg-[#E1007A] hover:bg-[#c5006b] disabled:opacity-50 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm transition-colors"
-            >
-              <Play size={16} />
-              {pick({ en: 'Play vs Bot Now', vi: 'Đấu ngay với Bot', ko: 'AI와 바로 대결', zh: '立即与 AI 对战' })}
-            </button>
-          </div>
-
-          <button
-            type="button"
-            disabled={!isConnected || busy}
-            data-testid="bs-create-room-btn"
-            onClick={async () => {
-              setBusy(true);
-              await onCreateRoom(playerName);
-              setBusy(false);
-            }}
-            className="w-full py-2.5 rounded-xl border-2 border-[#E1007A] text-[#E1007A] hover:bg-[#E1007A]/5 disabled:opacity-50 font-extrabold text-sm flex items-center justify-center gap-2 transition-colors"
-          >
-            <Users size={16} />
-            {pick({ en: 'Create 1v1 PvP Room', vi: 'Tạo phòng PvP 2 người', ko: '1v1 PvP 방 만들기', zh: '创建双人 PvP 房间' })}
-          </button>
-        </div>
-
-        <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-5">
-          <div className="space-y-4">
-            <h2 className="text-lg font-black text-slate-900">
-              {pick({ en: 'Join with Room Code', vi: 'Vào phòng bằng mã', ko: '방 코드로 참가', zh: '通过房间码加入' })}
-            </h2>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1.5">
-                {pick({ en: '6-Character Room Code', vi: 'Mã phòng 6 ký tự', ko: '6자리 방 코드', zh: '6位房间码' })}
-              </label>
-              <input
-                type="text"
-                maxLength={8}
-                placeholder="ABC123"
-                value={roomCodeInput}
-                onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
-                data-testid="bs-join-code-input"
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-mono font-bold tracking-widest uppercase focus:outline-none focus:border-[#E1007A]"
-              />
-            </div>
-            <button
-              type="button"
-              disabled={!isConnected || busy || !roomCodeInput.trim()}
-              data-testid="bs-join-room-btn"
-              onClick={async () => {
-                setBusy(true);
-                await onJoinRoom(roomCodeInput.trim(), playerName);
-                setBusy(false);
-              }}
-              className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-extrabold text-sm transition-colors"
-            >
-              {pick({ en: 'Join Room', vi: 'Vào phòng', ko: '입장하기', zh: '加入房间' })}
-            </button>
-          </div>
-
-          <div className="rounded-xl bg-cyan-50/70 border border-cyan-200/80 p-4 text-xs text-cyan-950 space-y-1.5">
-            <p className="font-extrabold">
-              {pick({ en: 'ONE Fleet Rules (10×10)', vi: 'Luật Hải Chiến ONE (10×10)', ko: 'ONE 함대 규칙 (10×10)', zh: 'ONE 舰队规则 (10×10)' })}
-            </p>
-            <p className="text-cyan-900/80 leading-relaxed">
+      <main className="dock-home">
+        <section className="dock-hero">
+          <div className="dock-intro">
+            <h1>{pick({ en: 'Battleship', vi: 'Hải chiến', ko: '배틀쉽', zh: '战舰' })}</h1>
+            <p>
               {pick({
-                en: 'Deploy 5 ONE vessels (sizes 5, 4, 3, 3, 2). Sink all 17 enemy hull cells before your fleet goes down.',
-                vi: 'Bố trí 5 tàu ONE (cỡ 5, 4, 3, 3, 2). Đánh chìm toàn bộ 17 ô tàu địch trước khi hạm đội của bạn bị tiêu diệt.',
-                ko: '5척의 ONE 선박(5, 4, 3, 3, 2)을 배치하고 상대 함대 17칸을 먼저 격침하세요.',
-                zh: '部署 5 艘 ONE 船只（长度 5, 4, 3, 3, 2），率先击沉敌方全部 17 格舰体即可获胜。',
+                en: 'Hide your fleet. Read the water. Find every rival ship before they find yours.',
+                vi: 'Giấu hạm đội, quan sát hải đồ và tìm hết tàu đối thủ trước khi họ tìm ra bạn.',
+                ko: '함대를 숨기고 바다를 살펴보세요. 상대보다 먼저 모든 적함을 찾아내세요.',
+                zh: '隐藏舰队，观察海图，抢先找出对手的每一艘船。',
               })}
             </p>
+            <div className="dock-facts">
+              <span>
+                <Grid2X2 />
+                10 × 10
+              </span>
+              <span>
+                <Ship />
+                {pick({ en: '5 ships', vi: '5 tàu', ko: '함선 5척', zh: '5 艘船' })}
+              </span>
+              <span>
+                <UsersRound />1 vs 1
+              </span>
+            </div>
           </div>
+        </section>
+        <div className="dock-launch-grid">
+          <section className="dock-card dock-setup">
+            <div className="dock-section-heading">
+              <h2>
+                {pick({
+                  en: 'Set up match',
+                  vi: 'Thiết lập trận đấu',
+                  ko: '대전 설정',
+                  zh: '设置对局',
+                })}
+              </h2>
+              <span role="status" className="dock-online" data-online={isConnected}>
+                {isConnected
+                  ? pick({ en: 'Online', vi: 'Trực tuyến', ko: '온라인', zh: '在线' })
+                  : pick({ en: 'Connecting', vi: 'Đang kết nối', ko: '연결 중', zh: '连接中' })}
+              </span>
+            </div>
+            <div
+              className="dock-modes"
+              role="group"
+              aria-label={pick({
+                en: 'Match mode',
+                vi: 'Chế độ đấu',
+                ko: '대전 모드',
+                zh: '对局模式',
+              })}
+            >
+              {modes.map((m) => (
+                <button
+                  type="button"
+                  key={m.id}
+                  aria-pressed={mode === m.id}
+                  onClick={() => setMode(m.id)}
+                >
+                  {m.text}
+                </button>
+              ))}
+            </div>
+            <form onSubmit={launch}>
+              <div className="dock-fields">
+                <label>
+                  {nameLabel}
+                  <input
+                    data-testid="bs-player-name"
+                    maxLength={24}
+                    value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                    placeholder={nameLabel}
+                  />
+                </label>
+                {mode === 'solo' && (
+                  <label>
+                    {pick({
+                      en: 'Bot difficulty',
+                      vi: 'Độ khó của bot',
+                      ko: '봇 난이도',
+                      zh: '电脑难度',
+                    })}
+                    <select
+                      value={botDifficulty}
+                      onChange={(e) =>
+                        setBotDifficulty(e.target.value === 'cadet' ? 'cadet' : 'captain')
+                      }
+                    >
+                      <option value="cadet">
+                        {pick({ en: 'Cadet', vi: 'Học viên', ko: '사관후보생', zh: '学员' })}
+                      </option>
+                      <option value="captain">
+                        {pick({ en: 'Captain', vi: 'Thuyền trưởng', ko: '함장', zh: '舰长' })}
+                      </option>
+                    </select>
+                  </label>
+                )}
+                {mode === 'join' && (
+                  <label>
+                    {roomCode}
+                    <input
+                      data-testid="bs-join-code-input"
+                      maxLength={8}
+                      placeholder="ABC123"
+                      value={roomCodeInput}
+                      onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
+                    />
+                  </label>
+                )}
+              </div>
+              <button
+                type="submit"
+                className="dock-action"
+                disabled={!isConnected || busy || (mode === 'join' && !roomCodeInput.trim())}
+                data-testid={
+                  mode === 'solo'
+                    ? 'bs-play-bot-btn'
+                    : mode === 'host'
+                      ? 'bs-create-room-btn'
+                      : 'bs-join-room-btn'
+                }
+              >
+                {mode === 'solo' ? deploy : mode === 'host' ? hostLabel : joinLabel}
+                <ArrowRight size={18} />
+              </button>
+            </form>
+          </section>
+          <CrewPicker value={crew} choose={chooseCrew} />
         </div>
-      </div>
+      </main>
     );
   }
 
   const isHost = room.hostId === myPlayerId;
-  const hasBot = room.players.some((p) => p.isBot);
   const inviteUrl = `${lanBaseUrl || window.location.origin}/battleship?room=${encodeURIComponent(room.id)}`;
-
-  const handleCopyInvite = async () => {
+  const copyInvite = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      window.prompt('Invite link:', inviteUrl);
+      window.prompt(
+        pick({ en: 'Invite link', vi: 'Liên kết mời', ko: '초대 링크', zh: '邀请链接' }),
+        inviteUrl
+      );
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-      <div className="md:col-span-2 rounded-2xl bg-white border border-slate-200 p-6 shadow-sm space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              {pick({ en: 'Room Code', vi: 'Mã phòng', ko: '방 코드', zh: '房间号' })}
-            </span>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span data-testid="bs-room-code" className="text-2xl font-mono font-black tracking-widest text-[#E1007A]">
-                {room.id}
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyInvite}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700"
-              >
-                {copiedLink ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
-                {copiedLink
-                  ? pick({ en: 'Copied', vi: 'Đã chép', ko: '복사됨', zh: '已复制' })
-                  : pick({ en: 'Invite Link', vi: 'Link mời', ko: '초대 링크', zh: '邀请链接' })}
-              </button>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onLeaveRoom}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
-          >
-            {pick({ en: 'Leave Room', vi: 'Rời phòng', ko: '방 나가기', zh: '离开房间' })}
-          </button>
+    <main className="dock-home dock-room">
+      <div className="dock-room-title">
+        <div>
+          <small>{roomCode}</small>
+          <h1 data-testid="bs-room-code">{room.id}</h1>
         </div>
-
-        {/* Players */}
-        <div className="space-y-2.5">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-            {pick({ en: 'Captains (2)', vi: 'Người chơi (2)', ko: '플레이어 (2)', zh: '玩家 (2)' })}
-          </h3>
-          {[0, 1].map((idx) => {
-            const p = room.players[idx];
-            if (!p) {
+        <button type="button" className="dock-quiet" onClick={onLeaveRoom}>
+          {pick({ en: 'Leave room', vi: 'Rời phòng', ko: '방 나가기', zh: '离开房间' })}
+        </button>
+      </div>
+      <div className="dock-launch-grid">
+        <section className="dock-card dock-wait">
+          <div className="dock-section-heading">
+            <h2>{pick({ en: 'Captains', vi: 'Thuyền trưởng', ko: '함장', zh: '舰长' })}</h2>
+            <small>{room.players.length} / 2</small>
+          </div>
+          {[0, 1].map((slot) => {
+            const p = room.players[slot];
+            if (!p)
               return (
-                <div
-                  key={idx}
-                  className="rounded-xl border border-dashed border-slate-300 px-4 py-3 flex items-center justify-between text-xs text-slate-500"
-                >
-                  <span>{pick({ en: 'Waiting for opponent...', vi: 'Đang chờ đối thủ vào phòng...', ko: '상대방 대기 중...', zh: '等待对手加入...' })}</span>
-                  {isHost && !hasBot && (
+                <div className="dock-berth" key={slot}>
+                  <span>
+                    {pick({
+                      en: 'Waiting for opponent…',
+                      vi: 'Đang chờ đối thủ…',
+                      ko: '상대 대기 중…',
+                      zh: '等待对手…',
+                    })}
+                  </span>
+                  {isHost && (
                     <button
                       type="button"
+                      className="dock-quiet"
                       onClick={() => onAddBot(botDifficulty)}
-                      className="px-2.5 py-1 rounded-lg bg-[#E1007A]/10 text-[#E1007A] font-bold hover:bg-[#E1007A]/20"
                     >
-                      + {pick({ en: 'Add Bot', vi: 'Thêm Bot', ko: '봇 추가', zh: '添加 AI' })}
+                      {pick({ en: 'Add bot', vi: 'Thêm bot', ko: '봇 추가', zh: '添加电脑' })}
                     </button>
                   )}
                 </div>
               );
-            }
             return (
-              <div
-                key={p.id}
-                className="rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 flex items-center justify-between"
-              >
-                <div className="flex items-center gap-2.5">
-                  <Wifi size={14} className={p.isOnline ? 'text-emerald-500' : 'text-slate-300'} />
-                  <span className="font-bold text-sm text-slate-900">{p.name}</span>
-                  {p.id === room.hostId && (
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-pink-100 text-[#E1007A]">
-                      HOST
-                    </span>
-                  )}
-                  {p.id === myPlayerId && (
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-700">
-                      {pick({ en: 'YOU', vi: 'BẠN', ko: '나', zh: '你' })}
-                    </span>
+              <div key={p.id} className="dock-berth">
+                <CrewBadge crew={p.crew ?? (slot ? 'brine' : 'kitt')} name={p.name} />
+                <div className="dock-slot-meta">
+                  <span className="dock-online" data-online={p.isOnline}>
+                    {p.id === room.hostId
+                      ? pick({ en: 'Host', vi: 'Chủ phòng', ko: '방장', zh: '房主' })
+                      : p.isBot
+                        ? 'AI'
+                        : pick({ en: 'Guest', vi: 'Khách', ko: '게스트', zh: '客人' })}
+                  </span>
+                  {isHost && p.isBot && (
+                    <button type="button" className="dock-quiet" onClick={onRemoveBot}>
+                      {pick({ en: 'Remove', vi: 'Gỡ bot', ko: '제거', zh: '移除' })}
+                    </button>
                   )}
                 </div>
-                {isHost && p.isBot && (
-                  <button
-                    type="button"
-                    onClick={onRemoveBot}
-                    className="text-xs font-bold text-rose-600 hover:underline"
-                  >
-                    {pick({ en: 'Remove', vi: 'Gỡ Bot', ko: '제거', zh: '移除' })}
-                  </button>
-                )}
               </div>
             );
           })}
-        </div>
-
-        {/* Settings */}
-        <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-          <label className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
-            <span className="font-bold text-slate-700">
-              {pick({ en: 'Bonus turn on hit', vi: 'Bắn trúng được bắn tiếp', ko: '명중 시 추가 턴', zh: '命中继续开火' })}
-            </span>
-            <input
-              type="checkbox"
-              disabled={!isHost}
-              checked={room.settings.bonusTurnOnHit}
-              onChange={(e) => onUpdateSettings({ bonusTurnOnHit: e.target.checked })}
-              className="accent-[#E1007A] w-4 h-4"
-            />
-          </label>
-          <label className="flex items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2.5">
-            <span className="font-bold text-slate-700">
-              {pick({ en: 'Turn timer', vi: 'Thời gian lượt', ko: '턴 제한 시간', zh: '回合限时' })}
-            </span>
-            <select
-              disabled={!isHost}
-              value={room.settings.turnTimeSeconds}
-              onChange={(e) =>
-                onUpdateSettings({
-                  turnTimeSeconds: Number(e.target.value) as BattleshipSettings['turnTimeSeconds'],
-                })
-              }
-              className="font-bold text-slate-800 bg-transparent focus:outline-none"
+          <div className="dock-rules">
+            <label>
+              {pick({
+                en: 'Bonus turn on hit',
+                vi: 'Bắn tiếp khi trúng',
+                ko: '명중 시 추가 턴',
+                zh: '命中追加回合',
+              })}
+              <input
+                type="checkbox"
+                disabled={!isHost}
+                checked={room.settings.bonusTurnOnHit}
+                onChange={(e) => onUpdateSettings({ bonusTurnOnHit: e.target.checked })}
+              />
+            </label>
+            <label>
+              {pick({ en: 'Turn timer', vi: 'Thời gian lượt', ko: '턴 제한 시간', zh: '回合计时' })}
+              <select
+                value={room.settings.turnTimeSeconds}
+                disabled={!isHost}
+                onChange={(e) =>
+                  onUpdateSettings({
+                    turnTimeSeconds: Number(
+                      e.target.value
+                    ) as BattleshipSettings['turnTimeSeconds'],
+                  })
+                }
+              >
+                <option value={0}>{pick({ en: 'Off', vi: 'Tắt', ko: '없음', zh: '关闭' })}</option>
+                {[20, 30, 45].map((n) => (
+                  <option key={n} value={n}>
+                    {n}s
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {isHost && (
+            <button
+              type="button"
+              className="dock-action"
+              disabled={room.players.length < 2}
+              data-testid="bs-start-game-btn"
+              onClick={onStartGame}
             >
-              <option value={0}>{pick({ en: 'Off', vi: 'Tắt', ko: '없음', zh: '关闭' })}</option>
-              <option value={20}>20s</option>
-              <option value={30}>30s</option>
-              <option value={45}>45s</option>
-            </select>
-          </label>
-        </div>
-
-        {isHost && (
-          <button
-            type="button"
-            disabled={room.players.length < 2}
-            data-testid="bs-start-game-btn"
-            onClick={onStartGame}
-            className="w-full py-3 rounded-xl bg-[#E1007A] hover:bg-[#c5006b] disabled:opacity-40 text-white font-black text-sm shadow-sm transition-colors"
-          >
-            {pick({ en: 'Start Fleet Deployment', vi: 'Bắt đầu xếp đội tàu', ko: '함대 배치 시작', zh: '开始部署舰队' })}
+              {deploy}
+              <ArrowRight size={18} />
+            </button>
+          )}
+        </section>
+        <section className="dock-card dock-invite">
+          <div className="dock-section-heading">
+            <h2>
+              {pick({
+                en: 'Invite a captain',
+                vi: 'Mời thuyền trưởng',
+                ko: '함장 초대',
+                zh: '邀请舰长',
+              })}
+            </h2>
+          </div>
+          {qrDataUrl && (
+            <img
+              alt={pick({
+                en: 'Room invitation QR code',
+                vi: 'Mã QR mời vào phòng',
+                ko: '방 초대 QR 코드',
+                zh: '房间邀请二维码',
+              })}
+              src={qrDataUrl}
+            />
+          )}
+          <span>{inviteUrl}</span>
+          <button type="button" className="dock-quiet" onClick={copyInvite}>
+            {copiedLink ? <Check size={15} /> : <Copy size={15} />}
+            {copiedLink
+              ? pick({ en: 'Copied', vi: 'Đã sao chép', ko: '복사됨', zh: '已复制' })
+              : pick({
+                  en: 'Copy invite link',
+                  vi: 'Sao chép liên kết mời',
+                  ko: '초대 링크 복사',
+                  zh: '复制邀请链接',
+                })}
           </button>
-        )}
+        </section>
       </div>
-
-      {/* QR Invite card */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-6 shadow-sm flex flex-col items-center justify-center text-center gap-3">
-        <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-          {pick({ en: 'Scan to Join (LAN)', vi: 'Quét QR để vào phòng', ko: 'QR 스캔 입장', zh: '扫码加入房间' })}
-        </span>
-        {qrDataUrl ? (
-          <img src={qrDataUrl} alt="Room QR" className="w-36 h-36 rounded-xl border border-slate-100" />
-        ) : (
-          <div className="w-36 h-36 rounded-xl bg-slate-100 animate-pulse" />
-        )}
-        <p className="text-[11px] text-slate-500 break-all">{inviteUrl}</p>
-      </div>
-    </div>
+    </main>
   );
 };
