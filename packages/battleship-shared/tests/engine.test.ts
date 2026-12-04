@@ -102,6 +102,27 @@ test('the bot cycles through every live shot style using its existing shot count
   assert.equal(botShotStyle(cycle.length), cycle[0]);
 });
 
+test('Random draws one concrete cosmetic effect for each accepted shot', () => {
+  const battle = setupBattleState(true);
+  const shot = { type: 'FIRE_SHOT', playerId: 'p1', row: 5, col: 0 } as const;
+  for (const [index, expected] of SHOT_STYLES.entries()) {
+    let calls = 0;
+    const rng = () => {
+      calls++;
+      return (index + .5) / SHOT_STYLES.length;
+    };
+    const fired = dispatch(battle, { ...shot, shotStyle: 'random' }, rng);
+    if (!fired.ok) throw new Error(fired.error);
+    assert.equal(fired.events.find(event => event.type === 'SHOT_FIRED')?.shotStyle, expected);
+    assert.equal(calls, 1);
+
+    // Replaying the resolved effect exactly reproduces the authoritative dispatch.
+    assert.deepEqual(dispatch(battle, { ...shot, shotStyle: expected }, rng), fired);
+    assert.equal(dispatch(fired.state, { ...shot, shotStyle: 'random' }, rng).ok, false);
+    assert.equal(calls, 1, 'neither concrete replays nor rejected repeats should draw');
+  }
+});
+
 test('a cosmetic shot style changes only the live event', () => {
   const battle = setupBattleState(true);
   const action = { type: 'FIRE_SHOT', playerId: 'p1', row: 5, col: 0 } as const;

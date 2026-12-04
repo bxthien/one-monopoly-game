@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
-import { getShipCells } from '@one-games/battleship-shared';
+import { getShipCells, type ShipId } from '@one-games/battleship-shared';
 import type { BattleshipBoardProps } from './BattleshipBoardProps.js';
 import { ShipSvg } from './ShipSvg.js';
+import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 import { ChartStrike2D } from './ChartStrike2D.js';
 import { usePendingImpact } from './usePendingImpact.js';
 import { chartBeforeImpact, resolveChartStrike } from './shotPresentation.js';
@@ -12,6 +13,7 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
   gridSize,
   mode,
   ships,
+  shipNames,
   shots,
   interactive,
   previewCells = [],
@@ -20,6 +22,12 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
   onCellClick,
   onCellHover,
 }) => {
+  const { pick, shipName } = useBattleshipText(shipNames);
+  const outcomes = {
+    hit: pick({ en: 'Hit', vi: 'Trúng', ko: '명중', zh: '命中' }),
+    miss: pick({ en: 'Miss', vi: 'Trượt', ko: '빗나감', zh: '未命中' }),
+    sunk: pick({ en: 'Sunk', vi: 'Đã chìm', ko: '격침', zh: '击沉' }),
+  };
   const strike = useMemo(() => resolveChartStrike(incomingStrike, ships), [incomingStrike, ships]);
   const pending = usePendingImpact(strike);
   const chart = chartBeforeImpact({ ships, shots, lastShot, mode }, strike, pending);
@@ -33,7 +41,7 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
     previewMap.set(`${p.row},${p.col}`, p.valid);
   }
 
-  const shipCellMap = new Map<string, { shipId: string; isSunk: boolean }>();
+  const shipCellMap = new Map<string, { shipId: ShipId; isSunk: boolean }>();
   for (const ship of chart.ships) {
     for (const c of getShipCells(ship.origin, ship.length, ship.orientation)) {
       shipCellMap.set(`${c.row},${c.col}`, { shipId: ship.id, isSunk: ship.isSunk });
@@ -100,7 +108,7 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
                 }}
               >
                 <ShipSvg
-                  shipId={ship.id}
+                  name={shipName(ship.id)}
                   length={ship.length}
                   orientation={ship.orientation}
                   isSunk={ship.isSunk}
@@ -142,7 +150,7 @@ export const BattleshipBoard2D: React.FC<BattleshipBoardProps> = ({
                       : 'bg-rose-500/45 ring-1 ring-inset ring-rose-600'
                     : ''
                 } ${isLast ? 'ring-2 ring-inset ring-amber-400' : ''}`}
-                aria-label={`${COL_LABELS[col] ?? col + 1}${row + 1}`}
+                aria-label={[`${COL_LABELS[col] ?? col + 1}${row + 1}`, shipCell && shipName(shipCell.shipId), shot && outcomes[shot.outcome]].filter(Boolean).join(', ')}
               >
                 {shot?.outcome === 'miss' && (
                   <span className="w-2.5 h-2.5 rounded-full bg-cyan-600/50 ring-2 ring-white/80 bs-hit-pop z-20" />

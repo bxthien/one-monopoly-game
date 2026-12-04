@@ -1,4 +1,5 @@
-import { normalizeShotStyle } from './shotStyle.js';
+import { generateShipNames, type ShipNames } from './shipNames.js';
+import { resolveShotStyleChoice } from './shotStyle.js';
 import { getShipCells, validateFleetPlacement } from './placement.js';
 import {
   DEFAULT_GRID_SIZE,
@@ -28,7 +29,8 @@ export function createInitialState(
     { id: string; name: string; isBot: boolean },
   ],
   settings?: Partial<BattleshipSettings>,
-  startingPlayerIndex: 0 | 1 = 0
+  startingPlayerIndex: 0 | 1 = 0,
+  shipNames = generateShipNames()
 ): BattleshipState {
   const mergedSettings: BattleshipSettings = {
     ...DEFAULT_BATTLESHIP_SETTINGS,
@@ -42,11 +44,12 @@ export function createInitialState(
       : DEFAULT_GRID_SIZE;
   mergedSettings.gridSize = gridSize;
 
-  const makePlayer = (p: { id: string; name: string; isBot: boolean }): BattleshipPlayerState => ({
+  const makePlayer = (p: { id: string; name: string; isBot: boolean }, names: ShipNames): BattleshipPlayerState => ({
     id: p.id,
     name: p.name,
     isBot: p.isBot,
     isPlacementReady: false,
+    shipNames: { ...names },
     ships: [],
     incomingShots: [],
     stats: {
@@ -59,7 +62,7 @@ export function createInitialState(
     gridSize,
     phase: 'PLACEMENT',
     settings: mergedSettings,
-    players: [makePlayer(players[0]), makePlayer(players[1])],
+    players: [makePlayer(players[0], shipNames[0]), makePlayer(players[1], shipNames[1])],
     activePlayerIndex: startingPlayerIndex,
     turnNumber: 1,
     winnerId: null,
@@ -67,7 +70,11 @@ export function createInitialState(
   };
 }
 
-export function dispatch(state: BattleshipState, action: BattleshipAction): DispatchResult {
+export function dispatch(
+  state: BattleshipState,
+  action: BattleshipAction,
+  rng: () => number = Math.random
+): DispatchResult {
   if (state.phase === 'GAME_OVER') {
     return { ok: false, error: 'Game is already over' };
   }
@@ -76,7 +83,7 @@ export function dispatch(state: BattleshipState, action: BattleshipAction): Disp
     case 'PLACE_FLEET':
       return handlePlaceFleet(state, action);
     case 'FIRE_SHOT':
-      return handleFireShot(state, action);
+      return handleFireShot(state, action, rng);
     case 'SURRENDER':
       return handleSurrender(state, action.playerId);
     default:
@@ -133,7 +140,8 @@ function handlePlaceFleet(
 
 function handleFireShot(
   state: BattleshipState,
-  action: Extract<BattleshipAction, { type: 'FIRE_SHOT' }>
+  action: Extract<BattleshipAction, { type: 'FIRE_SHOT' }>,
+  rng: () => number
 ): DispatchResult {
   if (state.phase !== 'BATTLE') {
     return { ok: false, error: 'Cannot fire outside BATTLE phase' };
@@ -218,7 +226,7 @@ function handleFireShot(
   const events: BattleshipEvent[] = [
     {
       type: 'SHOT_FIRED',
-      shotStyle: normalizeShotStyle(action.shotStyle),
+      shotStyle: resolveShotStyleChoice(action.shotStyle, rng),
       shooterId: activePlayer.id,
       targetId: targetPlayer.id,
       row,

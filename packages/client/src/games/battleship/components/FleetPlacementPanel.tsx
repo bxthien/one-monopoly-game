@@ -9,6 +9,7 @@ import {
   type Orientation,
   type PlacedShip,
   type ShipId,
+  type ShipNames,
   type ShotRecord,
   type ShipPlacementInput,
 } from '@one-games/battleship-shared';
@@ -26,6 +27,7 @@ interface FleetPlacementPanelProps {
   spatial: boolean;
   crew: CrewId;
   playerName: string;
+  shipNames?: ShipNames;
   confirmedShips?: PlacedShip[];
   onUnavailable?: () => void;
   gridSize: number;
@@ -40,6 +42,7 @@ export const FleetPlacementPanel: React.FC<FleetPlacementPanelProps> = ({
   spatial,
   crew,
   playerName,
+  shipNames,
   confirmedShips,
   onUnavailable,
   isReady,
@@ -47,7 +50,7 @@ export const FleetPlacementPanel: React.FC<FleetPlacementPanelProps> = ({
   remainingSeconds,
   onConfirmFleet,
 }) => {
-  const { pick, shipName } = useBattleshipText();
+  const { pick, shipName } = useBattleshipText(shipNames);
   const [placed, setPlaced] = useState<PlacedShip[]>(() => generateRandomFleet(gridSize));
   const [selectedShipId, setSelectedShipId] = useState<ShipId | null>(null);
   const [orientation, setOrientation] = useState<Orientation>('H');
@@ -157,6 +160,7 @@ export const FleetPlacementPanel: React.FC<FleetPlacementPanelProps> = ({
   const canConfirm = validateFleetPlacement(placed, gridSize).valid;
   const locked = isReady || submitting;
   const chartProps = {
+    shipNames,
     gridSize,
     mode: 'placement' as const,
     ships: fleet,

@@ -242,7 +242,7 @@ function initializeTable(
     const mask = phase === 'flight' || phase === 'waiting';
     if (latestChart && (resyncChart || previousMask !== mask)) {
       const chart = chartBeforeImpact(latestChart, strike, mask);
-      updateFleet(chart.ships);
+      updateFleet(chart.ships, latestChart.shipNames);
       signals.update(chart.shots, chart.lastShot, latestChart.previewCells || [], chart.ships);
       previousMask = mask;
       resyncChart = false;
@@ -337,9 +337,9 @@ function initializeTable(
     request();
   }
   let fleetLayout = '';
-  function updateFleet(ships: PlacedShip[]) {
+  function updateFleet(ships: PlacedShip[], names: BattleshipBoardProps['shipNames']) {
     const layout = ships
-      .map((s) => [s.id, s.origin.row, s.origin.col, s.orientation, s.length, s.isSunk].join('/'))
+      .map((s) => [s.id, s.origin.row, s.origin.col, s.orientation, s.length, s.isSunk, names?.[s.id]].join('/'))
       .join(',');
     if (fleetLayout === layout) return;
     fleetLayout = layout;
@@ -348,7 +348,8 @@ function initializeTable(
     const seen = new Set<string>();
     for (const ship of ships) {
       seen.add(ship.id);
-      const shape = `${ship.length}:${ship.isSunk}`;
+      const name = names?.[ship.id];
+      const shape = `${ship.length}:${ship.isSunk}:${name ?? ''}`;
       const horizontal = ship.orientation === 'H';
       const response = createHullResponse(ship.length, horizontal, ship.isSunk);
       let entry = fleet.get(ship.id);
@@ -359,7 +360,7 @@ function initializeTable(
         }
         entry = {
           shape,
-          model: createFleetShip(ship.id, ship.length, ship.isSunk),
+          model: createFleetShip(ship.id, ship.length, ship.isSunk, name),
           response,
         };
         fleet.set(ship.id, entry);

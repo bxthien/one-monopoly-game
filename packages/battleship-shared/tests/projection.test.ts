@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import {
   createInitialState,
   dispatch,
+  FLEET_SPEC,
+  generateShipNames,
+  SHIP_IDS,
+  type BattleshipState,
   projectStateForPlayer,
   type ShipPlacementInput,
 } from '../src/index.js';
@@ -22,6 +26,32 @@ const FLEET_B: ShipPlacementInput[] = [
   { id: 'BUNKER_BARGE', origin: { row: 8, col: 0 }, orientation: 'H' },
   { id: 'PILOT_BOAT', origin: { row: 9, col: 0 }, orientation: 'H' },
 ];
+
+test('assigns ten distinct public names before either player places a ship', () => {
+  const initialRosters = generateShipNames([], () => 0);
+  const names = initialRosters.flatMap(Object.values);
+  assert.equal(new Set(names).size, 2 * SHIP_IDS.length);
+  assert.ok(names.every(name => typeof name === 'string' && name.length > 0 && name.length <= 16 && !/\bONE\b/i.test(name)));
+  assert.ok(FLEET_SPEC.every(spec => !/\bONE\b/i.test(spec.name)));
+  for (const roster of initialRosters) assert.deepEqual(Object.keys(roster).sort(), [...SHIP_IDS].sort());
+  const fresh = generateShipNames(initialRosters, () => 0).flatMap(Object.values);
+  assert.equal(new Set([...names, ...fresh]).size, 4 * SHIP_IDS.length);
+  assert.notDeepEqual(generateShipNames([], () => .99), initialRosters);
+
+  const state = createInitialState([
+    { id: 'p1', name: 'Alice', isBot: false }, { id: 'p2', name: 'Bob', isBot: false },
+  ], undefined, 0, initialRosters);
+  for (const viewer of ['p1', 'p2']) {
+    const projected = projectStateForPlayer(state, viewer);
+    assert.deepEqual(projected.players.map(player => player.shipNames), initialRosters);
+    assert.ok(projected.players.every(player => player.ships.length === 0));
+    projected.players[0].shipNames!.PILOT_BOAT = 'Renamed in this view';
+    assert.equal(state.players[0].shipNames?.PILOT_BOAT, initialRosters[0].PILOT_BOAT);
+  }
+  const legacy: BattleshipState = structuredClone(state);
+  for (const player of legacy.players) delete player.shipNames;
+  assert.ok(projectStateForPlayer(legacy, 'p1').players.every(player => player.shipNames === undefined));
+});
 
 test('hides un-sunk enemy ships during PLACEMENT and BATTLE while keeping enemyFleetSummary', () => {
   let state = createInitialState([

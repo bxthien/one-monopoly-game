@@ -1,11 +1,12 @@
 import React from 'react';
 import { ArrowLeftRight } from 'lucide-react';
-import type { PlacedShip, ShotRecord } from '@one-games/battleship-shared';
+import type { PlacedShip, ShipNames, ShotRecord } from '@one-games/battleship-shared';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 
 interface FleetOverviewProps {
   gridSize: number;
   ownFleet: boolean;
+  shipNames?: ShipNames;
   ships: readonly PlacedShip[];
   shots: readonly ShotRecord[];
   onSwap: () => void;
@@ -15,8 +16,8 @@ const CELL = 10;
 
 // This chart draws only the ship positions and shots in the player's projection.
 // Enemy fleet summaries describe ship types, never their positions.
-export function FleetOverview({ gridSize, ownFleet, ships, shots, onSwap }: FleetOverviewProps) {
-  const { pick } = useBattleshipText();
+export function FleetOverview({ gridSize, ownFleet, ships, shipNames, shots, onSwap }: FleetOverviewProps) {
+  const { pick, shipName } = useBattleshipText(shipNames);
   const size = gridSize * CELL;
   const title = ownFleet
     ? pick({ en: 'Your fleet', vi: 'Hạm đội của bạn', ko: '내 함대', zh: '我的舰队' })
@@ -72,6 +73,7 @@ export function FleetOverview({ gridSize, ownFleet, ships, shots, onSwap }: Flee
               transform={transform}
               className={ship.isSunk ? 'naval-overview-wreck' : 'naval-overview-hull'}
             >
+              <title>{shipName(ship.id)}</title>
               <path
                 d={`M1 2.8 L3 1.7 H${length - 7} Q${length - 3} 1.8 ${length - 1} 5 Q${length - 3} 8.2 ${length - 7} 8.3 H3 L1 7.2 Z`}
               />

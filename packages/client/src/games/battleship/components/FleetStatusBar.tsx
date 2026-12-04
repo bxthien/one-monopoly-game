@@ -1,13 +1,14 @@
 import React from 'react';
-import { FLEET_SPEC, type EnemyShipSummary, type PlacedShip } from '@one-games/battleship-shared';
+import { FLEET_SPEC, type EnemyShipSummary, type PlacedShip, type ShipNames } from '@one-games/battleship-shared';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 
 interface FleetStatusBarProps {
+  shipNames?: ShipNames;
   items: ReadonlyArray<Pick<PlacedShip | EnemyShipSummary, 'id' | 'length' | 'isSunk'>>;
 }
 
-export const FleetStatusBar: React.FC<FleetStatusBarProps> = ({ items }) => {
-  const { pick, shipName } = useBattleshipText();
+export const FleetStatusBar: React.FC<FleetStatusBarProps> = ({ items, shipNames }) => {
+  const { pick, shipName } = useBattleshipText(shipNames);
   return (
     <ul className="naval-status-list">
       {FLEET_SPEC.map((spec) => {

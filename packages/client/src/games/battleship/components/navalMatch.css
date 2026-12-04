@@ -361,15 +361,6 @@
   height: 100cqw;
   transform: translate(-50%, -50%) rotate(90deg) !important;
 }
-.naval-chart-stage--flat .bs-chart-grid svg [fill='#E1007A'] {
-  fill: #d4d5bf;
-}
-.naval-chart-stage--flat .bs-chart-grid svg [fill='#9D174D'] {
-  fill: #586d78;
-}
-.naval-chart-stage--flat .bs-chart-grid svg [fill='#F472B6'] {
-  fill: #e9ae82;
-}
 .naval-chart-foot {
   padding: 9px 15px;
   min-height: 44px;

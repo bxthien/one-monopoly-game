@@ -1,4 +1,5 @@
-import type { ShotStyle } from './shotStyle.js';
+import type { ShipNames } from './shipNames.js';
+import type { ShotStyle, ShotStyleChoice } from './shotStyle.js';
 
 export type CrewId = 'kitt' | 'brine';
 
@@ -23,8 +24,8 @@ export interface ShipSpec {
 }
 
 export const FLEET_SPEC: readonly ShipSpec[] = [
-  { id: 'ONE_INNOVATION', name: 'ONE Innovation', length: 5 },
-  { id: 'ONE_APUS', name: 'ONE Apus', length: 4 },
+  { id: 'ONE_INNOVATION', name: 'Large Container Ship', length: 5 },
+  { id: 'ONE_APUS', name: 'Container Ship', length: 4 },
   { id: 'FEEDER_VESSEL', name: 'Feeder Vessel', length: 3 },
   { id: 'BUNKER_BARGE', name: 'Bunker Barge', length: 3 },
   { id: 'PILOT_BOAT', name: 'Pilot Boat', length: 2 },
@@ -74,6 +75,7 @@ export interface BattleshipPlayerState {
   name: string;
   isBot: boolean;
   isPlacementReady: boolean;
+  shipNames?: ShipNames;
   ships: PlacedShip[];
   incomingShots: ShotRecord[];
   stats: {
@@ -125,7 +127,7 @@ export type BattleshipAction =
     }
   | {
       type: 'FIRE_SHOT';
-      shotStyle?: ShotStyle;
+      shotStyle?: ShotStyleChoice;
       playerId: string;
       row: number;
       col: number;
