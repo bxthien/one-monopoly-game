@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Clock3, Crosshair, Flag, Radio, Ship, WifiOff } from 'lucide-react';
 import type { Coord, CrewId, ProjectedBattleshipState } from '@one-games/battleship-shared';
 import type {
@@ -55,9 +55,28 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   const isMyTurn = inBattle && gameState.players[gameState.activePlayerIndex].id === me.id;
   const [view, setView] = useState<'enemy' | 'own'>(isMyTurn || !inBattle ? 'enemy' : 'own');
   const [confirmSurrender, setConfirmSurrender] = useState(false);
+  const [showTurnToast, setShowTurnToast] = useState(false);
+  const [turnToastKey, setTurnToastKey] = useState(0);
+  const prevTurnRef = useRef(false);
 
   const boardRef = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
+
+  useEffect(() => {
+    const activeTurn = inBattle && isMyTurn && !strike;
+    if (activeTurn && !prevTurnRef.current) {
+      setTurnToastKey((k) => k + 1);
+      setShowTurnToast(true);
+      const t = window.setTimeout(() => setShowTurnToast(false), 1900);
+      prevTurnRef.current = true;
+      return () => window.clearTimeout(t);
+    }
+    if (!activeTurn) {
+      prevTurnRef.current = false;
+      setShowTurnToast(false);
+    }
+  }, [inBattle, isMyTurn, strike]);
+
   const nextView = strike
     ? strike.targetId === myPlayerId
       ? 'own'
@@ -66,7 +85,6 @@ export const BattleHud: React.FC<BattleHudProps> = ({
       ? 'enemy'
       : 'own';
   const shotId = strike?.id;
-  const strikeCell = strike ? `${String.fromCharCode(65 + strike.col)}${strike.row + 1}` : '';
   useLayoutEffect(() => {
     if (shotId || inBattle) setView(nextView);
   }, [shotId, inBattle, nextView]);
@@ -110,85 +128,6 @@ export const BattleHud: React.FC<BattleHudProps> = ({
 
   return (
     <main className="naval-match">
-      <div className="naval-match-heading">
-        <div>
-          <h2>
-            {inBattle
-              ? pick({ en: 'Battle stations', vi: 'Vị trí chiến đấu', ko: '전투 배치', zh: '战斗指挥' })
-              : pick({ en: 'Final charts', vi: 'Hải đồ cuối trận', ko: '최종 해도', zh: '终局海图' })}
-          </h2>
-          <p className={isMyTurn ? 'naval-turn-active' : ''} role="status">
-            {inBattle && <span className={`naval-signal-dot ${isMyTurn ? 'is-hot' : 'is-pending'}`} />}
-            {strike
-              ? pick({
-                  en: `Shot at ${strikeCell}`,
-                  vi: `Phát bắn tại ${strikeCell}`,
-                  ko: `${strikeCell} 사격`,
-                  zh: `射击 ${strikeCell}`,
-                })
-              : !inBattle
-                ? pick({
-                    en: 'Both fleets are now visible.',
-                    vi: 'Vị trí cả hai hạm đội đã được mở.',
-                    ko: '양측 함대 배치가 공개되었습니다.',
-                    zh: '双方舰队位置现已公开。',
-                  })
-                : isMyTurn
-                  ? pick({
-                      en: 'Your turn. Select a target to fire.',
-                      vi: 'Lượt của bạn. Chọn mục tiêu để bắn.',
-                      ko: '내 차례입니다. 발사할 표적을 선택하세요.',
-                      zh: '轮到你了。选择目标开火。',
-                    })
-                  : pick({
-                      en: `${opponent.name} is taking aim.`,
-                      vi: `${opponent.name} đang ngắm bắn.`,
-                      ko: `${opponent.name}님이 조준 중입니다.`,
-                      zh: `${opponent.name} 正在瞄准。`,
-                    })}
-          </p>
-        </div>
-        <div className="naval-header-tools">
-          {inBattle && turnTimer?.phase === 'BATTLE' && (
-            <span
-              className={`naval-clock ${turnTimer.remainingSeconds <= 5 ? 'naval-urgent' : ''}`}
-              role="timer"
-            >
-              <Clock3 size={15} aria-hidden />
-              {turnTimer.remainingSeconds}s
-            </span>
-          )}
-          {inBattle &&
-            (confirmSurrender ? (
-              <>
-                <button
-                  type="button"
-                  className="naval-tool naval-urgent"
-                  onClick={() => {
-                    setConfirmSurrender(false);
-                    void onSurrender();
-                  }}
-                >
-                  {pick({
-                    en: 'Confirm surrender',
-                    vi: 'Xác nhận đầu hàng',
-                    ko: '항복 확인',
-                    zh: '确认投降',
-                  })}
-                </button>
-                <button type="button" className="naval-tool" onClick={() => setConfirmSurrender(false)}>
-                  {pick({ en: 'Cancel', vi: 'Hủy', ko: '취소', zh: '取消' })}
-                </button>
-              </>
-            ) : (
-              <button type="button" className="naval-tool" onClick={() => setConfirmSurrender(true)}>
-                <Flag size={14} aria-hidden />
-                {pick({ en: 'Surrender', vi: 'Đầu hàng', ko: '항복', zh: '投降' })}
-              </button>
-            ))}
-        </div>
-      </div>
-
       <div className="naval-match-layout naval-battle-layout">
         <FleetOverview
           gridSize={gameState.gridSize}
@@ -222,14 +161,64 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 {homeLabel}
               </button>
             </div>
-            <span className="naval-chart-dims">
-              {gameState.gridSize} × {gameState.gridSize}
-            </span>
+            <div className="naval-header-tools">
+              <span className="naval-chart-dims">
+                {gameState.gridSize} × {gameState.gridSize}
+              </span>
+              {inBattle && turnTimer?.phase === 'BATTLE' && (
+                <span
+                  className={`naval-clock ${turnTimer.remainingSeconds <= 5 ? 'naval-urgent' : ''}`}
+                  role="timer"
+                >
+                  <Clock3 size={14} aria-hidden />
+                  {turnTimer.remainingSeconds}s
+                </span>
+              )}
+              {inBattle &&
+                (confirmSurrender ? (
+                  <>
+                    <button
+                      type="button"
+                      className="naval-tool naval-urgent"
+                      onClick={() => {
+                        setConfirmSurrender(false);
+                        void onSurrender();
+                      }}
+                    >
+                      {pick({
+                        en: 'Confirm surrender',
+                        vi: 'Xác nhận đầu hàng',
+                        ko: '항복 확인',
+                        zh: '确认投降',
+                      })}
+                    </button>
+                    <button type="button" className="naval-tool" onClick={() => setConfirmSurrender(false)}>
+                      {pick({ en: 'Cancel', vi: 'Hủy', ko: '취소', zh: '取消' })}
+                    </button>
+                  </>
+                ) : (
+                  <button type="button" className="naval-tool" onClick={() => setConfirmSurrender(true)}>
+                    <Flag size={14} aria-hidden />
+                    {pick({ en: 'Surrender', vi: 'Đầu hàng', ko: '항복', zh: '投降' })}
+                  </button>
+                ))}
+            </div>
           </header>
           <div
             ref={boardRef}
             className={`naval-chart-stage ${spatial ? '' : 'naval-chart-stage--flat'}`}
           >
+            {showTurnToast && (
+              <div key={turnToastKey} className="naval-turn-toast" role="status">
+                <span className="naval-signal-dot is-hot" />
+                {pick({
+                  en: 'Your turn — Fire!',
+                  vi: 'Tới lượt bạn — Bắn!',
+                  ko: '내 차례 — 발사!',
+                  zh: '轮到你了 — 开火！',
+                })}
+              </div>
+            )}
             {spatial ? (
               <OceanTable {...chartProps} onUnavailable={onUnavailable} />
             ) : (

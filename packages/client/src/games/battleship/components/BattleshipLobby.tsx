@@ -57,26 +57,33 @@ export const BattleshipLobby: React.FC<BattleshipLobbyProps> = ({
   useEffect(() => {
     if (!room) {
       setQrDataUrl(null);
+      setLanBaseUrl(null);
       return;
     }
     let cancelled = false;
     (async () => {
+      const origin = window.location.origin;
+      const isLocalhost =
+        window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+      let qrBase = origin;
+      if (isLocalhost) {
+        try {
+          const res = await fetch('/api/network-info');
+          const info = (await res.json()) as { lanUrl?: string };
+          if (info.lanUrl) {
+            qrBase = info.lanUrl;
+            if (!cancelled) setLanBaseUrl(info.lanUrl);
+          }
+        } catch {
+          // ignore network-info failure
+        }
+      }
+      const qrInviteUrl = `${qrBase}/battleship?room=${encodeURIComponent(room.id)}`;
       try {
-        const res = await fetch('/api/network-info');
-        const info = (await res.json()) as { lanUrl?: string };
-        const base = info.lanUrl || window.location.origin;
-        if (!cancelled) setLanBaseUrl(base);
-        const inviteUrl = `${base}/battleship?room=${encodeURIComponent(room.id)}`;
-        const url = await QRCode.toDataURL(inviteUrl, { width: 140, margin: 1 });
+        const url = await QRCode.toDataURL(qrInviteUrl, { width: 140, margin: 1 });
         if (!cancelled) setQrDataUrl(url);
       } catch {
-        const inviteUrl = `${window.location.origin}/battleship?room=${encodeURIComponent(room.id)}`;
-        try {
-          const url = await QRCode.toDataURL(inviteUrl, { width: 140, margin: 1 });
-          if (!cancelled) setQrDataUrl(url);
-        } catch {
-          // ignore QR errors
-        }
+        // ignore QR errors
       }
     })();
     return () => {
@@ -256,7 +263,8 @@ export const BattleshipLobby: React.FC<BattleshipLobbyProps> = ({
   }
 
   const isHost = room.hostId === myPlayerId;
-  const inviteUrl = `${lanBaseUrl || window.location.origin}/battleship?room=${encodeURIComponent(room.id)}`;
+  const inviteUrl = `${window.location.origin}/battleship?room=${encodeURIComponent(room.id)}`;
+  const qrDisplayUrl = `${lanBaseUrl || window.location.origin}/battleship?room=${encodeURIComponent(room.id)}`;
   const copyInvite = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl);
@@ -403,7 +411,7 @@ export const BattleshipLobby: React.FC<BattleshipLobbyProps> = ({
               src={qrDataUrl}
             />
           )}
-          <span>{inviteUrl}</span>
+          <span>{qrDisplayUrl}</span>
           <button type="button" className="dock-quiet" onClick={copyInvite}>
             {copiedLink ? <Check size={15} /> : <Copy size={15} />}
             {copiedLink
