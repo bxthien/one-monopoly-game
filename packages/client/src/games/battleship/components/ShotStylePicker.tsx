@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { MountainSnow, Plane, Rocket, Shuffle, Waves } from 'lucide-react';
-import { SHOT_STYLES, type ShotStyle, type ShotStyleChoice } from '@one-games/battleship-shared';
+import { AIRCRAFT_TYPES, SHOT_STYLES, type AircraftChoice, type ShotStyle, type ShotStyleChoice } from '@one-games/battleship-shared';
+import { aircraftArt, aircraftNames, aircraftViewBox } from './aircraftArt.js';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
 import './shotStylePicker.css';
 
@@ -59,28 +60,70 @@ export function shotStyleLabel(style: ShotStyle = 'missile') {
   return styleDetails[style].label;
 }
 
-const preferenceKey = 'one.fleet.shotStyle';
+const aircraftChoices = ['auto', ...AIRCRAFT_TYPES] as const;
 
-function readPreference(): ShotStyleChoice {
-  try {
-    const saved = localStorage.getItem(preferenceKey);
-    return choices.find((style) => style === saved) ?? 'plane';
-  } catch {
-    return 'plane';
-  }
-}
-
-export function useShotStyle(): [ShotStyleChoice, (next: ShotStyleChoice) => void] {
-  const [value, setValue] = useState<ShotStyleChoice>(readPreference);
-  const choose = (next: ShotStyleChoice) => {
+function useSavedChoice<T extends string>(key: string, options: readonly T[], fallback: T): [T, (next: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const saved = localStorage.getItem(key);
+      return options.find((id) => id === saved) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  });
+  return [value, (next: T) => {
     setValue(next);
     try {
-      localStorage.setItem(preferenceKey, next);
+      localStorage.setItem(key, next);
     } catch {
-      // Allow choosing a style even when browser storage is unavailable.
+      // The current match can still use the choice when storage is unavailable.
     }
-  };
-  return [value, choose];
+  }];
+}
+
+export function useShotStyle() {
+  return useSavedChoice('one.fleet.shotStyle', choices, 'plane');
+}
+
+export function useAircraftChoice() {
+  return useSavedChoice('one.fleet.aircraft', aircraftChoices, 'auto');
+}
+
+export function AircraftPicker({ value, onChange }: { value: AircraftChoice; onChange: (id: AircraftChoice) => void }) {
+  const { pick } = useBattleshipText();
+  const groupName = useId();
+  const title = pick({ en: 'Aircraft', vi: 'Máy bay', ko: '항공기', zh: '飞机' });
+  const auto = pick({ en: 'Auto', vi: 'Tự động', ko: '자동', zh: '自动' });
+  return (
+    <fieldset className="naval-shot-picker naval-aircraft-picker" data-testid="bs-aircraft-picker">
+      <legend className="sr-only">{title}</legend>
+      <div className="naval-aircraft-row">
+        <span className="naval-shot-picker-title" aria-hidden="true">{title}</span>
+        <div className="naval-aircraft-options">
+          {aircraftChoices.map((id) => (
+            <label className="naval-shot-option" key={id}>
+              <input
+                type="radio"
+                name={groupName}
+                value={id}
+                checked={value === id}
+                onChange={() => onChange(id)}
+                data-testid={`bs-aircraft-${id}`}
+              />
+              <span className="naval-shot-chip naval-aircraft-chip">
+                {id === 'auto' ? <Shuffle aria-hidden="true" /> : (
+                  <svg viewBox={aircraftViewBox} aria-hidden="true" focusable="false">
+                    {aircraftArt[id].map(({ d, fill }) => <path key={d} d={d} fill={fill} />)}
+                  </svg>
+                )}
+                {id === 'auto' ? auto : aircraftNames[id]}
+              </span>
+            </label>
+          ))}
+        </div>
+      </div>
+    </fieldset>
+  );
 }
 
 interface ShotStylePickerProps {

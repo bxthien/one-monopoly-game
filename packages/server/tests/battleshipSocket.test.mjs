@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { io as createClient } from 'socket.io-client';
-import { SHOT_STYLES } from '@one-games/battleship-shared';
+import { AIRCRAFT_TYPES, SHOT_STYLES } from '@one-games/battleship-shared';
 import { setupSocketServer } from '../dist/socketServer.js';
 import { registerBattleshipSocket } from '../dist/battleship/socketNamespace.js';
 
@@ -158,30 +158,42 @@ test('both captains receive the selected shot style, with classic defaults for o
 
     // Shots at the right edge miss both test fleets, so each seat can send.
     const requests = [
-      { row: 0, col: 9, shotStyle: 'tsunami' },
-      { row: 1, col: 9, shotStyle: 'orca' },
-      { row: 2, col: 9, shotStyle: { unknown: true } },
-      { row: 3, col: 9 },
-      { row: 4, col: 9, shotStyle: 'random' },
-      { row: 5, col: 9, shotStyle: 'megalodon' },
+      { shotStyle: 'tsunami', aircraft: 'mig-21', expected: 'tsunami' },
+      { shotStyle: 'orca', expected: 'orca' },
+      { shotStyle: { unknown: true }, expected: 'missile' },
+      { expected: 'missile' },
+      { shotStyle: 'random', expected: 'random' },
+      { shotStyle: 'megalodon', expected: 'megalodon' },
+      ...AIRCRAFT_TYPES.map(aircraft => ({ shotStyle: 'plane', aircraft, expected: 'plane' })),
+      { shotStyle: 'plane', aircraft: 'auto', expected: 'plane' },
+      { shotStyle: 'plane', expected: 'plane' },
+      { shotStyle: 'plane', aircraft: { unknown: true }, expected: 'plane' },
     ];
-    const expectedStyles = ['tsunami', 'orca', 'missile', 'missile', 'random', 'megalodon'];
-    for (const [index, request] of requests.entries()) {
+    for (const [index, { expected, ...request }] of requests.entries()) {
       const packets = clients.map(client => waitForEvent(client, 'game:update',
         packet => packet.events.some(event => event.type === 'SHOT_FIRED')
       ));
-      const ack = await emitAck(clients[index % 2], 'game:fire', { roomId, ...request });
+      const ack = await emitAck(clients[index % 2], 'game:fire', {
+        roomId, row: Math.floor(index / 2), col: 9, ...request,
+      });
       assert.equal(ack.success, true);
       const [first, second] = await Promise.all(packets);
       assert.deepEqual(first.events, second.events);
       const event = first.events.find(event => event.type === 'SHOT_FIRED');
-      if (expectedStyles[index] === 'random') assert.ok(SHOT_STYLES.includes(event.shotStyle));
-      else assert.equal(event.shotStyle, expectedStyles[index]);
+      if (expected === 'random') assert.ok(SHOT_STYLES.includes(event.shotStyle));
+      else assert.equal(event.shotStyle, expected);
+      if (event.shotStyle === 'plane') {
+        assert.ok(AIRCRAFT_TYPES.includes(event.aircraft));
+        if (AIRCRAFT_TYPES.includes(request.aircraft)) assert.equal(event.aircraft, request.aircraft);
+      } else {
+        assert.ok(!('aircraft' in event));
+      }
       assert.equal(event.shooterId, first.state.players[index % 2].id);
       assert.equal(event.outcome, 'miss');
       for (const [seat, packet] of [first, second].entries()) {
         assert.equal(packet.state.players[1 - seat].ships.length, 0);
         assert.ok(!('shotStyle' in packet.state.lastShot));
+        assert.ok(!('aircraft' in packet.state.lastShot));
       }
     }
   } finally {
@@ -241,7 +253,10 @@ test('plays against Captain bot and supports instant bot rematch', async () => {
       );
       assert.equal((await emitAck(c1, 'game:fire', { roomId, row: 0, col })).success, true);
       const packet = await botUpdate;
-      assert.equal(packet.events.find(event => event.type === 'SHOT_FIRED').shotStyle, expectedStyle);
+      const shot = packet.events.find(event => event.type === 'SHOT_FIRED');
+      assert.equal(shot.shotStyle, expectedStyle);
+      if (expectedStyle === 'plane') assert.ok(AIRCRAFT_TYPES.includes(shot.aircraft));
+      else assert.ok(!('aircraft' in shot));
     }
 
     // Surrender & instant rematch

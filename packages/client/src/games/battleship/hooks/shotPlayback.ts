@@ -1,4 +1,5 @@
 import {
+  AIRCRAFT_TYPES,
   normalizeShotStyle,
   type BattleshipEvent,
   type ProjectedBattleshipState,
@@ -57,6 +58,7 @@ export function createShotPlayback({ showState, showStrike, impact, result }: Pl
       col: shot.col,
       outcome: shot.outcome,
       style,
+      ...(style === 'plane' ? { aircraft: AIRCRAFT_TYPES.find((id) => id === shot.aircraft) ?? 'b-52' } : {}),
       startedAt: performance.now(),
       ...(ship ? { ship } : {}),
     });

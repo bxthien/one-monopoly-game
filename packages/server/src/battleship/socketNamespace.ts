@@ -1,6 +1,7 @@
 import type { CrewId } from '@one-games/battleship-shared';
 import type { Namespace, Server, Socket } from 'socket.io';
 import {
+  normalizeAircraftChoice,
   normalizeShotStyleChoice,
   projectStateForPlayer,
   type BattleshipSettings,
@@ -252,12 +253,15 @@ export function registerBattleshipSocket(
 
     socket.on(
       'game:fire',
-      (data: { roomId: string; row: number; col: number; shotStyle?: unknown }, callback?: (res: any) => void) => {
+      (data: { roomId: string; row: number; col: number; shotStyle?: unknown; aircraft?: unknown }, callback?: (res: any) => void) => {
         try {
           const roomId = String(data?.roomId ?? '').toUpperCase();
           const playerId = roomManager.getPlayerIdBySocket(roomId, socket.id);
           if (!playerId) throw new Error('Unauthorized');
-          roomManager.fireShot(roomId, playerId, data?.row, data?.col, normalizeShotStyleChoice(data?.shotStyle));
+          roomManager.fireShot(
+            roomId, playerId, data?.row, data?.col,
+            normalizeShotStyleChoice(data?.shotStyle), normalizeAircraftChoice(data?.aircraft)
+          );
           callback?.({ success: true });
         } catch (err) {
           callback?.({

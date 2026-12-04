@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   createInitialState,
+  type AircraftType,
   type BattleshipEvent,
   type ProjectedBattleshipState,
   type ShotStyle,
@@ -21,18 +22,22 @@ function setup() {
   state.phase = 'BATTLE';
   const events: string[] = [];
   const styles: (ShotStyle | undefined)[] = [];
+  const aircraft: (AircraftType | undefined)[] = [];
   const playback = createShotPlayback({
     showState: (s) => events.push(`chart:${s?.turnNumber}`),
     showStrike: (s) => {
       events.push(s ? `flight:${s.id}` : 'clear');
-      if (s) styles.push(s.style);
+      if (s) {
+        styles.push(s.style);
+        aircraft.push(s.aircraft);
+      }
     },
     impact: (outcome) => events.push(outcome),
     result: (winner) => events.push(`winner:${winner}`),
   });
   playback.restore(state);
   events.length = 0;
-  return { state, events, styles, playback };
+  return { state, events, styles, aircraft, playback };
 }
 
 function fire(previous: ProjectedBattleshipState, col: number, final = false) {
@@ -117,4 +122,20 @@ test('queued shots keep the shooter’s choice and reveal each result at its own
   assert.deepEqual(events.splice(0), ['flight:b/0/1', 'chart:3', 'sunk']);
   t.mock.timers.tick(whaleTime.duration - whaleTime.impact);
   assert.deepEqual(events, ['winner:a', 'clear']);
+});
+
+test('queued plane shots retain their aircraft, including a stable legacy default', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { state, aircraft, playback } = setup();
+  const first = fire(state, 0);
+  const second = fire(first.next, 1);
+  const legacy = fire(second.next, 2);
+  const shark = fire(legacy.next, 3);
+  playback.update(first.next, [{ ...first.shot, shotStyle: 'plane', aircraft: 'mig-21' }], false);
+  playback.update(second.next, [{ ...second.shot, shotStyle: 'plane', aircraft: 'su-30' }], false);
+  playback.update(legacy.next, [{ ...legacy.shot, shotStyle: 'plane' }], false);
+  playback.update(shark.next, [{ ...shark.shot, shotStyle: 'megalodon' }], false);
+  for (let i = 0; i < 3; i++) t.mock.timers.tick(strikeTiming('plane').duration);
+  assert.deepEqual(aircraft, ['mig-21', 'su-30', 'b-52', undefined]);
+  playback.cancel();
 });

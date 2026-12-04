@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createInitialState,
+  AIRCRAFT_TYPES,
   SHOT_STYLES,
   botShotStyle,
+  normalizeAircraftChoice,
   normalizeShotStyle,
   dispatch,
   type BattleshipState,
@@ -113,13 +115,37 @@ test('Random draws one concrete cosmetic effect for each accepted shot', () => {
     };
     const fired = dispatch(battle, { ...shot, shotStyle: 'random' }, rng);
     if (!fired.ok) throw new Error(fired.error);
-    assert.equal(fired.events.find(event => event.type === 'SHOT_FIRED')?.shotStyle, expected);
-    assert.equal(calls, 1);
+    const event = fired.events.find(event => event.type === 'SHOT_FIRED');
+    assert.ok(event);
+    assert.equal(event.shotStyle, expected);
+    const draws = expected === 'plane' ? 2 : 1;
+    assert.equal(calls, draws);
+    if (expected === 'plane') assert.ok(AIRCRAFT_TYPES.includes(event.aircraft!));
+    else assert.ok(!('aircraft' in event));
 
-    // Replaying the resolved effect exactly reproduces the authoritative dispatch.
-    assert.deepEqual(dispatch(battle, { ...shot, shotStyle: expected }, rng), fired);
+    // A recorded concrete effect and aircraft replay without further random draws.
+    assert.deepEqual(dispatch(battle, { ...shot, shotStyle: expected, aircraft: event.aircraft }, rng), fired);
     assert.equal(dispatch(fired.state, { ...shot, shotStyle: 'random' }, rng).ok, false);
-    assert.equal(calls, 1, 'neither concrete replays nor rejected repeats should draw');
+    assert.equal(calls, draws, 'neither concrete replays nor rejected repeats should draw');
+  }
+});
+
+test('explicit aircraft, Auto, and older plane shots use the same plane-only event contract', () => {
+  const battle = setupBattleState(true);
+  const action = { type: 'FIRE_SHOT', playerId: 'p1', row: 5, col: 0, shotStyle: 'plane' } as const;
+  for (const [index, aircraft] of AIRCRAFT_TYPES.entries()) {
+    const manual = dispatch(battle, { ...action, aircraft }, () => assert.fail('explicit aircraft should not draw'));
+    if (!manual.ok) throw new Error(manual.error);
+    assert.equal(manual.events.find(event => event.type === 'SHOT_FIRED')?.aircraft, aircraft);
+    for (const choice of [undefined, 'auto'] as const) {
+      const auto = dispatch(battle, { ...action, aircraft: choice }, () => (index + .5) / AIRCRAFT_TYPES.length);
+      assert.deepEqual(auto, manual);
+    }
+    assert.ok(!('aircraft' in manual.state.lastShot!));
+    assert.ok(!('aircraft' in manual.state.players[1].incomingShots[0]));
+  }
+  for (const invalid of [undefined, null, '', 'Airbus', ['su-30'], { aircraft: 'mig-21' }]) {
+    assert.equal(normalizeAircraftChoice(invalid), 'auto');
   }
 });
 
@@ -133,11 +159,11 @@ test('a cosmetic shot style changes only the live event', () => {
   assert.ok(!('shotStyle' in classic.state.players[1].incomingShots[0]));
 
   for (const shotStyle of SHOT_STYLES) {
-    const styled = dispatch(battle, { ...action, shotStyle });
+    const styled = dispatch(battle, { ...action, shotStyle, aircraft: 'su-30' });
     if (!styled.ok) throw new Error(styled.error);
     assert.deepEqual(styled.state, classic.state);
     assert.deepEqual(styled.events, classic.events.map(event =>
-      event.type === 'SHOT_FIRED' ? { ...event, shotStyle } : event
+      event.type === 'SHOT_FIRED' ? { ...event, shotStyle, ...(shotStyle === 'plane' ? { aircraft: 'su-30' } : {}) } : event
     ));
   }
   for (const unknown of [undefined, null, '', 'whirlpool', ['plane'], { shotStyle: 'orca' }]) {

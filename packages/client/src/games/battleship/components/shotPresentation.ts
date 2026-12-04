@@ -1,5 +1,6 @@
 import {
   getShipCells,
+  type AircraftType,
   type Coord,
   type PlacedShip,
   type ShotOutcome,
@@ -11,6 +12,7 @@ export interface ChartStrike extends Coord {
   id: string;
   outcome: ShotOutcome;
   style?: ShotStyle;
+  aircraft?: AircraftType;
   /** Timestamp on performance.now()'s clock, shared by either board view. */
   startedAt: number;
   ship?: PlacedShip;

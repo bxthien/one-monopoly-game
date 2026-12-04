@@ -1,5 +1,5 @@
 import type { ShipNames } from './shipNames.js';
-import type { ShotStyle, ShotStyleChoice } from './shotStyle.js';
+import type { AircraftChoice, AircraftType, ShotStyle, ShotStyleChoice } from './shotStyle.js';
 
 export type CrewId = 'kitt' | 'brine';
 
@@ -128,6 +128,7 @@ export type BattleshipAction =
   | {
       type: 'FIRE_SHOT';
       shotStyle?: ShotStyleChoice;
+      aircraft?: AircraftChoice;
       playerId: string;
       row: number;
       col: number;
@@ -149,6 +150,7 @@ export type BattleshipEvent =
   | {
       type: 'SHOT_FIRED';
       shotStyle?: ShotStyle;
+      aircraft?: AircraftType;
       shooterId: string;
       targetId: string;
       row: number;

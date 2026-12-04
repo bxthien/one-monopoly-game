@@ -265,6 +265,11 @@ function initializeTable(
       if (style) stage.dataset.strikeStyle = style;
       else delete stage.dataset.strikeStyle;
     }
+    const aircraft = style === 'plane' ? (strike?.aircraft ?? 'b-52') : undefined;
+    if (stage.dataset.strikeAircraft !== aircraft) {
+      if (aircraft) stage.dataset.strikeAircraft = aircraft;
+      else delete stage.dataset.strikeAircraft;
+    }
     const seconds = reduced ? 0 : now / 1000;
     water.time.value = seconds;
     for (const { model, response } of fleet.values()) {
@@ -413,7 +418,8 @@ function initializeTable(
       if (
         latestChart?.strike?.id !== props.strike?.id ||
         latestChart?.strike?.startedAt !== props.strike?.startedAt ||
-        latestChart?.strike?.style !== props.strike?.style
+        latestChart?.strike?.style !== props.strike?.style ||
+        latestChart?.strike?.aircraft !== props.strike?.aircraft
       ) {
         clearTimeout(timer);
         timer = 0;
