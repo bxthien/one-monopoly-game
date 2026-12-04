@@ -124,9 +124,13 @@ export function registerBattleshipSocket(
             );
           socket.join(room.id);
           const serialized = serializeRoom(room);
+          const timerSnapshot = reconnected ? roomManager.getTimerSnapshot(room) : null;
           nsp.to(room.id).emit('room:state', serialized);
           if (reconnected && projectedState) {
             socket.emit('game:init', { state: projectedState });
+            if (timerSnapshot) {
+              socket.emit('game:timer', timerSnapshot);
+            }
           }
           callback?.({
             success: true,
@@ -136,6 +140,7 @@ export function registerBattleshipSocket(
             reconnected,
             room: serialized,
             ...(projectedState ? { state: projectedState } : {}),
+            ...(timerSnapshot ? { timer: timerSnapshot } : {}),
           });
         } catch (err) {
           callback?.({

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { OrthographicCamera, Raycaster, Vector2 } from 'three';
+import { OrthographicCamera, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import {
   aimChart,
   chartCellAtNDC,
   chartCellMatrix,
+  chartCellMatrix3d,
   HOME_BEARING,
   HOME_ELEVATION,
   screenNeighbor,
@@ -94,4 +95,41 @@ test('keyboard arrows follow the projected chart after a quarter turn', () => {
   assert.deepEqual(screenNeighbor({ row: 3, col: 4 }, 1, 0, Math.PI / 2, 10), { row: 2, col: 4 });
   assert.deepEqual(screenNeighbor({ row: 0, col: 4 }, 1, 0, Math.PI / 2, 10), { row: 0, col: 4 });
   assert.deepEqual(screenNeighbor({ row: 3, col: 4 }, 0, -1, Math.PI, 10), { row: 4, col: 4 });
+});
+
+test('chartCellMatrix3d projects grid corners accurately under PerspectiveCamera', () => {
+  const width = 740,
+    height = 500,
+    gridPixels = 400,
+    size = 10;
+  const camera = new PerspectiveCamera(34, width / height, 0.5, 200);
+  aimChart(camera, HOME_BEARING, HOME_ELEVATION, 28);
+  camera.updateProjectionMatrix();
+
+  const css = chartCellMatrix3d(camera, size, width, height, gridPixels);
+  const nums = css.replace(/^matrix3d\(|\)$/g, '').split(',').map(Number);
+  assert.equal(nums.length, 16);
+
+  // Column-major matrix3d evaluation at (x, y, 0, 1)
+  const evalHomography = (x: number, y: number) => {
+    const px = nums[0] * x + nums[4] * y + nums[12];
+    const py = nums[1] * x + nums[5] * y + nums[13];
+    const pw = nums[3] * x + nums[7] * y + nums[15];
+    return [px / pw, py / pw];
+  };
+  const projectCorner = (wx: number, wz: number) => {
+    const ndc = new Vector3(wx, 0, wz).project(camera);
+    return [((ndc.x + 1) * width) / 2, ((1 - ndc.y) * height) / 2];
+  };
+
+  for (const [gx, gy, wx, wz] of [
+    [0, 0, -5, -5],
+    [gridPixels, 0, 5, -5],
+    [0, gridPixels, -5, 5],
+    [gridPixels, gridPixels, 5, 5],
+  ]) {
+    const [hx, hy] = evalHomography(gx, gy);
+    const [tx, ty] = projectCorner(wx, wz);
+    assert.ok(Math.abs(hx - tx) < 1e-6 && Math.abs(hy - ty) < 1e-6);
+  }
 });

@@ -71,6 +71,10 @@ export function createWater(size: number) {
   const time = { value: 0 };
   const pixelRatio = { value: 1 };
   const motion = { value: 1 };
+  const shipBoxes = {
+    value: Array.from({ length: 5 }, () => new THREE.Vector4(999, 999, 0.1, 0.1)),
+  };
+  const shipCount = { value: 0 };
   const sea = new THREE.ShaderMaterial({
     uniforms: {
       seaMap: { value: colorMap },
@@ -78,10 +82,12 @@ export function createWater(size: number) {
       uMotion: motion,
       uSize: { value: size },
       uPixelRatio: pixelRatio,
+      uShips: shipBoxes,
+      uShipCount: shipCount,
     },
     vertexShader: `
       uniform float uTime, uSize, uMotion;
-      varying vec2 chartCoord, waterUV;
+      varying vec2 chartCoord, waterUV, worldXZ;
       varying vec3 crestNormal;
       varying float chartDepth, crestHeight;
       ${OCEAN_SWELL_GLSL}
@@ -92,6 +98,7 @@ export function createWater(size: number) {
         vec2 bank = uSize*.5-abs(p.xz);
         float taper = smoothstep(0., .55, min(bank.x,bank.y));
         p.y = swell.x*taper;
+        worldXZ = p.xz;
         crestHeight = p.y;
         crestNormal = normalize(vec3(-swell.y*taper, 1., -swell.z*taper));
         vec3 eye = vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
@@ -105,11 +112,40 @@ export function createWater(size: number) {
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
-      uniform float uTime,uSize,uPixelRatio;
+      uniform float uTime,uSize,uPixelRatio,uMotion;
+      uniform vec4 uShips[5];
+      uniform int uShipCount;
       uniform sampler2D seaMap;
-      varying vec2 chartCoord,waterUV;
+      varying vec2 chartCoord,waterUV,worldXZ;
       varying vec3 crestNormal;
       varying float chartDepth,crestHeight;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float foamNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float fbmFoam(vec2 p) {
+        return 0.62 * foamNoise(p) + 0.38 * foamNoise(p * 2.13 + vec2(4.7, 1.9));
+      }
+
+      float sdRoundedBox(vec2 p, vec2 b, float r) {
+        vec2 q = abs(p) - b + r;
+        return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+      }
+
       void main(){
         vec2 uv=waterUV+.006*crestNormal.xz;
         uv+=.0009*vec2(sin(uv.y*57.+uTime*.86),sin(uv.x*49.-uTime*.58));
@@ -119,6 +155,29 @@ export function createWater(size: number) {
         float highlight=smoothstep(.025,.12,slope);
         water*=clamp(1.+slope*2.5,.74,1.35);
         water+=vec3(.032,.083,.089)*highlight+max(crestHeight,0.)*vec3(.02,.05,.06);
+
+        // White seafoam on wave crests & steep slopes
+        float fNoise = fbmFoam(worldXZ * 3.1 + vec2(uTime * 0.28, -uTime * 0.21));
+        float crestMask = smoothstep(0.045, 0.135, crestHeight) + smoothstep(0.18, 0.38, length(n.xz)) * 0.45;
+        float crestFoam = clamp(crestMask, 0.0, 1.0) * smoothstep(0.42, 0.78, fNoise);
+
+        // White foam & lapping waves against floating ship hulls
+        float hullDist = 10.0;
+        for (int i = 0; i < 5; i++) {
+          if (i >= uShipCount) break;
+          vec4 box = uShips[i];
+          float d = sdRoundedBox(worldXZ - box.xy, box.zw, 0.16);
+          hullDist = min(hullDist, d);
+        }
+        float hullBand = (1.0 - smoothstep(0.01, 0.28, hullDist)) * smoothstep(-0.08, 0.0, hullDist);
+        float lapPhase = hullDist * 26.0 - uTime * (3.6 * uMotion + 0.4) + fbmFoam(worldXZ * 4.8) * 3.0;
+        float lapRing = 0.5 + 0.5 * sin(lapPhase);
+        float swellBoost = clamp(0.65 + crestHeight * 4.2, 0.4, 1.35);
+        float hullFoam = hullBand * smoothstep(0.30, 0.78, lapRing * swellBoost + fbmFoam(worldXZ * 6.2 - uTime * 0.5) * 0.42);
+
+        float totalFoam = clamp(crestFoam * 0.68 + hullFoam * 0.92, 0.0, 0.92);
+        water = mix(water, vec3(0.92, 0.98, 0.99), totalFoam);
+
         // Pixel-filter all size+1 rules, including the outside frame. At a low camera
         // angle this keeps the two axes equally legible on 1x and high-density screens.
         vec2 px=max(vec2(0.00001),vec2(length(vec2(dFdx(chartCoord.x),dFdy(chartCoord.x))),
@@ -215,6 +274,14 @@ export function createWater(size: number) {
     time,
     pixelRatio,
     motion,
+    setShips(boxes: ReadonlyArray<{ cx: number; cz: number; hx: number; hz: number }>) {
+      const count = Math.min(boxes.length, 5);
+      shipCount.value = count;
+      for (let i = 0; i < count; i++) {
+        const b = boxes[i];
+        shipBoxes.value[i].set(b.cx, b.cz, b.hx, b.hz);
+      }
+    },
     orientLabels(bearing: number) {
       const quarter = chartQuarterTurn(bearing);
       if (quarter !== orientation) {

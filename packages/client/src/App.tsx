@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { GameHub } from './components/GameHub.js';
 import type { GameConfigEntry } from './components/AdminPage.js';
+import { useI18n } from './i18n/I18nContext.js';
 import { GAME_REGISTRY } from './registry.js';
 import { resolveAppRoute, type AppRoute } from './routes.js';
 
@@ -13,6 +14,7 @@ function readRoute(): AppRoute {
 }
 
 export const App: React.FC = () => {
+  const { lang } = useI18n();
   const [route, setRoute] = useState<AppRoute>(() => readRoute());
   const [gamesConfig, setGamesConfig] = useState<Record<string, GameConfigEntry>>({});
 
@@ -44,6 +46,19 @@ export const App: React.FC = () => {
   useEffect(() => {
     refreshGamesConfig();
   }, [refreshGamesConfig]);
+
+  useEffect(() => {
+    if (route.kind === 'admin') {
+      document.title = 'Game Admin — ONE Maritime Games';
+    } else if (route.kind === 'game') {
+      const entry = GAME_REGISTRY.find((g) => g.id === route.gameId);
+      document.title = entry
+        ? `${entry.title[lang] ?? entry.title.en} — ONE Maritime Games`
+        : 'ONE Maritime Games';
+    } else {
+      document.title = 'ONE Maritime Games';
+    }
+  }, [route, lang]);
 
   useEffect(() => {
     if (route.kind === 'redirect') {

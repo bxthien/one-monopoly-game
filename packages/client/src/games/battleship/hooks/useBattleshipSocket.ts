@@ -124,9 +124,11 @@ export function useBattleshipSocket() {
           },
           (res: any) => {
             if (res?.success) {
+              setErrorMsg(null);
               setRoom(res.room);
               setMyPlayerId(res.playerId);
               if (res.state) setGameState(res.state);
+              if (res.timer) setTurnTimer(res.timer);
             } else {
               clearSavedSession();
             }
@@ -144,6 +146,7 @@ export function useBattleshipSocket() {
     });
 
     socket.on('game:init', ({ state }: { state: ProjectedBattleshipState }) => {
+      setErrorMsg(null);
       setGameState(state);
       setTurnTimer(null);
     });
@@ -199,6 +202,7 @@ export function useBattleshipSocket() {
 
   const createRoom = useCallback(
     async (playerName: string, settings?: Partial<BattleshipSettings>, crew?: CrewId) => {
+      setErrorMsg(null);
       const res = await emitAck('room:create', { playerName, settings, crew });
       if (res?.success) {
         setRoom(res.room);
@@ -220,6 +224,7 @@ export function useBattleshipSocket() {
       settings?: Partial<BattleshipSettings>,
       crew?: CrewId
     ) => {
+      setErrorMsg(null);
       const created = await createRoom(playerName, settings, crew);
       if (!created?.success) return created;
       const botRes = await emitAck('room:add_bot', { roomId: created.roomId, difficulty });
@@ -234,6 +239,7 @@ export function useBattleshipSocket() {
 
   const joinRoom = useCallback(
     async (roomId: string, playerName: string, crew?: CrewId) => {
+      setErrorMsg(null);
       const res = await emitAck('room:join', { roomId, playerName, crew });
       if (res?.success) {
         setRoom(res.room);

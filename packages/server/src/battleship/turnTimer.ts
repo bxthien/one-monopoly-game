@@ -27,4 +27,8 @@ export class BattleshipTurnTimer {
       this.interval = null;
     }
   }
+
+  getRemainingSeconds(): number | null {
+    return this.interval ? this.remainingSeconds : null;
+  }
 }

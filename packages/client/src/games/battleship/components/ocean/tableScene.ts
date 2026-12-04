@@ -9,7 +9,7 @@ import { createSignals } from './signals.js';
 import {
   aimChart,
   chartCellAtNDC,
-  chartCellMatrix,
+  chartCellMatrix3d,
   HOME_BEARING,
   HOME_ELEVATION,
   screenNeighbor,
@@ -99,7 +99,8 @@ function initializeTable(
     );
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, software ? 1 : 1.6));
 
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.05, 200);
+  const FOV_DEG = 34;
+  const camera = new THREE.PerspectiveCamera(FOV_DEG, 1, 0.5, 200);
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   let reduced = motionPreference.matches;
   const light = new THREE.DirectionalLight('#ffdfa8', 2.05);
@@ -196,22 +197,19 @@ function initializeTable(
       bottom = Math.min(bottom, sy);
       top = Math.max(top, sy);
     }
-    const padX = w < 480 ? 0.02 : 0.04,
-      padY = w < 480 ? 0.043 : 0.05;
-    const scale =
-      Math.min(((1 - 2 * padX) * w) / (right - left), ((1 - 2 * padY) * h) / (top - bottom)) *
-      magnification;
-    const cx = (left + right) / 2,
-      cy = (bottom + top) / 2;
-    camera.left = cx - w / (2 * scale);
-    camera.right = cx + w / (2 * scale);
-    camera.top = cy + h / (2 * scale);
-    camera.bottom = cy - h / (2 * scale);
-    aimChart(camera, angle, elevation);
+    const padX = w < 480 ? 0.03 : 0.045,
+      padY = w < 480 ? 0.05 : 0.055;
+    const aspect = w / h;
+    const tanHalfFov = Math.tan((FOV_DEG * Math.PI) / 360);
+    const halfH = (top - bottom) / (2 * (1 - 2 * padY));
+    const halfW = (right - left) / (2 * (1 - 2 * padX));
+    const dist =
+      Math.max(halfH / tanHalfFov, halfW / (tanHalfFov * aspect)) / magnification + 2.5;
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
+    aimChart(camera, angle, elevation, dist);
     water.orientLabels(angle);
-    const matrix = chartCellMatrix(camera, size, w, h, inputGrid.clientWidth / size);
-    inputGrid.style.transform = `matrix(${matrix.join(',')})`;
+    inputGrid.style.transform = chartCellMatrix3d(camera, size, w, h, inputGrid.clientWidth);
     stage.style.setProperty('--ocean-bearing', `${-angle}rad`);
     viewDirty = false;
   }
@@ -331,6 +329,17 @@ function initializeTable(
         disposeFleetShip(entry.model);
         fleet.delete(id);
       }
+    water.setShips(
+      ships.map((ship) => {
+        const horizontal = ship.orientation === 'H';
+        return {
+          cx: ship.origin.col - size / 2 + (horizontal ? ship.length : 1) / 2,
+          cz: ship.origin.row - size / 2 + (horizontal ? 1 : ship.length) / 2,
+          hx: horizontal ? ship.length * 0.44 : 0.34,
+          hz: horizontal ? 0.34 : ship.length * 0.44,
+        };
+      }),
+    );
   }
   resize();
   const observer = new ResizeObserver(resize);

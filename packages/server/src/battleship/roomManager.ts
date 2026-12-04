@@ -245,7 +245,7 @@ export class BattleshipRoomManager {
     room.players.push({
       id: botId,
       crew: otherCrew(room.players[0].crew),
-      name: difficulty === 'captain' ? 'Captain ONE (Bot)' : 'Cadet ONE (Bot)',
+      name: difficulty === 'captain' ? 'Captain Bot' : 'Cadet Bot',
       isBot: true,
       botDifficulty: difficulty,
       isOnline: true,
@@ -382,6 +382,19 @@ export class BattleshipRoomManager {
 
   getPlayerIdBySocket(roomId: string, socketId: string): string | undefined {
     return this.getRoom(roomId)?.socketToPlayer.get(socketId);
+  }
+
+  getTimerSnapshot(
+    room: BattleshipRoom
+  ): { phase: 'PLACEMENT' | 'BATTLE'; remainingSeconds: number; playerId?: string } | null {
+    if (!room.gameState || room.gameState.phase === 'GAME_OVER') return null;
+    const remainingSeconds = room.timer.getRemainingSeconds();
+    if (remainingSeconds === null) return null;
+    if (room.gameState.phase === 'PLACEMENT') {
+      return { phase: 'PLACEMENT', remainingSeconds };
+    }
+    const active = room.gameState.players[room.gameState.activePlayerIndex];
+    return { phase: 'BATTLE', remainingSeconds, playerId: active.id };
   }
 
   disposeAll(): void {
