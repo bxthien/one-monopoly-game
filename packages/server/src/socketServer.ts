@@ -6,7 +6,10 @@ import { gameStateForPlayer, getTimerPlayerId, publicGameEvents, Room, RoomManag
 // Kept public here for callers consuming the socket projection directly.
 export { gameStateForPlayer } from './roomManager.js';
 
-export function setupSocketServer(httpServer: HttpServer): { io: Server; roomManager: RoomManager } {
+export function setupSocketServer(
+  httpServer: HttpServer,
+  options?: { isEnabled?: () => boolean }
+): { io: Server; roomManager: RoomManager } {
   const io = new Server(httpServer, {
     cors: {
       origin: '*',
@@ -72,6 +75,10 @@ export function setupSocketServer(httpServer: HttpServer): { io: Server; roomMan
         data: { playerName: string; token: VesselToken },
         callback?: (res: any) => void
       ) => {
+        if (options?.isEnabled && !options.isEnabled()) {
+          callback?.({ success: false, error: 'Game is currently disabled by admin.' });
+          return;
+        }
         const now = Date.now();
         if (now - lastCreateAt < CREATE_COOLDOWN_MS) {
           callback?.({ success: false, error: 'Thao tác quá nhanh. Vui lòng thử lại sau giây lát!' });

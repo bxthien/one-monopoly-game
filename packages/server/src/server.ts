@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setupSocketServer } from './socketServer.js';
+import { registerBattleshipSocket } from './battleship/socketNamespace.js';
+import { GameConfigStore } from './gameConfig.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,15 +31,56 @@ function getLocalIpAddress(): string {
 
 async function start() {
   const app = fastify({ logger: true });
+  const adminKey = process.env.ADMIN_KEY || 'one-admin';
+  const gamesConfigPath =
+    process.env.GAMES_CONFIG_PATH || path.resolve(__dirname, '../data/games-config.json');
+  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship'], gamesConfigPath);
 
   await app.register(fastifyCors, {
     origin: '*',
+    methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
   });
 
   // Health check route
   app.get('/health', async () => {
     return { status: 'ok', timestamp: new Date().toISOString() };
   });
+
+  // Public game availability config
+  app.get('/api/games', async () => {
+    return { games: gameConfigStore.getAll() };
+  });
+
+  // Admin game toggle endpoints
+  app.get('/api/admin/games', async (req, reply) => {
+    const provided = String(req.headers['x-admin-key'] ?? '');
+    if (provided !== adminKey) {
+      return reply.code(401).send({ error: 'Invalid admin key' });
+    }
+    return { games: gameConfigStore.getAll() };
+  });
+
+  app.patch<{ Params: { gameId: string }; Body: { enabled?: boolean } }>(
+    '/api/admin/games/:gameId',
+    async (req, reply) => {
+      const provided = String(req.headers['x-admin-key'] ?? '');
+      if (provided !== adminKey) {
+        return reply.code(401).send({ error: 'Invalid admin key' });
+      }
+      const { gameId } = req.params;
+      if (typeof req.body?.enabled !== 'boolean') {
+        return reply.code(400).send({ error: 'Body must include boolean enabled' });
+      }
+      try {
+        const entry = gameConfigStore.setEnabled(gameId, req.body.enabled);
+        return { gameId, ...entry, games: gameConfigStore.getAll() };
+      } catch (err) {
+        return reply.code(404).send({
+          error: err instanceof Error ? err.message : 'Unknown game',
+        });
+      }
+    }
+  );
 
   // Network info for LAN multiplayer
   app.get('/api/network-info', async () => {
@@ -83,7 +126,12 @@ async function start() {
   }
 
   // Setup Socket.io on Fastify's raw http server
-  setupSocketServer(app.server);
+  const { io } = setupSocketServer(app.server, {
+    isEnabled: () => gameConfigStore.isEnabled('monopoly'),
+  });
+  registerBattleshipSocket(io, {
+    isEnabled: () => gameConfigStore.isEnabled('battleship'),
+  });
 
   const PORT = Number(process.env.PORT) || 3000;
   const HOST = process.env.HOST || '0.0.0.0';

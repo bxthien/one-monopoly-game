@@ -30,8 +30,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = locale.meta.pageTitle;
-  }, [lang, locale.meta.pageTitle]);
+  }, [lang]);
 
   const setLang = (newLang: Language) => {
     setLangState(newLang);
