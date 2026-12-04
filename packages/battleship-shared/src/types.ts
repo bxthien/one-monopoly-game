@@ -1,3 +1,5 @@
+import type { ShotStyle } from './shotStyle.js';
+
 export type CrewId = 'kitt' | 'brine';
 
 export const DEFAULT_GRID_SIZE = 10;
@@ -123,6 +125,7 @@ export type BattleshipAction =
     }
   | {
       type: 'FIRE_SHOT';
+      shotStyle?: ShotStyle;
       playerId: string;
       row: number;
       col: number;
@@ -143,6 +146,7 @@ export type BattleshipEvent =
     }
   | {
       type: 'SHOT_FIRED';
+      shotStyle?: ShotStyle;
       shooterId: string;
       targetId: string;
       row: number;

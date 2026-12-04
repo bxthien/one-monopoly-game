@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Clock3, Crosshair, Flag, Radio, Ship, WifiOff } from 'lucide-react';
-import type { Coord, CrewId, ProjectedBattleshipState } from '@one-games/battleship-shared';
+import type { Coord, CrewId, ProjectedBattleshipState, ShotStyle } from '@one-games/battleship-shared';
 import type {
   BattleshipReaction,
   BattleshipRoomView,
@@ -14,6 +14,7 @@ import { OceanTable } from './OceanTable.js';
 import { CrewBadge } from './CrewBadge.js';
 import { FleetStatusBar } from './FleetStatusBar.js';
 import { FleetOverview } from './FleetOverview.js';
+import { ShotStylePicker, shotStyleLabel, useShotStyle } from './ShotStylePicker.js';
 import './navalMatch.css';
 
 interface BattleHudProps {
@@ -27,7 +28,7 @@ interface BattleHudProps {
   myPlayerId: string;
   turnTimer: BattleshipTimerView | null;
   reactions: BattleshipReaction[];
-  onFireShot: (row: number, col: number) => Promise<unknown>;
+  onFireShot: (row: number, col: number, style: ShotStyle) => Promise<unknown>;
   onSurrender: () => Promise<void>;
   onSendReaction: (emoji: string) => Promise<void>;
 }
@@ -56,6 +57,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   const [view, setView] = useState<'enemy' | 'own'>(isMyTurn || !inBattle ? 'enemy' : 'own');
   const [confirmSurrender, setConfirmSurrender] = useState(false);
 
+  const [shotStyle, chooseShotStyle] = useShotStyle();
   const boardRef = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
   const nextView = strike
@@ -101,7 +103,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
       if (subject.incomingShots.some((s) => s.row === row && s.col === col)) return;
       sending.current = true;
       try {
-        await onFireShot(row, col);
+        await onFireShot(row, col, shotStyle);
       } finally {
         sending.current = false;
       }
@@ -120,12 +122,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
           <p className={isMyTurn ? 'naval-turn-active' : ''} role="status">
             {inBattle && <span className={`naval-signal-dot ${isMyTurn ? 'is-hot' : 'is-pending'}`} />}
             {strike
-              ? pick({
-                  en: `Shot at ${strikeCell}`,
-                  vi: `Phát bắn tại ${strikeCell}`,
-                  ko: `${strikeCell} 사격`,
-                  zh: `射击 ${strikeCell}`,
-                })
+              ? `${pick(shotStyleLabel(strike.style))} · ${strikeCell}`
               : !inBattle
                 ? pick({
                     en: 'Both fleets are now visible.',
@@ -226,6 +223,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
               {gameState.gridSize} × {gameState.gridSize}
             </span>
           </header>
+          {gameState.phase === 'BATTLE' && <ShotStylePicker value={shotStyle} onChange={chooseShotStyle} />}
           <div
             ref={boardRef}
             className={`naval-chart-stage ${spatial ? '' : 'naval-chart-stage--flat'}`}

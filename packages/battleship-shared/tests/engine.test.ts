@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createInitialState,
+  SHOT_STYLES,
+  botShotStyle,
+  normalizeShotStyle,
   dispatch,
   type BattleshipState,
   type ShipPlacementInput,
@@ -91,6 +94,34 @@ test('switches turn on miss and keeps turn on hit when bonusTurnOnHit is true', 
   if (!miss.ok) throw new Error(miss.error);
   assert.equal(miss.state.activePlayerIndex, 1);
   assert.equal(miss.state.lastShot?.outcome, 'miss');
+});
+
+test('the bot cycles through every live shot style using its existing shot count', () => {
+  const cycle = Array.from({ length: SHOT_STYLES.length }, (_, priorShots) => botShotStyle(priorShots));
+  assert.deepEqual(new Set(cycle), new Set(SHOT_STYLES));
+  assert.equal(botShotStyle(cycle.length), cycle[0]);
+});
+
+test('a cosmetic shot style changes only the live event', () => {
+  const battle = setupBattleState(true);
+  const action = { type: 'FIRE_SHOT', playerId: 'p1', row: 5, col: 0 } as const;
+  const classic = dispatch(battle, action);
+  if (!classic.ok) throw new Error(classic.error);
+  assert.equal(classic.events.find(event => event.type === 'SHOT_FIRED')?.shotStyle, 'missile');
+  assert.ok(!('shotStyle' in classic.state.lastShot!));
+  assert.ok(!('shotStyle' in classic.state.players[1].incomingShots[0]));
+
+  for (const shotStyle of SHOT_STYLES) {
+    const styled = dispatch(battle, { ...action, shotStyle });
+    if (!styled.ok) throw new Error(styled.error);
+    assert.deepEqual(styled.state, classic.state);
+    assert.deepEqual(styled.events, classic.events.map(event =>
+      event.type === 'SHOT_FIRED' ? { ...event, shotStyle } : event
+    ));
+  }
+  for (const unknown of [undefined, null, '', 'whirlpool', ['plane'], { shotStyle: 'orca' }]) {
+    assert.equal(normalizeShotStyle(unknown), 'missile');
+  }
 });
 
 test('switches turn on hit when bonusTurnOnHit is false', () => {

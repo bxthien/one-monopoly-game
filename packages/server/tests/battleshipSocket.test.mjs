@@ -135,6 +135,48 @@ test('creates room, joins second player, hides enemy ships, and supports reconne
   }
 });
 
+test('both captains receive the selected shot style, with classic defaults for older senders', async () => {
+  const server = await startTestServer();
+  const clients = [0, 1].map(() => createClient(server.baseUrl, { transports: ['websocket'] }));
+  try {
+    await Promise.all(clients.map(client => waitForEvent(client, 'connect')));
+    const { roomId } = await emitAck(clients[0], 'room:create', { playerName: 'Alice' });
+    await emitAck(clients[1], 'room:join', { roomId, playerName: 'Bob' });
+    await emitAck(clients[0], 'room:start', { roomId });
+    await emitAck(clients[0], 'game:place_fleet', { roomId, ships: FLEET_A });
+    await emitAck(clients[1], 'game:place_fleet', { roomId, ships: FLEET_B });
+
+    // Shots at the right edge miss both test fleets, so each seat can send.
+    const requests = [
+      { row: 0, col: 9, shotStyle: 'tsunami' },
+      { row: 1, col: 9, shotStyle: 'orca' },
+      { row: 2, col: 9, shotStyle: { unknown: true } },
+      { row: 3, col: 9 },
+    ];
+    const expectedStyles = ['tsunami', 'orca', 'missile', 'missile'];
+    for (const [index, request] of requests.entries()) {
+      const packets = clients.map(client => waitForEvent(client, 'game:update',
+        packet => packet.events.some(event => event.type === 'SHOT_FIRED')
+      ));
+      const ack = await emitAck(clients[index % 2], 'game:fire', { roomId, ...request });
+      assert.equal(ack.success, true);
+      const [first, second] = await Promise.all(packets);
+      assert.deepEqual(first.events, second.events);
+      const event = first.events.find(event => event.type === 'SHOT_FIRED');
+      assert.equal(event.shotStyle, expectedStyles[index]);
+      assert.equal(event.shooterId, first.state.players[index % 2].id);
+      assert.equal(event.outcome, 'miss');
+      for (const [seat, packet] of [first, second].entries()) {
+        assert.equal(packet.state.players[1 - seat].ships.length, 0);
+        assert.ok(!('shotStyle' in packet.state.lastShot));
+      }
+    }
+  } finally {
+    clients.forEach(client => client.disconnect());
+    await server.close();
+  }
+});
+
 test('explicit room:leave mid-game triggers immediate SURRENDER', async () => {
   const server = await startTestServer();
   const c1 = createClient(server.baseUrl, { transports: ['websocket'] });
@@ -166,7 +208,9 @@ test('plays against Captain bot and supports instant bot rematch', async () => {
 
   try {
     await waitForEvent(c1, 'connect');
-    const { roomId } = await emitAck(c1, 'room:create', { playerName: 'Solo' });
+    const { roomId, playerId } = await emitAck(c1, 'room:create', {
+      playerName: 'Solo', settings: { bonusTurnOnHit: false },
+    });
     const addBotRes = await emitAck(c1, 'room:add_bot', { roomId, difficulty: 'captain' });
     assert.equal(addBotRes.success, true);
 
@@ -178,9 +222,14 @@ test('plays against Captain bot and supports instant bot rematch', async () => {
     await emitAck(c1, 'game:place_fleet', { roomId, ships: FLEET_A });
     await battleP;
 
-    // Fire one shot; if miss, bot responds automatically
-    const fireRes = await emitAck(c1, 'game:fire', { roomId, row: 0, col: 0 });
-    assert.equal(fireRes.success, true);
+    for (const [col, expectedStyle] of ['plane', 'iceberg'].entries()) {
+      const botUpdate = waitForEvent(c1, 'game:update', packet =>
+        packet.events.some(event => event.type === 'SHOT_FIRED' && event.shooterId !== playerId)
+      );
+      assert.equal((await emitAck(c1, 'game:fire', { roomId, row: 0, col })).success, true);
+      const packet = await botUpdate;
+      assert.equal(packet.events.find(event => event.type === 'SHOT_FIRED').shotStyle, expectedStyle);
+    }
 
     // Surrender & instant rematch
     const overP = waitForEvent(c1, 'game:update', (d) => d.state.phase === 'GAME_OVER');

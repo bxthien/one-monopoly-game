@@ -6,12 +6,7 @@ import { createHarbor } from './harbor.js';
 import { createWater } from './water.js';
 import { createSignals } from './signals.js';
 import { createStrikeEffect } from './strikeEffect.js';
-import {
-  chartBeforeImpact,
-  STRIKE_DURATION_MS,
-  STRIKE_FLIGHT_MS,
-  strikeProgress,
-} from '../shotPresentation.js';
+import { chartBeforeImpact, strikeTiming, strikeProgress } from '../shotPresentation.js';
 
 import {
   aimChart,
@@ -265,6 +260,11 @@ function initializeTable(
       if (strike) stage.dataset.strikeOutcome = strike.outcome;
       else delete stage.dataset.strikeOutcome;
     }
+    const style = strike ? (strike.style ?? 'missile') : undefined;
+    if (stage.dataset.strikeStyle !== style) {
+      if (style) stage.dataset.strikeStyle = style;
+      else delete stage.dataset.strikeStyle;
+    }
     const seconds = reduced ? 0 : now / 1000;
     water.time.value = seconds;
     for (const { model, response } of fleet.values()) {
@@ -280,8 +280,8 @@ function initializeTable(
         // Briefly increase the software refresh rate for the falling piece.
         delay = playing ? (software ? 1000 / 24 : 1000 / 48) : software ? 125 : 1000 / 24;
       } else if (strike && phase !== 'done') {
-        const until =
-          phase === 'waiting' ? 0 : phase === 'flight' ? STRIKE_FLIGHT_MS : STRIKE_DURATION_MS;
+        const timing = strikeTiming(strike.style);
+        const until = phase === 'waiting' ? 0 : phase === 'flight' ? timing.impact : timing.duration;
         delay = Math.max(1, Math.ceil(strike.startedAt + until - now) + 1);
       }
       if (delay !== undefined) {
@@ -411,7 +411,8 @@ function initializeTable(
     update(props: BattleshipBoardProps) {
       if (
         latestChart?.strike?.id !== props.strike?.id ||
-        latestChart?.strike?.startedAt !== props.strike?.startedAt
+        latestChart?.strike?.startedAt !== props.strike?.startedAt ||
+        latestChart?.strike?.style !== props.strike?.style
       ) {
         clearTimeout(timer);
         timer = 0;
