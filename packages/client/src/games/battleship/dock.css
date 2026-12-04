@@ -29,10 +29,12 @@
   outline-offset: 3px;
 }
 .dock-header {
-  position: relative;
-  z-index: 6;
+  position: sticky;
+  top: 0;
+  z-index: 30;
   border-bottom: 1px solid #253840;
-  background: #0b181f;
+  background: rgba(11, 24, 31, 0.94);
+  backdrop-filter: blur(8px);
 }
 .dock-bar,
 .dock-home {

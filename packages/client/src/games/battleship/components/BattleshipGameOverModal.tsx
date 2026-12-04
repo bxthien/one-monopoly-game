@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { ArrowLeft, Flag, RotateCcw, Trophy } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, Flag, RotateCcw, Trophy, X } from 'lucide-react';
 import type { ProjectedBattleshipState } from '@one-games/battleship-shared';
 import type { BattleshipRoomView } from '../hooks/useBattleshipSocket.js';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
@@ -22,10 +22,25 @@ export const BattleshipGameOverModal: React.FC<BattleshipGameOverModalProps> = (
 }) => {
   const { pick } = useBattleshipText();
   const winner = gameState.players.find((p) => p.id === gameState.winnerId);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
+  const [dismissed, setDismissed] = useState(false);
+
   useEffect(() => {
-    title.current?.focus();
-  }, []);
+    setDismissed(false);
+  }, [gameState.winnerId, gameState.winReason]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!dismissed && !dialog.open) {
+      dialog.showModal();
+      title.current?.focus();
+    } else if (dismissed && dialog.open) {
+      dialog.close();
+    }
+  }, [dismissed]);
+
   const isWinner = winner?.id === myPlayerId;
   const loser = gameState.players.find((p) => p.id !== gameState.winnerId);
   const hasBot = room.players.some((p) => p.isBot);
@@ -33,9 +48,30 @@ export const BattleshipGameOverModal: React.FC<BattleshipGameOverModalProps> = (
   const humanCount = room.players.filter((p) => !p.isBot).length;
   const loserName = loser?.name ?? pick({ en: 'Opponent', vi: 'Đối thủ', ko: '상대', zh: '对手' });
 
+  if (dismissed) {
+    return null;
+  }
+
   return (
-    <section className="naval-match naval-report" aria-labelledby="naval-result">
-      <div className="naval-report-card">
+    <dialog
+      ref={dialogRef}
+      className="naval-report-dialog"
+      aria-labelledby="naval-result"
+      onCancel={(e) => {
+        e.preventDefault();
+        setDismissed(true);
+      }}
+    >
+      <div className="naval-report-modal-card">
+        <button
+          type="button"
+          className="naval-report-close"
+          onClick={() => setDismissed(true)}
+          aria-label={pick({ en: 'Close', vi: 'Đóng', ko: '닫기', zh: '关闭' })}
+        >
+          <X size={16} />
+        </button>
+
         <div className="naval-report-overview">
           <span className={`naval-result-emblem ${isWinner ? 'is-victory' : ''}`} aria-hidden>
             {isWinner ? <Trophy size={29} strokeWidth={1.5} /> : <Flag size={29} strokeWidth={1.5} />}
@@ -68,6 +104,7 @@ export const BattleshipGameOverModal: React.FC<BattleshipGameOverModalProps> = (
             </p>
           </div>
         </div>
+
         <div className="naval-report-stats">
           <table>
             <caption className="sr-only">
@@ -106,6 +143,7 @@ export const BattleshipGameOverModal: React.FC<BattleshipGameOverModalProps> = (
             </tbody>
           </table>
         </div>
+
         <div className="naval-report-actions">
           <button
             type="button"
@@ -122,16 +160,16 @@ export const BattleshipGameOverModal: React.FC<BattleshipGameOverModalProps> = (
                   ko: `대기 중 (${room.rematchVotes.length}/${humanCount})`,
                   zh: `等待中（${room.rematchVotes.length}/${humanCount}）`,
                 })
-              : pick({ en: 'Rematch', vi: 'Tái đấu', ko: '재대결', zh: '再来一局' })}
+              : pick({ en: 'Rematch', vi: 'Chơi lại', ko: '재대결', zh: '再来一局' })}
           </button>
           {onBackToHub && (
             <button type="button" onClick={onBackToHub} className="naval-tool">
               <ArrowLeft size={14} aria-hidden />
-              {pick({ en: 'Games', vi: 'Chọn game', ko: '게임 목록', zh: '游戏大厅' })}
+              {pick({ en: 'Exit', vi: 'Thoát', ko: '나가기', zh: '退出' })}
             </button>
           )}
         </div>
       </div>
-    </section>
+    </dialog>
   );
 };

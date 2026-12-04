@@ -275,9 +275,50 @@
   color: var(--naval-cyan);
 }
 .naval-chart-stage {
+  position: relative;
   min-width: 0;
   width: 100%;
   background: #091c29;
+}
+.naval-turn-toast {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 5;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid #f59b70;
+  background: rgba(16, 35, 49, 0.92);
+  color: #ffe3d3;
+  font-family: var(--naval-display);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  animation: naval-turn-toast-anim 1.85s ease-out forwards;
+}
+@keyframes naval-turn-toast-anim {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -10px) scale(0.95);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.98);
+  }
 }
 .naval-chart-stage > .ocean-table {
   border: 0;
@@ -666,16 +707,50 @@
   border-radius: 3px;
   background: #142c39;
 }
-.naval-report {
-  padding-bottom: 0;
-}
-.naval-report-card {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr auto;
-  gap: 22px;
-  align-items: center;
-  padding: 22px;
+.naval-report-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(92vw, 480px);
+  border: 1px solid var(--naval-line);
   border-top: 2px solid #f59b70;
+  border-radius: 16px;
+  background: #102331;
+  color: var(--naval-paper);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+.naval-report-dialog::backdrop {
+  background: rgba(5, 13, 20, 0.72);
+  backdrop-filter: blur(4px);
+}
+.naval-report-modal-card {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  padding: 24px;
+}
+.naval-report-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--naval-line);
+  background: #15323f;
+  color: var(--naval-muted);
+}
+.naval-report-close:hover {
+  color: var(--naval-paper);
+  border-color: var(--naval-cyan);
+}
+.naval-report-dialog h2 {
+  font-family: var(--naval-display);
+  font-size: clamp(26px, 2.5vw, 32px);
+  line-height: 1.08;
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 .naval-report-overview {
   gap: 14px;
@@ -742,11 +817,6 @@
   .naval-chart-stage > .ocean-table {
     display: flex;
     flex-direction: column;
-  }
-  .naval-chart-stage .ocean-table-toolbar {
-    order: -1;
-    border-top: 0;
-    border-bottom: 1px solid #3f626b;
   }
   .naval-chart-stage .ocean-table-stage {
     max-height: min(84dvh, 920px);
