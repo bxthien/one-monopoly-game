@@ -6,6 +6,7 @@ import type {
   BattleshipSettings,
   ProjectedBattleshipState,
   ShipPlacementInput,
+  AircraftChoice,
   ShotStyleChoice,
 } from '@one-games/battleship-shared';
 import { createShotPlayback, type BattleStrike } from './shotPlayback.js';
@@ -346,9 +347,12 @@ export function useBattleshipSocket() {
   );
 
   const fireShot = useCallback(
-    async (row: number, col: number, shotStyle: ShotStyleChoice) => {
+    async (row: number, col: number, shotStyle: ShotStyleChoice, aircraft?: AircraftChoice) => {
       if (!room) return { success: false };
-      const res = await emitAck('game:fire', { roomId: room.id, row, col, shotStyle }, 6000);
+      const res = await emitAck('game:fire', {
+        roomId: room.id, row, col, shotStyle,
+        ...(shotStyle === 'plane' && aircraft ? { aircraft } : {}),
+      }, 6000);
       if (!res?.success && res?.error) setErrorMsg(res.error);
       return res;
     },

@@ -16,6 +16,19 @@ export function resolveShotStyleChoice(value: ShotStyleChoice | undefined, rng: 
   return value === 'random' ? SHOT_STYLES[Math.floor(rng() * SHOT_STYLES.length)] : normalizeShotStyle(value);
 }
 
+export const AIRCRAFT_TYPES = ['b-52', 'su-30', 'mig-21'] as const;
+export type AircraftType = (typeof AIRCRAFT_TYPES)[number];
+export type AircraftChoice = AircraftType | 'auto';
+
+export function normalizeAircraftChoice(value: unknown): AircraftChoice {
+  return AIRCRAFT_TYPES.find(aircraft => aircraft === value) ?? 'auto';
+}
+
+export function resolveAircraftChoice(value: AircraftChoice | undefined, rng: () => number = Math.random): AircraftType {
+  const choice = normalizeAircraftChoice(value);
+  return choice === 'auto' ? AIRCRAFT_TYPES[Math.floor(rng() * AIRCRAFT_TYPES.length)] : choice;
+}
+
 export function botShotStyle(shotsFired: number): ShotStyle {
   // The shot counter already exists. Cycling leaves the targeting RNG untouched.
   return SHOT_STYLES[(shotsFired + 1) % SHOT_STYLES.length];

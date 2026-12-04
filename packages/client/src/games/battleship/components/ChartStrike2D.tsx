@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
-import { getShipCells, type Coord } from '@one-games/battleship-shared';
+import { getShipCells, type AircraftType, type Coord } from '@one-games/battleship-shared';
+import { aircraftArt } from './aircraftArt.js';
 import {
   strikeTiming,
   strikeProgress,
@@ -15,7 +16,7 @@ function ellipse(
   y: number,
   rx: number,
   ry: number,
-  color: string,
+  color: string | CanvasGradient,
   rotation = 0,
 ) {
   ctx.beginPath();
@@ -246,9 +247,9 @@ function paintBomb(ctx: CanvasRenderingContext2D, x: number, y: number, angle: n
   ctx.rotate(angle);
   polygon(ctx, [[-0.16, -0.1], [-0.065, -0.055], [-0.065, 0.055], [-0.16, 0.1]], '#c24b49', '#3f4250');
   const body = ctx.createLinearGradient(0, -0.1, 0, 0.1);
-  body.addColorStop(0, '#9aadb3');
-  body.addColorStop(0.38, '#536974');
-  body.addColorStop(1, '#273646');
+  body.addColorStop(0, '#9bcbd0');
+  body.addColorStop(0.38, '#367e88');
+  body.addColorStop(1, '#214c59');
   ctx.beginPath();
   ctx.ellipse(0, 0, 0.16, 0.096, 0, 0, TAU);
   ctx.fillStyle = body;
@@ -256,81 +257,84 @@ function paintBomb(ctx: CanvasRenderingContext2D, x: number, y: number, angle: n
   ctx.strokeStyle = '#182a37';
   ctx.lineWidth = 0.02;
   ctx.stroke();
-  polygon(ctx, [[0.06, -0.088], [0.1, -0.071], [0.1, 0.073], [0.06, 0.09]], '#fed184');
+  polygon(ctx, [[0.025, -0.094], [0.077, -0.084], [0.077, 0.084], [0.025, 0.094]], '#fff0c6');
+  polygon(ctx, [[-0.065, -0.088], [-0.045, -0.093], [-0.045, 0.093], [-0.065, 0.088]], '#e75b44');
   ctx.restore();
 }
 
-function paintPlane(ctx: CanvasRenderingContext2D) {
-  const wing = '#7eacae';
-  const dark = '#214556';
-  polygon(ctx, [
-    [-0.48, -0.065], [-0.57, -0.29], [-0.43, -0.27], [-0.24, -0.075],
-    [-0.24, 0.075], [-0.43, 0.27], [-0.57, 0.29], [-0.48, 0.065],
-  ], wing, dark);
-  polygon(ctx, [
-    [-0.18, -0.058], [-0.37, -0.64], [-0.19, -0.65], [0.25, -0.122],
-    [0.25, 0.122], [-0.19, 0.65], [-0.37, 0.64], [-0.18, 0.058],
-  ], wing, dark);
-  polygon(ctx, [[-0.35, -0.58], [-0.27, -0.64], [-0.19, -0.64], [-0.133, -0.566]], '#ef8055');
-  polygon(ctx, [[-0.35, 0.58], [-0.27, 0.64], [-0.19, 0.64], [-0.133, 0.566]], '#ef8055');
-  const body = ctx.createLinearGradient(0, -0.153, 0, 0.153);
-  body.addColorStop(0, '#fff4d5');
-  body.addColorStop(0.56, '#dbe6d5');
-  body.addColorStop(1, '#7eabae');
-  ctx.beginPath();
-  ctx.moveTo(-0.62, 0);
-  ctx.quadraticCurveTo(-0.27, -0.165, 0.35, -0.145);
-  ctx.quadraticCurveTo(0.61, -0.143, 0.64, 0);
-  ctx.quadraticCurveTo(0.61, 0.143, 0.35, 0.145);
-  ctx.quadraticCurveTo(-0.27, 0.165, -0.62, 0);
-  ctx.fillStyle = body;
-  ctx.fill();
-  ctx.strokeStyle = dark;
-  ctx.lineWidth = 0.025;
-  ctx.stroke();
-  ellipse(ctx, 0.255, 0, 0.2, 0.08, '#2d6174');
-  ellipse(ctx, 0.281, -0.027, 0.113, 0.022, '#9fe6df');
-  ellipse(ctx, 0.637, 0, 0.08, 0.234, '#c9f0e94f', -0.13);
-  ellipse(ctx, 0.633, 0, 0.069, 0.07, '#d28356');
-  ellipse(ctx, 0.665, 0, 0.034, 0.035, '#f3c17b');
+const planePaths = new Map<AircraftType, { path: Path2D; fill: string }[]>();
+
+function paintPlane(ctx: CanvasRenderingContext2D, aircraft: AircraftType) {
+  let layers = planePaths.get(aircraft);
+  if (!layers) {
+    layers = aircraftArt[aircraft].map(({ d, fill }) => ({ path: new Path2D(d), fill }));
+    planePaths.set(aircraft, layers);
+  }
+  ctx.save();
+  ctx.scale(1 / 118, 1 / 118);
+  for (const layer of layers) {
+    ctx.fillStyle = layer.fill;
+    ctx.fill(layer.path);
+  }
+  ctx.restore();
 }
 
-function planeFlight(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: number) {
+const planeBank: Record<AircraftType, number> = { 'b-52': 0.038, 'su-30': 0.11, 'mig-21': 0.154 };
+
+function planeFlight(
+  ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: number, aircraft: AircraftType,
+  phase: 'flight' | 'impact' = 'flight',
+) {
+  const departure = phase === 'impact' ? clamp(p / 0.54) : 0;
+  if (departure >= 1) return;
+
+  const step = phase === 'flight' ? p : 1;
   const direction = crossChart(x, size);
-  const rise = y > 1.3 ? -0.98 : 0.96;
+  const rise = y < 1.95 ? 1.02 : -1.02;
   const release = 0.39;
   const releaseX = x - direction * 0.63;
-  const planeX = releaseX + direction * (p - release) * 4.25;
-  const planeY = y + rise + Math.sin(p * TAU) * 0.075;
-  const latchOffset = Math.sign(rise) * 0.25;
-  target(ctx, x, y, 0.38 + 0.07 * (1 - p), '#ffc58a');
-  const drop = clamp((p - release) / (1 - release));
-  if (p >= release) {
-    const bx = releaseX + (x - releaseX) * drop;
-    const by = y + (rise + Math.sin(release * TAU) * 0.075 - latchOffset) * (1 - drop ** 2);
-    const pitch = Math.atan2(y - by, x - bx);
-    for (let i = 1; i <= 3; i++) {
-      const back = Math.max(0, drop - i * 0.077);
-      ellipse(
-        ctx,
-        releaseX + (x - releaseX) * back,
-        y + (rise + Math.sin(release * TAU) * 0.075 - latchOffset) * (1 - back ** 2),
-        0.07 - i * 0.012, 0.046, `rgba(245,224,179,${0.29 - i * 0.049})`,
-      );
+  const planeX = releaseX + direction * ((step - release) * 4.25 + departure * 1.77);
+  const planeY = y + rise + Math.sin(step * TAU) * 0.075 + Math.sign(rise) * departure * 0.24;
+  const latchOffset = Math.sign(rise) * 0.28;
+  const releaseHeight = rise + Math.sin(release * TAU) * 0.075 - latchOffset;
+  const drop = clamp((step - release) / (1 - release));
+
+  if (phase === 'flight') {
+    target(ctx, x, y, 0.38 + 0.07 * (1 - step), '#ffc58a');
+    if (step >= release) {
+      const bx = releaseX + (x - releaseX) * drop;
+      const by = y + releaseHeight * (1 - drop ** 2);
+      for (let i = 1; i <= 3; i++) {
+        const back = Math.max(0, drop - i * 0.077);
+        ellipse(
+          ctx, releaseX + (x - releaseX) * back, y + releaseHeight * (1 - back ** 2),
+          0.07 - i * 0.012, 0.046, `rgba(245,224,179,${0.29 - i * 0.049})`,
+        );
+      }
+      paintBomb(ctx, bx, by, Math.atan2(y - by, x - bx));
     }
-    paintBomb(ctx, bx, by, pitch);
   }
 
   ctx.save();
   ctx.translate(planeX, planeY);
-  ctx.scale(direction * 1.35, 1.1);
-  for (let i = 1; i <= 4; i++) {
-    ellipse(ctx, -0.55 - 0.19 * i, -0.027 * Math.sin(i + p * 13), 0.07 + i * 0.019, 0.052 + i * 0.018,
-      `rgba(195,233,230,${0.28 - 0.05 * i})`);
+  ctx.scale(direction * 1.14, 0.97 - 0.15 * departure);
+  ctx.rotate(planeBank[aircraft] * Math.sin(step * TAU) - Math.sign(rise) * 0.18 * departure);
+  ctx.globalAlpha *= 1 - departure ** 2.4;
+  const exhaust = aircraft === 'mig-21' ? [0] : aircraft === 'su-30' ? [-0.128, 0.128] : [-0.35, 0.35];
+  for (const offset of exhaust) {
+    for (let i = 1; i <= 4; i++) {
+      ellipse(
+        ctx, -0.67 - 0.16 * i, offset - 0.023 * Math.sin(i + step * 13),
+        0.061 + i * 0.016, 0.025 + i * 0.015, `rgba(195,233,230,${0.26 - 0.049 * i})`,
+      );
+    }
   }
-  paintPlane(ctx);
+  paintPlane(ctx, aircraft);
   ctx.restore();
-  if (p < release) paintBomb(ctx, planeX, planeY - latchOffset, direction > 0 ? 0 : Math.PI);
+
+  if (phase === 'flight' && step < release) {
+    paintBomb(ctx, planeX, planeY - latchOffset, direction > 0 ? 0 : Math.PI);
+  }
 }
 
 function paintIceberg(ctx: CanvasRenderingContext2D) {
@@ -541,202 +545,194 @@ function orcaFlight(ctx: CanvasRenderingContext2D, x: number, y: number, size: n
   ctx.restore();
 }
 
-function sharkWake(ctx: CanvasRenderingContext2D, x: number, y: number, direction: number, progress: number) {
+const smoothPhase = (start: number, end: number, progress: number) => {
+  const p = clamp((progress - start) / (end - start));
+  return p * p * (3 - 2 * p);
+};
+
+function sharkBoil(ctx: CanvasRenderingContext2D, x: number, y: number, p: number, strength: number) {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(direction, 1);
-  ctx.globalAlpha = clamp(1 - progress);
-  ellipse(ctx, -0.48, 0.01, 0.98, 0.19, '#082f46');
-  ctx.beginPath();
-  ctx.moveTo(-1.36, -0.27);
-  ctx.bezierCurveTo(-0.78, -0.26, -0.31, -0.11, 0.03, 0);
-  ctx.bezierCurveTo(-0.37, 0.14, -0.74, 0.24, -1.37, 0.29);
-  ctx.strokeStyle = '#9ce1df';
-  ctx.lineWidth = 0.027;
-  ctx.stroke();
-  for (let i = 0; i < 7; i++) {
-    const offset = (i % 2 ? 1 : -1) * (0.056 + i * 0.031);
-    ellipse(ctx, -0.35 - i * 0.17, offset, 0.053 + i * 0.009, 0.015, '#d3fcf0', -offset * 0.4);
+  const spread = 0.41 + strength * 0.2;
+  const shade = ctx.createRadialGradient(0, 0, 0.035, 0, 0, spread);
+  shade.addColorStop(0, '#051a2dd9');
+  shade.addColorStop(0.71, '#0a2c439c');
+  shade.addColorStop(1, '#0a2c4300');
+  ellipse(ctx, 0, 0, spread, spread * 0.87, shade);
+  for (let i = 0; i < 3; i++) {
+    const pulse = (p * 2.4 + i / 3) % 1;
+    ctx.globalAlpha = (1 - pulse) * (0.48 + strength * 0.27);
+    ring(ctx, 0, 0, 0.16 + pulse * (0.38 + strength * 0.22), '#8debde', 0.022, 0.78);
+  }
+  for (let i = 0; i < 12; i++) {
+    const foam = (p * 3.4 + (i % 3) * 0.32) % 1;
+    const angle = i * TAU / 12 + p * 0.31;
+    const radius = 0.17 + foam * (0.38 + strength * 0.16);
+    const size = (0.013 + foam * 0.037) * (i % 3 ? 0.8 : 1.24);
+    ctx.globalAlpha = clamp(Math.sin(foam * Math.PI) * (0.65 + strength * 0.35));
+    ellipse(ctx, Math.cos(angle) * radius, Math.sin(angle) * radius * 0.8, size, size * 0.57, '#c6fbec', angle);
   }
   ctx.restore();
 }
 
-function sharkTeeth(ctx: CanvasRenderingContext2D, side: number) {
-  // The gaps between the teeth are broad enough to read on a small board.
-  for (let i = 0; i < 6; i++) {
-    const place = 0.087 + i * 0.089;
-    const length = 0.078 + 0.065 * Math.sin((i / 6) * Math.PI);
-    polygon(ctx, [
-      [place - 0.038, 0],
-      [place + 0.037, 0],
-      [place - 0.006, length * side],
-    ], i === 4 ? '#fff7cd' : '#e8f1de');
+function sharkTeeth(ctx: CanvasRenderingContext2D, open: number, top: number, bottom: number) {
+  ctx.save();
+  ctx.globalAlpha *= smoothPhase(0.07, 0.27, open);
+  for (const side of [-1, 1]) {
+    const lip = side === 1 ? top : bottom;
+    for (let i = 0; i < 9; i++) {
+      const x = (i - 4) * 0.093 + (side === 1 ? 0 : 0.021);
+      const y = lip + (-0.027 - lip) * (x / 0.447) ** 2;
+      const reach = Math.min(0.17, open * 0.24) * (1 - Math.abs(x) * 0.87) * (side > 0 ? 1 : 0.76);
+      const width = (1 - Math.abs(x) * 0.52) * 0.038;
+      polygon(ctx, [[x - width, y], [x + width, y], [x + x * 0.042, y + reach * side]],
+        i % 3 === 0 ? '#fff7d7' : '#dbe6d6');
+    }
   }
+  ctx.restore();
 }
 
-function paintMegalodon(ctx: CanvasRenderingContext2D, open: number, wag: number) {
-  const upperAngle = -0.27 * open;
-  const lowerAngle = 0.96 * open;
+function paintMegalodon(ctx: CanvasRenderingContext2D, open: number) {
+  polygon(ctx, [[0.01, -0.66], [-0.11, -0.91], [-0.04, -1.08], [0.2, -0.91], [0.34, -0.69]], '#3b6680', '#14384d');
+  polygon(ctx, [[-0.035, -1.055], [0.171, -0.9], [0.222, -0.744], [0.071, -0.851]], '#628c9b');
 
-  // The tail, swept dorsal fin, and flared pectoral fin keep the profile sharp.
-  ctx.save();
-  ctx.translate(-2.14, 0.02);
-  ctx.rotate(wag);
-  polygon(ctx, [[0, -0.055], [-0.273, -0.65], [-0.305, -0.73], [-0.115, -0.627],
-    [0.153, -0.08], [-0.17, 0.46], [-0.26, 0.46], [-0.145, 0.178]], '#416575', '#12394a');
-  polygon(ctx, [[-0.27, -0.65], [-0.11, -0.534], [0.05, -0.065], [-0.08, -0.091]], '#769caa');
-  ctx.restore();
-  polygon(ctx, [
-    [-1.74, -0.153], [-1.48, -0.447], [-1.54, -0.825], [-1.322, -0.743],
-    [-1.053, -0.277], [-1.015, -0.214],
-  ], '#416776', '#173f51');
-  polygon(ctx, [[-1.54, -0.78], [-1.347, -0.707], [-1.135, -0.322], [-1.37, -0.429]], '#638892');
-
-  const hide = ctx.createLinearGradient(0, -0.42, 0, 0.33);
-  hide.addColorStop(0, '#90bac0');
-  hide.addColorStop(0.33, '#517e8b');
-  hide.addColorStop(0.7, '#325d71');
-  hide.addColorStop(1, '#173e58');
-  ctx.beginPath();
-  ctx.moveTo(-2.22, 0.043);
-  ctx.bezierCurveTo(-1.86, -0.125, -1.53, -0.273, -1.14, -0.355);
-  ctx.bezierCurveTo(-0.794, -0.403, -0.585, -0.383, -0.482, -0.296);
-  ctx.bezierCurveTo(-0.604, -0.165, -0.509, 0.147, -0.688, 0.28);
-  ctx.bezierCurveTo(-1.139, 0.409, -1.748, 0.227, -2.22, 0.043);
-  ctx.fillStyle = hide;
-  ctx.fill();
-  ctx.strokeStyle = '#15394c';
-  ctx.lineWidth = 0.026;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(-2.142, 0.052);
-  ctx.bezierCurveTo(-1.792, 0.166, -1.009, 0.247, -0.699, 0.099);
-  ctx.quadraticCurveTo(-0.665, 0.178, -0.714, 0.258);
-  ctx.bezierCurveTo(-1.089, 0.377, -1.774, 0.225, -2.142, 0.052);
-  ctx.fillStyle = '#b0c7ba';
-  ctx.fill();
-
-  ctx.translate(-0.72, 0.018);
-  if (open > 0.04) {
-    ctx.beginPath();
-    ctx.moveTo(-0.166, -0.05);
-    ctx.lineTo(0.641 * Math.cos(upperAngle), 0.641 * Math.sin(upperAngle));
-    ctx.lineTo(0.587 * Math.cos(lowerAngle), 0.587 * Math.sin(lowerAngle));
-    ctx.quadraticCurveTo(-0.097, 0.303 * open + 0.067, -0.166, -0.05);
-    ctx.fillStyle = '#3f2537';
-    ctx.fill();
-    ellipse(ctx, 0.235, 0.108 * open, 0.236, 0.064 * open, '#ae676b', 0.28);
+  for (const side of [-1, 1]) {
+    polygon(ctx, [[side * 0.435, -0.169], [side * 0.766, 0.127], [side * 0.823, 0.24],
+      [side * 0.634, 0.226], [side * 0.442, 0.107]], '#3c6779', '#1a4055');
+    polygon(ctx, [[side * 0.495, -0.073], [side * 0.722, 0.139], [side * 0.784, 0.209],
+      [side * 0.59, 0.124]], '#779fac');
   }
 
-  ctx.save();
-  ctx.rotate(lowerAngle);
+  const hide = ctx.createLinearGradient(0, -0.75, 0, 0.31);
+  hide.addColorStop(0, '#8cb8b8');
+  hide.addColorStop(0.34, '#6b98a7');
+  hide.addColorStop(0.68, '#457189');
+  hide.addColorStop(1, '#274d67');
   ctx.beginPath();
-  ctx.moveTo(-0.171, 0.124);
-  ctx.quadraticCurveTo(-0.066, 0.021, 0.207, 0.024);
-  ctx.lineTo(0.538, 0.005);
-  ctx.quadraticCurveTo(0.672, 0.006, 0.601, 0.087);
-  ctx.quadraticCurveTo(0.336, 0.272, -0.171, 0.124);
-  ctx.fillStyle = '#a8c0bc';
-  ctx.fill();
-  ctx.strokeStyle = '#254953';
-  ctx.lineWidth = 0.023;
-  ctx.stroke();
-  if (open > 0.16) sharkTeeth(ctx, -1);
-  ctx.restore();
-
-  ctx.save();
-  ctx.rotate(upperAngle);
-  ctx.beginPath();
-  ctx.moveTo(-0.214, -0.23);
-  ctx.bezierCurveTo(-0.032, -0.429, 0.562, -0.377, 0.708, -0.149);
-  ctx.bezierCurveTo(0.765, -0.08, 0.717, -0.022, 0.648, -0.015);
-  ctx.quadraticCurveTo(0.249, 0.034, -0.145, 0.053);
-  ctx.quadraticCurveTo(-0.26, 0.002, -0.214, -0.23);
+  ctx.moveTo(0, -0.775);
+  ctx.bezierCurveTo(0.289, -0.769, 0.415, -0.596, 0.522, -0.43);
+  ctx.bezierCurveTo(0.693, -0.271, 0.681, -0.112, 0.609, 0.029);
+  ctx.bezierCurveTo(0.53, 0.231, 0.292, 0.297, 0, 0.284);
+  ctx.bezierCurveTo(-0.292, 0.297, -0.53, 0.231, -0.609, 0.029);
+  ctx.bezierCurveTo(-0.681, -0.112, -0.693, -0.271, -0.522, -0.43);
+  ctx.bezierCurveTo(-0.415, -0.596, -0.289, -0.769, 0, -0.775);
   ctx.fillStyle = hide;
   ctx.fill();
-  ctx.strokeStyle = '#173b4c';
-  ctx.lineWidth = 0.025;
+  ctx.strokeStyle = '#143649';
+  ctx.lineWidth = 0.031;
   ctx.stroke();
 
-  if (open > 0.16) sharkTeeth(ctx, 1);
-  ellipse(ctx, 0.312, -0.195, 0.071, 0.060, '#9bad9e', -0.18);
-  ellipse(ctx, 0.323, -0.196, 0.044, 0.047, '#ffbf69', -0.1);
-  ellipse(ctx, 0.337, -0.201, 0.019, 0.031, '#13283b');
-  ellipse(ctx, 0.346, -0.218, 0.008, 0.009, '#ffffec');
-  ellipse(ctx, 0.592, -0.092, 0.023, 0.014, '#244555', 0.39);
-  ctx.restore();
+  ellipse(ctx, 0, -0.528, 0.21, 0.069, '#d5e9da3d');
+  ellipse(ctx, 0, -0.335, 0.31, 0.15, '#a6c9c555');
 
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 4; i++) {
-    const offset = -0.268 - i * 0.065;
+  const topLip = -0.06 - open * 0.162;
+  const bottomLip = -0.018 + open * 0.348;
+  ctx.beginPath();
+  ctx.moveTo(-0.488, -0.021);
+  ctx.quadraticCurveTo(0, 2 * (bottomLip + 0.13) + 0.021, 0.488, -0.021);
+  ctx.quadraticCurveTo(0, 0.107, -0.488, -0.021);
+  ctx.fillStyle = '#a5bdb0';
+  ctx.fill();
+  ctx.strokeStyle = '#3c6271';
+  ctx.lineWidth = 0.024;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(-0.447, -0.027);
+  ctx.quadraticCurveTo(0, topLip * 2 + 0.027, 0.447, -0.027);
+  ctx.quadraticCurveTo(0, bottomLip * 2 + 0.027, -0.447, -0.027);
+  ctx.fillStyle = '#2b182b';
+  ctx.fill();
+  ctx.strokeStyle = open > 0.15 ? '#8b4b57' : '#234653';
+  ctx.lineWidth = 0.036;
+  ctx.stroke();
+
+  if (open > 0.09) {
+    ellipse(ctx, 0, bottomLip - open * 0.08, 0.173 * open, 0.055 * open, '#a25966');
+    sharkTeeth(ctx, open, topLip, bottomLip);
+  }
+
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side, 1);
+    // Brows pitch down toward the snout. Yellow irises remain readable at tile scale.
+    polygon(ctx, [[0.219, -0.314], [0.391, -0.452], [0.503, -0.368],
+      [0.469, -0.257], [0.314, -0.239]], '#34566e');
+    ellipse(ctx, 0.365, -0.332, 0.09, 0.055, '#173548', -0.42);
+    ellipse(ctx, 0.351, -0.33, 0.041, 0.042, '#ffca7b', -0.42);
+    ellipse(ctx, 0.342, -0.329, 0.015, 0.034, '#18343d', -0.22);
+    ellipse(ctx, 0.341, -0.345, 0.009, 0.009, '#fff8da');
     ctx.beginPath();
-    ctx.moveTo(offset, -0.149);
-    ctx.quadraticCurveTo(offset - 0.067, -0.056, offset - 0.024, 0.064);
-    ctx.strokeStyle = i === 0 ? '#18394c' : '#235265';
-    ctx.lineWidth = 0.023 - i * 0.002;
+    ctx.moveTo(0.223, -0.32);
+    ctx.quadraticCurveTo(0.343, -0.415, 0.474, -0.395);
+    ctx.strokeStyle = '#143a50';
+    ctx.lineWidth = 0.043;
     ctx.stroke();
+    ellipse(ctx, 0.13, -0.263, 0.024, 0.014, '#2c5066', -0.32);
+    ellipse(ctx, 0.186, -0.239, 0.016, 0.012, '#345a6c', -0.32);
+    for (let i = 0; i < 3; i++) {
+      const shift = i * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(0.582 - shift * 0.83, -0.175 + shift);
+      ctx.quadraticCurveTo(0.591 - shift * 0.83, -0.086 + shift, 0.549 - shift * 0.83, -0.025 + shift);
+      ctx.strokeStyle = '#264e65';
+      ctx.lineWidth = 0.024;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
   }
-  polygon(ctx, [[-0.258, 0.073], [-0.51, 0.422], [-0.847, 0.601], [-0.782, 0.422], [-0.639, 0.111]],
-    '#4a7987', '#214c60');
-  polygon(ctx, [[-0.655, 0.081], [-0.454, 0.078], [-0.734, 0.459], [-0.847, 0.601], [-0.777, 0.419]], '#6c98a2');
+}
+
+function sharkHeadAt(
+  ctx: CanvasRenderingContext2D, x: number, y: number, size: number, rise: number, open: number,
+) {
+  // Share the same world center for all stages. Near the boundary only the perspective flips.
+  const inward = y < 1.18 ? -1 : 1;
+  const width = Math.min(1, Math.min(x, size - x) / 0.82);
+  const margin = inward === 1 ? size - y : y;
+  const height = Math.min(1, margin / 0.548);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(width, inward * height);
+  ctx.beginPath();
+  ctx.rect(-0.84, -1.15, 1.68, 1.7);
+  ctx.clip();
+  ctx.translate(0, (1 - rise) * 0.94);
+  ctx.globalAlpha = clamp(rise * 2.5);
+  paintMegalodon(ctx, open);
+  ctx.restore();
 }
 
 function megalodonFlight(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, p: number) {
-  const direction = crossChart(x, size);
-  const bottomSide = y < 1.45;
-  const launch = x - direction * 3.24;
-  const glide = p * 0.62 + p ** 3 * 0.38;
-  const px = launch + direction * glide * 3.24;
-  const lift = Math.sin(Math.PI * clamp((p - 0.22) / 0.78));
-  const pathHeight = bottomSide ? -0.55 : Math.min(1.11, y - 0.73);
-  const py = y - pathHeight * lift;
-  const pitch = bottomSide ? -0.41 + 0.51 * lift : -0.52 * Math.cos(Math.PI * p);
-  const open = Math.sin(clamp((p - 0.36) / 0.27) * Math.PI / 2) * (1 - clamp((p - 0.80) / 0.20) ** 2.7);
-  target(ctx, x, y, 0.39 + 0.1 * (1 - p), '#ffde9c');
-  sharkWake(ctx, px, y, direction, Math.min(0.9, p * 1.05));
-  if (p < 0.39) {
-    ctx.save();
-    ctx.translate(px - direction * 0.66, y);
-    ctx.scale(direction, 1);
-    ctx.globalAlpha = clamp((0.39 - p) / 0.09);
-    polygon(ctx, [[-0.341, 0.03], [-0.074, -0.206], [-0.149, -0.35], [0.08, -0.309], [0.244, 0.03]],
-      '#507887', '#1a4e64');
-    ring(ctx, -0.113, 0.015, 0.34, '#91dedc', 0.022, 0.23);
-    ctx.restore();
-  }
-  if (p < 0.24) return;
-  if (p < 0.66) {
-    const breaking = clamp((p - 0.24) / 0.42);
-    splash(ctx, launch + direction * 0.57, y, breaking);
-  }
-  ctx.save();
-  ctx.translate(px, py);
-  ctx.scale(direction, 1);
-  ctx.rotate(pitch);
-  ctx.globalAlpha = clamp((p - 0.24) / 0.125);
-  paintMegalodon(ctx, open, 0.14 * Math.sin(p * 20) * (1 - p));
-  ctx.restore();
+  const rising = smoothPhase(0.19, 0.51, p);
+  const open = smoothPhase(0.36, 0.64, p) * (1 - smoothPhase(0.885, 1, p));
+  target(ctx, x, y, 0.38 + 0.075 * (1 - p), '#ffdc9b');
+  sharkBoil(ctx, x, y, p, rising);
+  if (p > 0.21) sharkHeadAt(ctx, x, y, size, rising, open);
+  if (p > 0.28 && p < 0.56) splash(ctx, x, y, (p - 0.28) / 0.28);
 }
 
-function megalodonAftermath(ctx: CanvasRenderingContext2D, x: number, y: number, direction: number, p: number) {
-  if (p > 0.59) return;
-  const dive = clamp(p / 0.42);
+function megalodonAftermath(
+  ctx: CanvasRenderingContext2D, strike: ChartStrike, x: number, y: number, size: number, p: number,
+) {
+  if (p > 0.66) return;
+  const descent = smoothPhase(0.045, 0.5, p);
+  if (descent < 1) sharkHeadAt(ctx, x, y, size, 1 - descent, 0);
   ctx.save();
-  ctx.beginPath();
-  ctx.rect(x - 3.45, y - 1.6, 6.9, 1.83);
-  ctx.clip();
-  ctx.translate(x + direction * 0.7 * dive, y + 0.9 * dive);
-  ctx.scale(direction * (1 - 0.12 * dive), 1 - 0.1 * dive);
-  const contactPitch = y < 1.45 ? -0.41 : 0.52;
-  ctx.rotate(contactPitch + (0.95 - contactPitch) * dive);
-  ctx.globalAlpha = 1 - dive;
-  paintMegalodon(ctx, 0, 0.11 * Math.sin(dive * 15) * (1 - dive));
-  ctx.restore();
-
-  ctx.save();
-  ctx.globalAlpha = clamp(0.76 - p * 1.25);
-  ring(ctx, x, y, 0.16 + p * 1.35, '#aef5e6', 0.06 * (1 - p), 0.63);
+  ctx.globalAlpha = clamp(0.91 - p * 1.37);
+  const miss = strike.outcome === 'miss';
+  const radius = 0.29 + p * (strike.outcome === 'sunk' ? 1.9 : 1.54);
+  ring(ctx, x, y, radius, miss ? '#9ff9e5' : '#fff0b2', 0.055 * (1 - p), 0.8);
+  ring(ctx, x, y, radius * 0.73, '#e9fff2', 0.028, 0.8);
+  for (let i = 0; i < 13; i++) {
+    const angle = i * TAU / 13;
+    const spray = radius * (0.86 + 0.18 * (i % 3));
+    const jump = Math.sin(Math.PI * 1.5 * p) * (0.105 + i % 4 * 0.049);
+    const drop = (0.032 + i % 3 * 0.009) * (1 - p * 0.75);
+    ellipse(ctx, x + Math.cos(angle) * spray, y + Math.sin(angle) * spray * 0.8 - jump,
+      drop, drop * 1.59, miss ? '#c7fff1' : '#fff5d1', angle);
+  }
   ctx.restore();
 }
 
@@ -749,6 +745,7 @@ function affectedCells(strike: ChartStrike): Coord[] {
 
 export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const aircraft = strike.style === 'plane' ? strike.aircraft ?? 'b-52' : undefined;
   useLayoutEffect(() => {
     const element = canvas.current,
       ctx = element?.getContext('2d');
@@ -796,7 +793,7 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
       if (phase === 'flight') {
         switch (strike.style) {
           case 'plane':
-            planeFlight(ctx, x, y, size, progress);
+            planeFlight(ctx, x, y, size, progress, aircraft ?? 'b-52');
             break;
           case 'iceberg':
             icebergFlight(ctx, x, y, size, progress);
@@ -814,9 +811,10 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
             missileFlight(ctx, strike, size, progress);
         }
       } else {
+        if (aircraft) planeFlight(ctx, x, y, size, progress, aircraft, 'impact');
         if (strike.style === 'iceberg') icebergAftermath(ctx, strike, x, y, progress);
         if (strike.style === 'tsunami') waveAftermath(ctx, x, y, crossChart(x, size), progress);
-        if (strike.style === 'megalodon') megalodonAftermath(ctx, x, y, crossChart(x, size), progress);
+        if (strike.style === 'megalodon') megalodonAftermath(ctx, strike, x, y, size, progress);
         if (strike.outcome === 'miss') splash(ctx, x, y, progress);
         else cells.forEach((cell, index) => {
           const delay = cells.length === 1 ? 0 : (index * 0.34) / (cells.length - 1);
@@ -842,13 +840,14 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
       observer.disconnect();
       media.removeEventListener('change', draw);
     };
-  }, [size, strike]);
+  }, [aircraft, size, strike]);
   return (
     <canvas
       ref={canvas}
       data-testid="bs-strike-2d"
       data-outcome={strike.outcome}
       data-style={strike.style ?? 'missile'}
+      data-aircraft={aircraft}
       aria-hidden="true"
       style={{
         position: 'absolute',

@@ -7,6 +7,7 @@ import {
   generateRandomFleet,
   generateShipNames,
   projectStateForPlayer,
+  type AircraftChoice,
   type BattleshipAction,
   type CrewId,
   type BattleshipEvent,
@@ -280,10 +281,13 @@ export class BattleshipRoomManager {
     this.applyAction(room, { type: 'PLACE_FLEET', playerId, ships });
   }
 
-  fireShot(roomId: string, playerId: string, row: number, col: number, shotStyle?: ShotStyleChoice): void {
+  fireShot(
+    roomId: string, playerId: string, row: number, col: number,
+    shotStyle?: ShotStyleChoice, aircraft?: AircraftChoice
+  ): void {
     const room = this.requireRoom(roomId);
     if (!room.gameState) throw new Error('Match has not started');
-    this.applyAction(room, { type: 'FIRE_SHOT', playerId, row, col, shotStyle });
+    this.applyAction(room, { type: 'FIRE_SHOT', playerId, row, col, shotStyle, aircraft });
   }
 
   surrender(roomId: string, playerId: string): void {

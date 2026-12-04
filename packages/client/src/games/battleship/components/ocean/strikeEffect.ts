@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FLEET_SPEC, type ShotStyle } from '@one-games/battleship-shared';
+import { FLEET_SPEC, type AircraftType, type ShotStyle } from '@one-games/battleship-shared';
 import { createPlaneShot } from './planeShot.js';
 import { createIcebergShot } from './icebergShot.js';
 import { createTsunamiShot } from './tsunamiShot.js';
@@ -130,18 +130,17 @@ function flashGeometry() {
 }
 
 const createActor = {
-  plane: createPlaneShot,
   iceberg: createIcebergShot,
   tsunami: createTsunamiShot,
   orca: createOrcaShot,
   megalodon: createMegalodonShot,
-} satisfies Record<Exclude<ShotStyle, 'missile'>, () => ShotModel>;
+} satisfies Record<Exclude<ShotStyle, 'missile' | 'plane'>, () => ShotModel>;
 
 export function createStrikeEffect(size: number) {
   const group = new THREE.Group();
   group.name = 'Active chart strike';
   group.visible = false;
-  let model: { style: Exclude<ShotStyle, 'missile'>; actor: ShotModel } | undefined;
+  let model: { style: Exclude<ShotStyle, 'missile'>; aircraft?: AircraftType; actor: ShotModel } | undefined;
 
   function disposeActor() {
     if (!model) return;
@@ -426,16 +425,19 @@ export function createStrikeEffect(size: number) {
       if (style === 'missile') {
         if (model) model.actor.group.visible = false;
       } else {
-        if (model?.style !== style) {
+        const aircraft = style === 'plane' ? (strike.aircraft ?? 'b-52') : undefined;
+        if (model?.style !== style || model.aircraft !== aircraft) {
           disposeActor();
-          model = { style, actor: createActor[style]() };
+          const actor = style === 'plane' ? createPlaneShot(aircraft) : createActor[style]();
+          model = { style, aircraft, actor };
           group.add(model.actor.group);
         }
         const actor = model.actor;
         actor.group.visible = true;
         actor.group.position.set(x, 0, z);
-        // The actor enters from the board interior, including at an edge or corner.
-        actor.group.rotation.y = x === 0 && z === 0 ? -0.22 : Math.atan2(-z, x);
+        // A vertical bite crosses either ship axis diagonally. Travelling pieces enter from the board interior.
+        actor.group.rotation.y =
+          style === 'megalodon' ? -0.77 : x === 0 && z === 0 ? -0.22 : Math.atan2(-z, x);
         const fixedPose = phase === 'flight' ? 0.6 : 0.24;
         actor.pose(phase, reduced ? fixedPose : progress, strike.outcome);
       }
@@ -457,10 +459,17 @@ export function createStrikeEffect(size: number) {
         }
       } else if (phase === 'flight') {
         if (style === 'missile') flight(x, z, progress);
-        else {
+        else if (style !== 'megalodon') {
           ring(x, z, mix(0.56, 0.38, progress), style === 'plane' ? colors.brass : colors.seaGlass);
           rings.material.opacity = mix(0.43, 0.9, progress);
         }
+      } else if (style === 'megalodon') {
+        // Leave the clamping jaws visible. The ship response follows while the closed head retreats.
+        const rim = strike.outcome === 'miss' ? colors.foam : colors.coral;
+        ring(x, z, 0.69 + 0.5 * progress, rim);
+        rings.material.opacity = 0.85 * (1 - progress);
+        const afterBite = (progress - 0.27) / 0.73;
+        if (afterBite > 0 && strike.outcome !== 'miss') impact(strike, x, z, afterBite);
       } else if (style === 'iceberg' && strike.outcome === 'miss') {
         // Quiet water and small bubbles surround ice slipping under the surface.
         // Other misses break the surface and use the larger water crown.

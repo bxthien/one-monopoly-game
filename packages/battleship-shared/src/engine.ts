@@ -1,5 +1,5 @@
 import { generateShipNames, type ShipNames } from './shipNames.js';
-import { resolveShotStyleChoice } from './shotStyle.js';
+import { resolveAircraftChoice, resolveShotStyleChoice } from './shotStyle.js';
 import { getShipCells, validateFleetPlacement } from './placement.js';
 import {
   DEFAULT_GRID_SIZE,
@@ -223,10 +223,12 @@ function handleFireShot(
     state.activePlayerIndex === 1 ? nextShooter : nextTargetPlayer,
   ];
 
+  const shotStyle = resolveShotStyleChoice(action.shotStyle, rng);
   const events: BattleshipEvent[] = [
     {
       type: 'SHOT_FIRED',
-      shotStyle: resolveShotStyleChoice(action.shotStyle, rng),
+      shotStyle,
+      ...(shotStyle === 'plane' ? { aircraft: resolveAircraftChoice(action.aircraft, rng) } : {}),
       shooterId: activePlayer.id,
       targetId: targetPlayer.id,
       row,

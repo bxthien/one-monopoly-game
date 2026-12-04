@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Clock3, Crosshair, Flag, Radio, Ship, WifiOff } from 'lucide-react';
 import { getShipCells } from '@one-games/battleship-shared';
-import type { Coord, CrewId, ProjectedBattleshipState, ShotStyleChoice } from '@one-games/battleship-shared';
+import type { AircraftChoice, Coord, CrewId, ProjectedBattleshipState, ShotStyleChoice } from '@one-games/battleship-shared';
 import type {
   BattleshipReaction,
   BattleshipRoomView,
@@ -15,7 +15,8 @@ import { OceanTable } from './OceanTable.js';
 import { CrewBadge } from './CrewBadge.js';
 import { FleetStatusBar } from './FleetStatusBar.js';
 import { FleetOverview } from './FleetOverview.js';
-import { ShotStylePicker, shotStyleLabel, useShotStyle } from './ShotStylePicker.js';
+import { aircraftNames } from './aircraftArt.js';
+import { AircraftPicker, ShotStylePicker, shotStyleLabel, useAircraftChoice, useShotStyle } from './ShotStylePicker.js';
 import './navalMatch.css';
 
 interface BattleHudProps {
@@ -29,7 +30,7 @@ interface BattleHudProps {
   myPlayerId: string;
   turnTimer: BattleshipTimerView | null;
   reactions: BattleshipReaction[];
-  onFireShot: (row: number, col: number, style: ShotStyleChoice) => Promise<unknown>;
+  onFireShot: (row: number, col: number, style: ShotStyleChoice, aircraft?: AircraftChoice) => Promise<unknown>;
   onSurrender: () => Promise<void>;
   onSendReaction: (emoji: string) => Promise<void>;
 }
@@ -62,6 +63,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
   const prevTurnRef = useRef(false);
 
   const [shotStyle, chooseShotStyle] = useShotStyle();
+  const [aircraft, chooseAircraft] = useAircraftChoice();
   const boardRef = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
 
@@ -136,7 +138,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
       if (subject.incomingShots.some((s) => s.row === row && s.col === col)) return;
       sending.current = true;
       try {
-        await onFireShot(row, col, shotStyle);
+        await onFireShot(row, col, shotStyle, shotStyle === 'plane' ? aircraft : undefined);
       } finally {
         sending.current = false;
       }
@@ -223,6 +225,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
             </div>
           </header>
           {inBattle && <ShotStylePicker value={shotStyle} onChange={chooseShotStyle} />}
+          {inBattle && shotStyle === 'plane' && <AircraftPicker value={aircraft} onChange={chooseAircraft} />}
           <div
             ref={boardRef}
             className={`naval-chart-stage ${spatial ? '' : 'naval-chart-stage--flat'}`}
@@ -254,6 +257,7 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                     {String.fromCharCode(65 + reportCell.col)}
                     {reportCell.row + 1}
                   </strong>
+                  {strike?.style === 'plane' && strike.aircraft && <span>· {aircraftNames[strike.aircraft]}</span>}
                   {reportResult && (
                     <>
                       {outcome}

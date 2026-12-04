@@ -132,3 +132,52 @@
     outline-offset: -2px;
   }
 }
+
+.naval-aircraft-picker {
+  background: #102633;
+}
+.naval-aircraft-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 16px;
+}
+.naval-aircraft-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.naval-aircraft-chip {
+  flex-direction: row;
+  min-height: 32px;
+  gap: 5px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+.naval-aircraft-chip svg {
+  width: 27px;
+  height: 23px;
+}
+.naval-aircraft-chip svg.lucide {
+  width: 15px;
+  height: 15px;
+}
+@container (max-width: 580px) {
+  .naval-aircraft-row {
+    display: grid;
+    gap: 3px;
+    padding: 4px 8px 6px;
+  }
+  .naval-aircraft-row .naval-shot-picker-title {
+    margin-bottom: 0;
+  }
+  .naval-aircraft-chip {
+    min-height: 34px;
+    gap: 3px;
+    padding: 2px;
+  }
+  .naval-aircraft-chip svg {
+    width: 21px;
+    height: 20px;
+  }
+}
