@@ -1,0 +1,43 @@
+/* Hulls keep a little space around the bridge in their source camera framing. */
+.chart-model-pawn[data-marine] .token-model { transform: scale(1.13); }
+.chart-model-pawn[data-marine][data-grouped='true'] .token-model { transform: scale(1.27); }
+
+/* A waterline is drawn behind the billboarded hull in the plane of the table. */
+.chart-slab .chart-model-pawn[data-marine]::before {
+  left: 50%;
+  top: 59%;
+  width: 73%;
+  height: 20%;
+  translate: 0 0;
+  transform: translate(-50%, -50%) scaleY(var(--waterline-scale)) rotate(var(--hull-bearing));
+  background: radial-gradient(ellipse, rgb(27 55 53 / .65) 5%, rgb(34 65 60 / .42) 41%, transparent 74%);
+  filter: blur(.65px);
+  box-shadow: none;
+}
+.chart-model-pawn[data-marine]::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 59%;
+  left: 50%;
+  width: 76%;
+  height: 23%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(44 62 52 / .36), transparent 73%);
+  transform: translate(calc(-50% + var(--screen-cast-x) * .55), calc(-50% + var(--screen-cast-y) * .55))
+    scaleY(var(--waterline-scale)) rotate(var(--hull-bearing));
+  filter: blur(1.45px);
+}
+.ship-stern-wake {
+  position: absolute;
+  left: 50%;
+  top: 59%;
+  width: 137%;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scaleY(var(--waterline-scale)) rotate(var(--hull-bearing));
+}
+@media (prefers-reduced-motion: reduce) {
+  .ship-stern-wake { display: none; }
+}

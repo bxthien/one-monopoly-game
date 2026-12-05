@@ -1,0 +1,152 @@
+/* The table stays in daylight while the printed voyage clock and weather advance. */
+.monopoly-match {
+  --chart-ink: #173d48;
+  --chart-paper: #fffcf3;
+  --chart-muted: #456671;
+  --chart-rule: #c5d9d6;
+  --chart-magenta: #b81060;
+  color: var(--chart-ink);
+  background: #eaf3f0;
+}
+.monopoly-match .chart-masthead {
+  height: 56px;
+  padding-inline: clamp(12px, 2.4vw, 38px);
+  color: var(--chart-ink);
+  background: #fffdf6;
+  border-bottom: 1px solid #c0d4d0;
+  box-shadow: 0 3px 15px #264f5310;
+}
+.monopoly-match .chart-brand { gap: 10px; }
+.monopoly-match .chart-brand > svg { color: #217579; width: 28px; height: 28px; }
+.monopoly-match .chart-brand strong { color: #bb0b61; font-style: italic; font-weight: 900; }
+.monopoly-match .chart-brand span { color: #183e48; font-weight: 600; }
+.monopoly-match .chart-nav { gap: clamp(5px, 1.25vw, 19px); }
+.monopoly-match .chart-nav-icon { border-radius: 7px; }
+.monopoly-match .chart-nav-icon:hover, .monopoly-match .chart-log summary:hover { color: #a50954; background: #f8e7ee; }
+.monopoly-match .chart-room,
+.monopoly-match .chart-room b { color: #345862; }
+.monopoly-match .chart-room b { font-weight: 750; letter-spacing: .04em; }
+.monopoly-match .chart-connection.online { color: #176b58; }
+.monopoly-match .chart-connection:not(.online) { color: #9b5019; }
+.monopoly-match [data-testid='live-spectator-badge'] { color: #94234b; background: #fce9ee; border-color: #e5b6c8; }
+.monopoly-match .game-table {
+  grid-template-columns: minmax(0, 1fr) clamp(267px, 25vw, 365px);
+  gap: clamp(12px, 1.3vw, 24px);
+  padding: clamp(10px, 1.3vw, 24px);
+  background: linear-gradient(120deg, #eff5ee, #eaf4f2 58%, #e3eff1);
+  overflow-y: auto;
+}
+.monopoly-match .chart-sheet {
+  min-height: 420px;
+  border: 1px solid #b8cbc8;
+  border-radius: 14px;
+  background: #f6f1e2;
+  box-shadow: 0 7px 21px #254d5516, 0 1px 3px #254d5510;
+}
+.monopoly-match .chart-sheet-header {
+  min-height: 60px;
+  gap: 9px;
+  padding: 9px clamp(12px, 1.35vw, 22px);
+  background: #fffdf7;
+}
+.monopoly-match .chart-sheet-heading h1 {
+  color: #203e47;
+  font: 600 clamp(23px, 2.1vw, 35px)/1.12 var(--chart-display);
+  letter-spacing: -.055em;
+}
+.monopoly-match .chart-sheet-heading { gap: 12px; min-width: 0; }
+.monopoly-match .chart-voyage-meta { gap: 8px; }
+.monopoly-match .chart-voyage-meta span { color: #45636b; padding-left: 9px; }
+.monopoly-match .chart-voyage-meta .chart-weather-readout { color: #45636b; }
+.monopoly-match .chart-view-picker {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 2px;
+  border: 1px solid #c6d5cd;
+  border-radius: 8px;
+  background: #edf3ed;
+  padding: 2px;
+}
+.monopoly-match .chart-view-picker button { padding: 0 10px; min-height: 30px; color: #395963; background: transparent; border-radius: 5px; }
+.monopoly-match .chart-view-picker button[aria-pressed='true'] { color: #fff; background: #166568; }
+.monopoly-match .chart-view-picker button:disabled { opacity: .45; cursor: default; }
+.monopoly-match .chart-trade-open,
+.monopoly-match .freight-chart-tools button { min-height: 33px; border-radius: 6px; background: #fffdf7; color: #28494f; }
+.monopoly-match .board-viewport {
+  background-color: #f5efdd;
+  background-image:
+    radial-gradient(ellipse at 49% 36%, #fffdf4bf 0%, transparent 63%),
+    repeating-linear-gradient(4deg, #a58b5110 0, transparent 1px, transparent 7px),
+    linear-gradient(110deg, #f7f2e5, #f2eddd 62%, #eee8d6);
+}
+.monopoly-match .table-controls { padding: 0 1px 1px; gap: 12px; }
+.monopoly-match .table-scoreboard { border-radius: 12px; background: transparent; box-shadow: 0 3px 11px #24575d13; }
+.monopoly-match .chart-turn {
+  color: #164c53;
+  background: linear-gradient(110deg, #dcf1e9, #ecf7ef);
+  border: 1px solid #badad1;
+  border-left: 4px solid #bf226c;
+  border-radius: 12px 12px 0 0;
+  box-shadow: none;
+}
+.monopoly-match .chart-turn-line { color: #276266; }
+.monopoly-match .chart-turn-line time { color: #8a194a; background: #fff0f4; border-color: #e7bfce; }
+.monopoly-match .chart-fleet { border-radius: 0 0 12px 12px; background: #fffdf7; }
+.monopoly-match .chart-action-panel {
+  --action-paper: #fffdf6;
+  --action-rule: #c0d3cd;
+  border-radius: 9px;
+  border-top: 2px solid #73aaa3;
+  box-shadow: 0 2px 8px #254a5110;
+}
+.monopoly-match .table-reactions {
+  background: #fffcf4;
+  border: 1px solid #c4d7d2;
+  border-radius: 9px;
+  box-shadow: 0 2px 8px #254a5110;
+}
+@media (max-width: 900px) and (orientation: portrait) {
+  .monopoly-match .game-table {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px;
+  }
+  .monopoly-match .chart-sheet { flex: none; order: 1; min-height: 0; border-radius: 10px; }
+  .monopoly-match .table-controls { display: contents; }
+  .monopoly-match .table-scoreboard { order: 2; position: static; flex: none; z-index: auto; }
+  .monopoly-match .table-actions { order: 3; flex: none; }
+  .monopoly-match .table-reactions { order: 4; position: static; flex: none; margin: 0; }
+  .monopoly-match .board-viewport { height: clamp(290px, calc(84vw + 45px), 650px); }
+  .monopoly-match .chart-sheet-header { min-height: 47px; padding: 7px 10px; gap: 5px; }
+  .monopoly-match .chart-sheet-heading { gap: 8px; }
+  .monopoly-match .chart-fleet { padding-block: 5px; }
+}
+@media (max-width: 600px) {
+  .monopoly-match .chart-masthead { height: auto; min-height: 44px; padding: 4px 8px; gap: 5px; }
+  .monopoly-match .chart-brand { gap: 0; }
+  .monopoly-match .chart-brand > svg { display: none; }
+  .monopoly-match .chart-brand span { font-size: 18px; }
+  .monopoly-match .chart-nav { flex-wrap: wrap; justify-content: end; gap: 1px; }
+  .monopoly-match .chart-nav-icon { min-width: 24px; min-height: 28px; }
+  .monopoly-match .chart-nav .chart-connection { padding: 4px; }
+  .monopoly-match .chart-nav .chart-log summary { padding: 5px; }
+  .monopoly-match .chart-nav [aria-haspopup='menu'] { min-height: 28px; gap: 3px; padding-inline: 5px; }
+  .monopoly-match .chart-nav [aria-haspopup='menu'] svg:first-child { display: none; }
+  .monopoly-match .chart-sheet-header { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .monopoly-match .chart-sheet-heading { grid-column: 1 / -1; justify-content: space-between; }
+  .monopoly-match .chart-sheet-header :is(.chart-trade-open, .freight-chart-tools) {
+    grid-row: 2; grid-column: 1; justify-self: start; width: auto; min-width: 0; margin: 0;
+  }
+  .monopoly-match .freight-chart-tools { max-width: 100%; flex-wrap: wrap; }
+  .monopoly-match .chart-view-picker { grid-row: 2; grid-column: 2; justify-self: end; }
+  .monopoly-match .chart-sheet-heading h1 { font-size: 21px; }
+  .monopoly-match .chart-view-picker button { min-height: 28px; gap: 3px; padding: 0 6px; }
+  .monopoly-match .chart-voyage-meta { gap: 1px; }
+  .monopoly-match .freight-chart-tools button { min-height: 29px; }
+}
+@media (max-height: 590px) and (orientation: landscape) {
+  .monopoly-match .chart-sheet { min-height: 345px; }
+  .monopoly-match .chart-masthead { height: 43px; }
+  .monopoly-match .chart-sheet-header { min-height: 43px; padding-block: 4px; }
+}

@@ -13,6 +13,13 @@ test('resolveAppRoute redirects legacy /?watch=... to /monopoly?watch=...', () =
   });
 });
 
+test('a copied Monopoly room invite opens the lobby with its room code', () => {
+  assert.deepEqual(resolveAppRoute('/', '?room=PORT42'), {
+    kind: 'redirect',
+    to: '/monopoly?room=PORT42',
+  });
+});
+
 test('resolveAppRoute matches /monopoly, /battleship, and /admin routes', () => {
   assert.deepEqual(resolveAppRoute('/monopoly', '?watch=ABC123'), {
     kind: 'game',

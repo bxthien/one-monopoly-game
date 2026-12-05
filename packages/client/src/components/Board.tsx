@@ -1,11 +1,12 @@
 import React, { useLayoutEffect } from 'react';
-import { Crosshair, FastForward, Minus, Plus, RefreshCw, RotateCcw, RotateCw } from 'lucide-react';
+import { Crosshair, FastForward, LocateFixed, Minus, Plus, Scan, RotateCcw, RotateCw } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
 import { pickText, type Language } from '../i18n/translations.js';
 import { localizeBotName, localizeTileName } from '../i18n/helpers.js';
 import { MAX_BOARD_ZOOM, MIN_BOARD_ZOOM, useBoardZoom } from '../hooks/useBoardZoom.js';
 import { BOARD_TILES, GameAction, GameCard, GameState, getCargoOpportunity, getFeederRoutes, getImportTruckReservation, getVoyagePayment, LOOP_GROUPS_CONFIG, OneMonopolyEngine, Player } from '@one-monopoly/shared';
 import { LogisticsTile, TileView } from './TileView.js';
+import { BoardPlinth } from './BoardPlinth.js';
 import { TILE_CENTER_PERCENT } from './boardCoordinates.js';
 import { getPortTender } from './ports/portTender.js';
 import { DiceView } from './DiceView.js';
@@ -20,9 +21,8 @@ import { BoardSky } from './BoardSky.js';
 import { getPortCallCargo, getPortCallLoad } from './ports/portCallCargo.js';
 import { localizePort, portGuide } from './ports/portGuide.js';
 const WorldPortAtlas = React.lazy(() => import('./WorldPortAtlas.js').then((m) => ({ default: m.WorldPortAtlas })));
-import { ChartTerrainContours } from './ChartTerrainContours.js';
+import { PacificChart } from './PacificChart.js';
 import { TerrainRelief } from './TerrainRelief.js';
-import { TERRAIN_RANGES } from './terrainMesh.js';
 import type { BoardLighting } from './boardLighting.js';
 import { forwardHeading, type TravelFrame } from './boardTravel.js';
 import { useBoardPlayback, type RentReceipt } from './useBoardPlayback.js';
@@ -30,6 +30,7 @@ import { useIdleMotion } from '../hooks/useIdleMotion.js';
 import type { QuickChatEvent, ReactionEvent, SubscribeBoard } from '../hooks/useSocket.js';
 import { BoardReactionOverlay } from './BoardReactionOverlay.js';
 import './chart-board.css';
+import './board-camera.css';
 import './tile-rent.css';
 
 interface Props {
@@ -50,7 +51,7 @@ interface Props {
   onCardPause?: () => void;
   cardDismissSeq?: number;
   is3D?: boolean;
-  onPawnMovingChange?: (isMoving: boolean) => void;
+  onSailingCaptainChange?: (playerId: string | null) => void;
   onRentReceiptsChange?: (visible: Record<number, RentReceipt>, pending: Record<number, RentReceipt>) => void;
   highlightedTileId?: number | null;
   reactions?: ReactionEvent[];
@@ -58,71 +59,6 @@ interface Props {
   pingedPlayer?: { playerId: string; seq: number } | null;
   onLocatePlayer?: (playerId: string) => void;
 }
-
-// Original schematic of the Pacific basin. The open ocean is the dice landing area.
-const PacificChart = React.memo(function PacificChart({ is3D }: { is3D: boolean }) {
-  const descriptionId = React.useId();
-  return (
-    <svg className="pacific-chart" viewBox="0 0 480 480" role="img" focusable="false"
-      aria-describedby={descriptionId} aria-label={is3D ? 'Hải đồ Thái Bình Dương với các dãy núi nổi' : 'Hải đồ Thái Bình Dương với đường đồng mức và đỉnh núi'}>
-      <desc id={descriptionId}>{TERRAIN_RANGES.map(range => range.name).join(', ')}.</desc>
-      <defs>
-        <pattern id="chart-graticule" width="40" height="40" patternUnits="userSpaceOnUse">
-          <path d="M40 0H0V40" fill="none" stroke="#75a7a0" strokeWidth="1" />
-          <path d="M18 20h4m-2-2v4" fill="none" stroke="#8eb3a8" strokeWidth=".8" />
-        </pattern>
-        <pattern id="chart-land" width="6" height="6" patternUnits="userSpaceOnUse">
-          <rect width="6" height="6" fill="#ece7ca" />
-          <path d="m-1 1 2-2m-1 7 6-6m-1 7 2-2" stroke="#d4d2b6" strokeWidth=".9" />
-        </pattern>
-        <g id="chart-coasts" strokeLinejoin="round">
-          {/* East Asia and its offshore islands */}
-          <path d="M-5-5h207l-12 12-13 2-8 10-12 4-2 12-9 7-6 13 4 10-6 12-5-6 1-18-9 4-10 14-4 14 5 5-8 7-3 14-7 7-4-3 1-10-8 1-5 12 6 8-3 7-11 2-6 11-11 4 3 12-9 12-10 5-3 10-15 8-7 11 6 11-2 15-8 9-7-2 1-8-8-13-4-1-1 28 6 11-1 7-9-13-5-20-9-8-9-1z" />
-          <path d="m103 133 7-7 5-9 7-3-4 11-9 9-7 2z M111 112l3-7 7-4 1 6-6 5z M73 166l4-10 4-1-1 8-5 6z M69 193l5-6 5 8-2 10-5-4z M78 211l4-6 3 5-2 6z M73 220l5-5 8 5-6 4z" />
-          {/* Indonesia, Australia and New Zealand */}
-          <path d="m20 250 10 4 7 11 15 9-4 3-17-11z M51 277l22 4 9 3-1 3-24-4z M53 242l8-9 8 2 6-6 1 13-10 12-10-3z M98 258l13-2 8 4 14 2 6 8-14-3-12 1z" />
-          <path d="m65 323 9-10 11-1 2-8 9-3 5 4 6-9 10-2 5 6 8 4 4-18 5 4 4 17 12 14 6 20-3 18-7 10-5 2-4-7-10 3-11-11-9-2-17 5-16-1-8-6-8 1-1-18z M140 377l8 1-4 9-5-3z M181 364l5 7-3 9-5 4-2-3 5-9z M177 385l-8 11-10 7-3-4 10-9z" />
-          {/* Alaska, the west coast of the Americas and the Andean coast */}
-          <path d="M485-5H308l-6 8-12 2-1 5 10 1-3 8 7 5-3 8-16 8-16 13 11-4 14-7 13-3 13-10 7 1 7 10 15 2 9 7 13 4 8 10 2 7 12 3 2 9 7 13-1 11 8 11 1 13 8 11 5 14 9 9 3 13 5 8 2-4-3-12-7-15 4 1 6 14 9 10 3 9 10 6 5 8 9 2 5 7 8 2 9 6z" />
-          <path d="m407 139 4 9 4 4-1 3-5-6z M369 63l10 5 4 8-6-3-6-6z M352 52l9 3 3 6-5-2z M263 54l-8 3-5 1 7-4z" />
-          <path d="m485 229-11-4-9-8-13 1-7 10-6 3-4 17-6 5 2 13-4 13 5 15 8 9 8 16 5 5 5 16 6 8 3 16-5 18 3 13-5 19 5 13 5 12 7 7 9 2z" />
-        </g>
-      </defs>
-      <rect width="480" height="480" fill="url(#chart-graticule)" opacity=".64" />
-      {[19, 11, 5].map((width) => (
-        <use key={width} href="#chart-coasts" fill="none" stroke="#80b3a9" strokeOpacity=".22" strokeWidth={width} />
-      ))}
-      <use href="#chart-coasts" fill="url(#chart-land)" stroke="#7f9d88" strokeWidth="1.3" />
-      {!is3D && <ChartTerrainContours />}
-      <g fill="none" strokeLinecap="round" strokeDasharray="5 4">
-        <path d="M43 174Q188 12 404 107" stroke="#b92d67" strokeWidth="1.9" />
-        <path d="M112 127Q286 37 422 150Q452 202 431 274" stroke="#417e80" strokeWidth="1.6" />
-        <path d="M43 174Q39 279 151 330Q193 363 201 394" stroke="#417e80" strokeWidth="1.5" />
-      </g>
-      <g fill="#fff8dd" stroke="#9f305d" strokeWidth="2">
-        {[[43, 174], [112, 127], [404, 107], [422, 150], [431, 274], [151, 330]].map(([x, y]) => (
-          <circle key={x} cx={x} cy={y} r="3.6" />
-        ))}
-      </g>
-      <g transform="translate(356 369)" fill="none" stroke="#487f79">
-        <circle r="28" opacity=".5" />
-        <circle r="32" strokeDasharray="1 5.28" />
-        <path d="M-38 0h76M0-38v76" strokeWidth=".8" />
-        {[0, 90, 180, 270].map((angle) => (
-          <g key={angle} transform={`rotate(${angle})`}>
-            <path d="m0-30 5 25-5 5z" fill="#2d6765" />
-            <path d="m0-30-5 25 5 5z" fill="#f2e9cb" />
-          </g>
-        ))}
-        <circle r="3.5" fill="#b82a63" stroke="#f3e8c9" />
-      </g>
-      <g fill="none" stroke="#4b827b" strokeWidth="1.2">
-        <rect x="7" y="7" width="466" height="466" opacity=".5" />
-        <path d="M12 30V12h18m420 0h18v18m0 420v18h-18m-420 0H12v-18" />
-      </g>
-    </svg>
-  );
-});
 
 interface MovingPawnProps {
   children?: React.ReactNode;
@@ -173,6 +109,7 @@ function MovingPawn({ player, frame, allowIdle, exposure, tile, heading, is3D, i
       <Pawn3D
         player={player}
         idle={allowIdle && !frame}
+        gliding={!!frame?.gliding}
         exposure={exposure}
         is3D={is3D}
         isMe={isMe}
@@ -286,7 +223,7 @@ export const Board: React.FC<Props> = ({
   onCardPause,
   cardDismissSeq = 0,
   is3D = true,
-  onPawnMovingChange,
+  onSailingCaptainChange,
   onRentReceiptsChange,
   highlightedTileId,
   reactions = [],
@@ -309,7 +246,9 @@ export const Board: React.FC<Props> = ({
   const { tracks, claims, rentReceipts, pendingRentReceipts, advance, skipTravel, atlas, showPort, closeAtlas, portDischarge, portLoad } = useBoardPlayback(gameState, subscribeBoard);
   const { rescue, finishRescue } = useStormTugRescue(subscribeBoard);
   const { transfer, finishTransfer } = useCargoTransfer(subscribeBoard);
-  const moving = gameState.players.some((player) => !player.isBankrupt && tracks[player.id]?.frames.length);
+  const sailing = gameState.players.find(player => !player.isBankrupt && tracks[player.id]?.frames.length);
+  const sailingCaptainId = sailing?.id ?? null;
+  const moving = sailingCaptainId !== null;
   const visibleAtlas = !moving && !isRolling && !gameState.winnerId ? atlas : null;
   const [terminalArrival, setTerminalArrival] = React.useState<{ tileId: number; playerId: string } | null>(null);
   const activeCaptain = gameState.players[gameState.activePlayerIndex];
@@ -343,23 +282,52 @@ export const Board: React.FC<Props> = ({
     },
   } : undefined;
   const boardRoot = React.useRef<HTMLDivElement>(null);
-  const [isTracking, setIsTracking] = React.useState(false);
-  const stopTracking = React.useCallback(() => setIsTracking(false), []);
-  const { zoom, pan, orbit, isInteracting, isOrbiting, canPan, stepZoom, resetZoom, stepOrbit, focusTile } = useBoardZoom({
+  const [trackingPreference, setTrackingPreference] = React.useState<boolean | null>(null);
+  const isTracking = trackingPreference ?? is3D;
+  const following = React.useRef<string | null>(null);
+  const stopTracking = React.useCallback(() => {
+    following.current = null;
+    setTrackingPreference(false);
+  }, []);
+  const { zoom, pan, orbit, resolvedOrbit, fit, isInteracting, isOrbiting, canPan, stepZoom, home, resetZoom, stepOrbit, focusTile } = useBoardZoom({
     containerRef: boardRoot,
     is3D,
     onManualOverride: stopTracking,
   });
 
-  const activeTrack = activeCaptain ? tracks[activeCaptain.id] : undefined;
-  const activeLiveTile = activeCaptain
-    ? (activeTrack?.frames[0]?.tile ?? activeTrack?.settled?.tile ?? activeCaptain.position)
-    : null;
+  // Each view opens on its own whole board; the flat chart can also be followed explicitly.
+  const priorSpatial = React.useRef(is3D);
+  React.useLayoutEffect(() => {
+    if (priorSpatial.current !== is3D || (!idleMotion && following.current)) {
+      following.current = null;
+      home();
+    }
+    priorSpatial.current = is3D;
+  }, [is3D, idleMotion, home]);
 
-  React.useEffect(() => {
-    if (!isTracking || activeLiveTile === null || visibleAtlas) return;
-    focusTile(activeLiveTile, { keepZoom: true });
-  }, [isTracking, activeLiveTile, activeCaptain?.id, is3D, visibleAtlas, focusTile]);
+  // Follow the player whose frames are actually playing, even after authority advances the turn.
+  const tracked = sailing ?? (isRolling ? activeCaptain : gameState.players.find(p => p.id === following.current));
+  const trackedPose = tracked && (tracks[tracked.id]?.frames[0] ?? tracks[tracked.id]?.settled);
+  const trackedTile = trackedPose?.tile ?? tracked?.position;
+  const travelling = !!sailing || isRolling;
+  const travelDuration = sailing && tracks[sailing.id]?.frames[0]?.duration;
+
+  React.useLayoutEffect(() => {
+    if (!isTracking || !idleMotion || !tracked || trackedTile === undefined || !fit.side) return;
+    if (travelling) {
+      following.current = tracked.id;
+      focusTile(trackedTile, { zoom: is3D ? 1.46 : 1.55 });
+      return;
+    }
+    if (following.current !== tracked.id) return;
+    // Hold the berth long enough to see the arrival, then return to the whole playing surface.
+    focusTile(trackedTile, { keepZoom: true });
+    const timer = window.setTimeout(() => {
+      following.current = null;
+      home();
+    }, 1050);
+    return () => window.clearTimeout(timer);
+  }, [isTracking, idleMotion, tracked?.id, trackedTile, travelling, fit.side, focusTile, home, is3D]);
 
   // Resume any ship paused at a Market/Ops card tile once CardModal closes
   React.useEffect(() => {
@@ -372,28 +340,30 @@ export const Board: React.FC<Props> = ({
     }
   }, [cardDismissSeq]);
 
-  // If the user is zoomed in and clicks a captain in Sidebar to locate them, smoothly glide camera there
+  // Player-location requests take precedence over the automatic camera.
   React.useEffect(() => {
-    if (!pingedPlayer || zoom <= 1.05 || visibleAtlas) return;
-    const target = gameState.players.find((p) => p.id === pingedPlayer.playerId);
+    if (!pingedPlayer || visibleAtlas) return;
+    const target = gameState.players.find(p => p.id === pingedPlayer.playerId);
     if (!target || target.isBankrupt) return;
     const track = tracks[target.id];
     const targetTile = track?.frames[0]?.tile ?? track?.settled?.tile ?? target.position;
-    setIsTracking(false);
+    stopTracking();
     focusTile(targetTile, { keepZoom: true });
   }, [pingedPlayer?.seq]);
 
   const toggleTracking = React.useCallback(() => {
     if (isTracking) {
-      setIsTracking(false);
-      resetZoom();
-      return;
+      stopTracking();
+      home();
+    } else {
+      setTrackingPreference(true);
+      const ship = sailing ?? activeCaptain;
+      if (ship) {
+        const track = tracks[ship.id];
+        focusTile(track?.frames[0]?.tile ?? track?.settled?.tile ?? ship.position, { zoom: 1.46 });
+      }
     }
-    setIsTracking(true);
-    if (activeLiveTile !== null) {
-      focusTile(activeLiveTile, { keepZoom: true });
-    }
-  }, [isTracking, activeLiveTile, focusTile, resetZoom]);
+  }, [isTracking, stopTracking, home, sailing, activeCaptain, tracks, focusTile]);
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -415,7 +385,9 @@ export const Board: React.FC<Props> = ({
     )?.focus({ preventScroll: true });
     closeAtlas();
   };
-  useLayoutEffect(() => { onPawnMovingChange?.(moving); }, [moving, onPawnMovingChange]);
+  useLayoutEffect(() => {
+    onSailingCaptainChange?.(sailingCaptainId);
+  }, [sailingCaptainId, onSailingCaptainChange]);
   useLayoutEffect(() => {
     onRentReceiptsChange?.(rentReceipts, pendingRentReceipts);
   }, [rentReceipts, pendingRentReceipts, onRentReceiptsChange]);
@@ -489,17 +461,16 @@ export const Board: React.FC<Props> = ({
   const livePlayers = gameState.players.filter((player) => !player.isBankrupt);
 
   return (
-    <div
-      ref={boardRoot}
-      className={`board-zoom-stage relative w-full h-full flex items-center justify-center${canPan ? ' can-pan' : ''}${isInteracting && canPan && !isOrbiting ? ' is-panning' : ''}${isOrbiting ? ' is-orbiting' : ''}`}
-    >
-      {/* 3D Perspective Scene Container */}
+    <div className="board-camera-frame" data-camera-view={is3D ? '3d' : '2d'}>
       <div
-        className="w-full h-full flex items-center justify-center overflow-visible pointer-events-none transition-all duration-700"
-        style={{
-          perspective: is3D ? '2000px' : undefined,
-          transformStyle: is3D ? 'preserve-3d' : undefined,
-        }}
+        ref={boardRoot}
+        data-testid="board-camera-surface"
+        data-camera-tracking={isTracking && travelling && idleMotion ? 'following' : 'idle'}
+        className={`board-camera-surface board-zoom-stage${canPan ? ' can-pan' : ''}${isInteracting && canPan && !isOrbiting ? ' is-panning' : ''}${isOrbiting ? ' is-orbiting' : ''}`}
+      >
+      <div
+        className="board-camera-projection"
+        style={{ perspective: is3D ? fit.perspective : undefined }}
       >
         {/* Printed board and layered edge */}
         <div
@@ -514,25 +485,25 @@ export const Board: React.FC<Props> = ({
           data-weather={sky.weather}
           data-weather-motion={idleMotion ? 'active' : 'still'}
           style={{
-            ...(is3D && orbit
-              ? {
-                  '--board-yaw': `${orbit.yaw}deg`,
-                  '--board-tilt': `${orbit.tilt}deg`,
-                }
-              : {}),
+            width: fit.side > 1 ? fit.side : undefined,
+            '--board-scale': 1,
+            '--board-yaw': `${resolvedOrbit.yaw}deg`,
+            '--board-tilt': `${resolvedOrbit.tilt}deg`,
+            '--board-camera-duration': `${isInteracting ? 0 : isTracking && sailing ? travelDuration ?? 190 : 330}ms`,
             '--cast-x': `${sky.shadowX.toFixed(2)}px`,
             '--cast-y': `${sky.shadowY.toFixed(2)}px`,
             '--cast-blur': `${sky.shadowBlur}px`,
             '--cast-opacity': sky.shadowOpacity,
             '--model-exposure': sky.exposure,
             transform: is3D
-              ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) rotateX(var(--board-tilt)) rotateZ(var(--board-yaw)) scale3d(calc(var(--board-scale) * ${zoom}), calc(var(--board-scale) * ${zoom}), calc(var(--board-scale) * ${zoom}))`
+              ? `translate3d(${(pan.x + fit.x).toFixed(1)}px, ${(pan.y + fit.y).toFixed(1)}px, 0) rotateX(var(--board-tilt)) rotateZ(var(--board-yaw)) scale3d(calc(var(--board-scale) * ${zoom}), calc(var(--board-scale) * ${zoom}), calc(var(--board-scale) * ${zoom}))`
               : zoom !== 1 || pan.x !== 0 || pan.y !== 0
                 ? `translate3d(${pan.x.toFixed(1)}px, ${pan.y.toFixed(1)}px, 0) scale(${zoom})`
                 : 'none',
             transformStyle: is3D ? 'preserve-3d' : undefined,
           } as React.CSSProperties}
         >
+          {is3D && <BoardPlinth />}
           {/* Lưới 9x9: 4 ô góc hình vuông (1.35fr x 1.35fr), các ô cạnh hình chữ nhật (1fr x 1.35fr) */}
           <div
             className="board-grid w-full h-full gap-1 grid"
@@ -569,7 +540,7 @@ export const Board: React.FC<Props> = ({
                 <div
                   key={tile.id}
                   style={getTileGridStyle(tile.id)}
-                  className="w-full h-full flex"
+                  className="tile-slot w-full h-full flex"
                 >
                   <TileView
                     tile={tile}
@@ -601,7 +572,7 @@ export const Board: React.FC<Props> = ({
               className="chart-water pointer-events-none relative flex items-center justify-center p-3"
             >
               <>
-                <PacificChart is3D={is3D} />
+                <PacificChart is3D={is3D} animate={allowIdle} />
                 {is3D && <TerrainRelief sky={sky} />}
                 <BoardSky sky={sky} />
                 {isLogistics ? (
@@ -708,8 +679,8 @@ export const Board: React.FC<Props> = ({
                   }
                   stackIndex={Math.max(0, occupants.indexOf(player))}
                   stackSize={occupants.length || 1}
-                  cameraYaw={orbit?.yaw}
-                  cameraTilt={orbit?.tilt}
+                  cameraYaw={resolvedOrbit.yaw}
+                  cameraTilt={resolvedOrbit.tilt}
                   advance={advance}
                   onCardPause={onCardPause}
                 >
@@ -825,8 +796,36 @@ export const Board: React.FC<Props> = ({
         </React.Suspense>
       )}
 
-      {/* Floating Zoom & Pan HUD */}
-      <div className="chart-zoom-hud" role="group" aria-label={pick({ en: 'Board Zoom Controls', vi: 'Phóng to thu nhỏ bàn cờ', ko: '보드 확대/축소', zh: '棋盘缩放控制' })}>
+      {/* Fast Forward travel button */}
+      {moving && (
+        <button
+          type="button"
+          onClick={() => skipTravel()}
+          className="chart-fast-forward pointer-events-auto"
+          title={pick({ en: 'Click or press [F] to fast-forward', vi: 'Bấm hoặc nhấn [F] để tua nhanh đến đích', ko: '클릭하거나 [F]를 눌러 빨리감기', zh: '点击或按 [F] 快进' })}
+          aria-label={pick({ en: 'Fast-forward', vi: 'Tua nhanh di chuyển', ko: '빨리감기', zh: '快进' })}
+        >
+          <FastForward size={14} aria-hidden="true" />
+          <span>{pick({ en: 'Fast-forward', vi: 'Tua nhanh di chuyển', ko: '빨리감기', zh: '快进' })}</span>
+          <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/20 border border-white/30">F</kbd>
+        </button>
+      )}
+
+      {/* Center Arc Drop Reaction & Quick Chat Overlay */}
+      <BoardReactionOverlay reactions={reactions} quickChats={quickChats} players={gameState.players} myPlayerId={myPlayerId} />
+
+      </div>
+
+      {/* Camera controls stay outside the projected playing surface. */}
+      <div
+        className="chart-zoom-hud board-camera-toolbar"
+        role="group"
+        aria-label={pick({ en: 'Board camera', vi: 'Góc nhìn bàn cờ', ko: '보드 카메라', zh: '棋盘视角' })}
+        onKeyDown={event => {
+          // Space on a focused camera button must activate it instead of rolling or skipping the turn.
+          if (event.code === 'Space') event.stopPropagation();
+        }}
+      >
         <button
           type="button"
           onClick={() => stepZoom(-0.25)}
@@ -886,14 +885,14 @@ export const Board: React.FC<Props> = ({
           onClick={resetZoom}
           disabled={zoom === 1 && pan.x === 0 && pan.y === 0 && !orbit}
           title={pick({
-            en: 'Reset view & 3D angle [0 / R]',
-            vi: 'Đặt lại góc nhìn & 100% [Phím 0 / R]',
-            ko: '시점 및 100% 초기화 [0 / R]',
-            zh: '重置视角与 100% [0 / R]',
+            en: 'Fit the whole board [0]',
+            vi: 'Xem toàn bộ bàn cờ [0]',
+            ko: '보드 전체 보기 [0]',
+            zh: '适应整个棋盘 [0]',
           })}
           aria-label={pick({ en: 'Reset view', vi: 'Đặt lại góc nhìn', ko: '시점 초기화', zh: '重置视角' })}
         >
-          <RefreshCw size={13} aria-hidden="true" />
+          <Scan size={17} aria-hidden="true" />
         </button>
         {myPlayerId && onLocatePlayer && (
           <button
@@ -904,7 +903,7 @@ export const Board: React.FC<Props> = ({
             title={pick({ en: 'Ping your vessel on the board', vi: 'Nháy định vị vị trí tàu của bạn', ko: '내 선박 위치 찾기', zh: '定位我的船只' })}
             aria-label={pick({ en: 'Locate my vessel', vi: 'Tìm tàu của tôi', ko: '내 선박 찾기', zh: '寻找我的船' })}
           >
-            <span aria-hidden="true">📍</span>
+            <LocateFixed size={16} aria-hidden="true" />
             <span className="chart-zoom-focus-label">{pick({ en: 'My ship', vi: 'Tàu tôi', ko: '내 선박', zh: '我的船' })}</span>
           </button>
         )}
@@ -936,34 +935,13 @@ export const Board: React.FC<Props> = ({
                 : pick({ en: 'Enable tracking', vi: 'Bật theo dõi', ko: '추적 켜기', zh: '开启追踪' })
             }
           >
-            {isTracking && <span className="chart-track-dot" aria-hidden="true" />}
             <Crosshair size={13} aria-hidden="true" />
-            <span className="chart-zoom-focus-label">
-              {isTracking
-                ? pick({ en: 'Track: ON', vi: 'Theo dõi: BẬT', ko: '추적: 켜짐', zh: '追踪: 开' })
-                : pick({ en: 'Track', vi: 'Theo dõi', ko: '추적', zh: '追踪' })}
+            <span className="chart-zoom-focus-label board-follow-label">
+              {pick({ en: 'Follow', vi: 'Theo tàu', ko: '추적', zh: '跟随' })}
             </span>
           </button>
         )}
       </div>
-
-      {/* Fast Forward travel button */}
-      {moving && (
-        <button
-          type="button"
-          onClick={() => skipTravel()}
-          className="chart-fast-forward pointer-events-auto"
-          title={pick({ en: 'Click or press [F] to fast-forward', vi: 'Bấm hoặc nhấn [F] để tua nhanh đến đích', ko: '클릭하거나 [F]를 눌러 빨리감기', zh: '点击或按 [F] 快进' })}
-          aria-label={pick({ en: 'Fast-forward', vi: 'Tua nhanh di chuyển', ko: '빨리감기', zh: '快进' })}
-        >
-          <FastForward size={14} aria-hidden="true" />
-          <span>{pick({ en: 'Fast-forward', vi: 'Tua nhanh di chuyển', ko: '빨리감기', zh: '快进' })}</span>
-          <kbd className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded bg-white/20 border border-white/30">F</kbd>
-        </button>
-      )}
-
-      {/* Center Arc Drop Reaction & Quick Chat Overlay */}
-      <BoardReactionOverlay reactions={reactions} quickChats={quickChats} players={gameState.players} myPlayerId={myPlayerId} />
 
       {/* Property Details Modal */}
       <PropertyModal

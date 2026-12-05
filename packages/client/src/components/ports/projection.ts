@@ -154,4 +154,5 @@ export function paintPort(ctx: CanvasRenderingContext2D, model: PortModel, yaw: 
     }
   }
   ctx.putImageData(img, 0, 0);
+  return { scale, originX: ox, originY: oy };
 }

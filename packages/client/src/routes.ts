@@ -13,7 +13,7 @@ export function resolveAppRoute(pathname: string, search: string): AppRoute {
   const normalized = pathname.replace(/\/+$/, '') || '/';
   if (normalized === '/') {
     const params = new URLSearchParams(search);
-    if (params.get('watch')) {
+    if (params.get('watch') || params.get('room')) {
       return { kind: 'redirect', to: `/monopoly${search}` };
     }
     return { kind: 'hub' };

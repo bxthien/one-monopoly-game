@@ -9,6 +9,8 @@ function tokenAsset(token: VesselToken, extension: 'webp' | 'glb') {
 
 export const tokenPosterUrl = (token: VesselToken) => tokenAsset(token, 'webp');
 
+export const VESSEL_CONTEXT_LOST = 'one-vessel-context-lost';
+
 let rendererReady: Promise<boolean> | undefined;
 
 async function loadRenderer() {
@@ -94,8 +96,11 @@ export const TokenModel: React.FC<Props> = ({ token, interactive = false, camera
         viewer.inert = !interactive;
         setReady(true);
       });
-      viewer.addEventListener('error', () => {
+      viewer.addEventListener('error', (event) => {
         if (!alive) return;
+        if (event instanceof CustomEvent && event.detail?.type === 'webglcontextlost') {
+          window.dispatchEvent(new Event(VESSEL_CONTEXT_LOST));
+        }
         viewer.inert = true;
         setReady(false);
       });
