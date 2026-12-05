@@ -37,10 +37,10 @@ export const GameHub: React.FC<GameHubProps> = ({
               </h1>
               <p className="text-xs text-slate-500">
                 {pick({
-                  en: 'Multiplayer & AI Tabletop Arcade',
-                  vi: 'Chơi cùng bạn bè hoặc đấu Bot trực tuyến',
-                  ko: '멀티플레이어 & AI 보드게임',
-                  zh: '多人实时对战与 AI 桌面游戏',
+                  en: 'Solo & multiplayer arcade',
+                  vi: 'Chơi một mình hoặc cùng bạn bè',
+                  ko: '싱글 및 멀티플레이',
+                  zh: '单人及多人游戏',
                 })}
               </p>
             </div>
@@ -70,17 +70,10 @@ export const GameHub: React.FC<GameHubProps> = ({
               zh: '选择一款游戏起航',
             })}
           </h2>
-          <p className="text-sm text-slate-600 max-w-xl mx-auto">
-            {pick({
-              en: 'Each game runs in its own independent room & lobby. Pick a title below to create or join a match.',
-              vi: 'Mỗi trò chơi có phòng chờ và luật chơi độc lập. Chọn một game bên dưới để tạo phòng hoặc đấu với Bot.',
-              ko: '각 게임은 독립된 대기실과 규칙으로 운영됩니다.',
-              zh: '每款游戏均拥有独立的房间与大厅系统。',
-            })}
-          </p>
+
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {GAME_REGISTRY.map((game) => {
             const Icon = getGameIcon(game.icon);
             const isEnabled = gamesConfig[game.id]?.enabled !== false;
