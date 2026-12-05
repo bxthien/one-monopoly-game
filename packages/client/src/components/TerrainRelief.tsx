@@ -36,16 +36,17 @@ function faceColor(face: Face, sky: BoardLighting): string {
   const lightZ = sky.phase === 'day' || sky.phase === 'midnight' ? 1.35 : .58;
   const { x, y, z } = face.normal;
   const light = (x * sky.sourceX + y * sky.sourceY + z * lightZ) / Math.hypot(1, lightZ);
-  const shade = (light - .4) * (moon ? 41 : 62) * directLight;
+  // The miniature sits on a daylight table. The simulated watch turns its key light;
+  // diffuse daylight still reaches every face through a storm or night watch.
+  const shade = (light - .4) * 48 * directLight;
+  const cool = (moon ? 4 : 0) + cloud * 5;
   const height = Math.min(1, face.center.z / 23);
-  if (face.snow) {
-    return moon ? rgb(181 + shade, 204 + shade, 213 + shade) : rgb(235 + shade - cloud * 10, 235 + shade, 217 + shade + cloud * 6);
-  }
-  // Green foothills give way to warmer, exposed stone along the ridges.
-  const r = moon ? 83 + height * 32 : 149 + height * 31;
-  const g = moon ? 108 + height * 19 : 157 - height * 8;
-  const b = moon ? 113 + height * 23 : 125 - height * 2;
-  return rgb(r + shade - 13 * cloud, g + shade, b + shade + 17 * cloud);
+  if (face.snow) return rgb(239 + shade - cool, 239 + shade, 219 + shade + cool);
+
+  const r = 153 + height * 31;
+  const g = 163 - height * 7;
+  const b = 130 - height * 3;
+  return rgb(r + shade - cool, g + shade, b + shade + cool);
 }
 
 function point(x: number, y: number) {

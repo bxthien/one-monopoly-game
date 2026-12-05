@@ -3,8 +3,10 @@ import { RotateCcw, RotateCw, Scan } from 'lucide-react';
 import type { PortModel } from './geometry.js';
 import { portModels } from './portModels.js';
 import { localizePort, portGuide } from './portGuide.js';
-import { paintPort, PORT_HOME_ANGLE, PORT_HOME_ELEVATION, studioLight, type PortLight } from './projection.js';
+import { paintPort, PORT_HOME_ANGLE, PORT_HOME_ELEVATION, studioLight } from './projection.js';
 import { useI18n } from '../../i18n/I18nContext.js';
+import { drawPortRelief, readBoardLight } from './portRelief.js';
+import { tabletopPort } from './tabletopPorts.js';
 import './port-miniature.css';
 
 interface PortMiniatureProps {
@@ -24,15 +26,6 @@ function queuePaint(paint: () => void) {
     paints.clear();
     next.forEach(draw => draw());
   });
-}
-
-function readBoardLight(slab: HTMLElement): PortLight {
-  const x = -parseFloat(slab.style.getPropertyValue('--cast-x'));
-  const y = parseFloat(slab.style.getPropertyValue('--cast-y'));
-  const len = Math.hypot(x, y);
-  if (!Number.isFinite(len) || len === 0) return studioLight;
-  return { x: x / len, y: y / len, exposure: parseFloat(slab.style.getPropertyValue('--model-exposure')) || 1,
-    moon: slab.dataset.light === 'moon', overcast: slab.dataset.weather === 'storm' ? 1 : slab.dataset.weather === 'showers' ? .55 : 0 };
 }
 
 const boardObservers = new WeakMap<HTMLElement, { changes: Set<() => void>; observer: MutationObserver }>();
@@ -173,13 +166,31 @@ function PortInspector({ code, model }: { code: string; model: PortModel }) {
   );
 }
 
+function RaisedPort({ code, model }: { code: string; model: PortModel }) {
+  const host = useRef<HTMLSpanElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const shadow = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (host.current && canvas.current && shadow.current) {
+      return drawPortRelief(host.current, canvas.current, shadow.current, tabletopPort(code, model));
+    }
+  }, [code, model]);
+  return (
+    <span ref={host} className="port-miniature port-miniature-tile port-relief" data-port-code={code} data-port-variant="tile" aria-hidden="true">
+      <canvas ref={shadow} className="port-relief-shadow" aria-hidden="true" />
+      <canvas ref={canvas} className="port-miniature-canvas port-relief-piece" aria-hidden="true" />
+    </span>
+  );
+}
+
 export const PortMiniature = memo(function PortMiniature({ code, variant, is3D = true }: PortMiniatureProps) {
   const model = portModels[code];
   if (!model) return null;
   if (variant === 'detail') return <PortInspector key={code} code={code} model={model} />;
+  if (is3D) return <RaisedPort code={code} model={model} />;
   return (
     <span className="port-miniature port-miniature-tile" data-port-code={code} data-port-variant="tile" aria-hidden="true">
-      <PortCanvas model={model} yaw={PORT_HOME_ANGLE} elevation={is3D ? PORT_HOME_ELEVATION : .67} />
+      <PortCanvas model={model} yaw={PORT_HOME_ANGLE} elevation={.67} />
     </span>
   );
 });

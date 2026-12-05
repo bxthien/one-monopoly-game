@@ -1,0 +1,426 @@
+/* The printed track sits on a chamfered sea-green case. Its eight walls extend behind
+   the chart plane, so a bearing change exposes a different physical edge. */
+.chart-slab[class] {
+  --case-depth: clamp(13px, 3.1cqw, 28px);
+  --case-cut: 7px;
+  border-color: #315f64;
+  border-radius: 8px;
+  background: linear-gradient(141deg, #e2d3a8, #faf0cc 37%, #d4c79f 78%, #c4b98d);
+  box-shadow:
+    inset 0 0 0 1px #fffcdf,
+    inset 0 0 0 3px #93aca092,
+    var(--slab-cast);
+}
+.chart-slab.board-flat {
+  box-shadow:
+    inset 0 0 0 1px #fffcdf,
+    inset 0 0 0 3px #93aca092,
+    0 3px #2c6269,
+    var(--slab-cast);
+}
+.chart-slab.board-tilted[class] {
+  box-shadow:
+    inset 0 0 0 1px #fffcdf,
+    inset 0 0 0 3px #95a99389;
+}
+.harbor-plinth {
+  position: absolute;
+  inset: -4px;
+  pointer-events: none;
+  transform-style: preserve-3d;
+}
+.harbor-plinth-foot {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(calc(-1 * var(--case-depth)));
+  background: #26545b;
+  border-radius: 9px;
+  box-shadow:
+    0 3px 3px #173a3e38,
+    var(--slab-cast);
+}
+.harbor-plinth-wall {
+  position: absolute;
+  transform-origin: 0 0;
+  height: var(--case-depth);
+  width: calc(100% - var(--case-cut) * 2 + 0.25px);
+  transform: rotateZ(var(--wall-angle)) rotateX(-90deg);
+  background:
+    linear-gradient(90deg, #ffffff13, transparent 30% 73%, #1937441a),
+    linear-gradient(
+      180deg,
+      #f2e8c5,
+      #f2e8c5 8%,
+      #8baaa7 9% 14%,
+      #2e6269 15% 28%,
+      #80d2c8 29% 36%,
+      #307981 37% 42%,
+      #34676e 43%,
+      #27515a 78%,
+      #20434b 80% 91%,
+      #76908a 92%,
+      #355761 99%
+    );
+}
+.harbor-plinth-wall[data-edge='north'] {
+  left: var(--case-cut);
+  top: 0;
+  --wall-angle: 0deg;
+}
+.harbor-plinth-wall[data-edge='east'] {
+  left: 100%;
+  top: var(--case-cut);
+  --wall-angle: 90deg;
+}
+.harbor-plinth-wall[data-edge='south'] {
+  left: calc(100% - var(--case-cut));
+  top: 100%;
+  --wall-angle: 180deg;
+}
+.harbor-plinth-wall[data-edge='west'] {
+  left: 0;
+  top: calc(100% - var(--case-cut));
+  --wall-angle: 270deg;
+}
+.harbor-plinth-wall[data-edge*='-'] {
+  width: calc(var(--case-cut) * 1.415 + 0.25px);
+}
+.harbor-plinth-wall[data-edge='north-east'] {
+  left: calc(100% - var(--case-cut));
+  top: 0;
+  --wall-angle: 45deg;
+}
+.harbor-plinth-wall[data-edge='south-east'] {
+  left: 100%;
+  top: calc(100% - var(--case-cut));
+  --wall-angle: 135deg;
+}
+.harbor-plinth-wall[data-edge='south-west'] {
+  left: var(--case-cut);
+  top: 100%;
+  --wall-angle: 225deg;
+}
+.harbor-plinth-wall[data-edge='north-west'] {
+  left: 0;
+  top: var(--case-cut);
+  --wall-angle: 315deg;
+}
+.harbor-plinth-fittings {
+  position: absolute;
+  inset: 43% 5% 20%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.harbor-plinth-fittings i {
+  width: clamp(9px, 2%, 16px);
+  height: 60%;
+  border-radius: 1px;
+  border: 1px solid #233e44;
+  background:
+    radial-gradient(circle at 15% 48%, #58675d 0 8%, transparent 12%),
+    radial-gradient(circle at 85% 48%, #58675d 0 8%, transparent 12%), linear-gradient(#e1d5ae, #9ba89d);
+}
+.board-tilted .tile-slot {
+  transform-style: preserve-3d;
+}
+
+/* The labels use direct children of a tile-sized container, so fit follows the physical
+   grid square, independent of the viewport, camera tilt, or amount of zoom. */
+.chart-slab .board-grid .board-tile {
+  --face-shadow:
+    inset 0 1px 0 #fffef4, inset 1px 0 0 #fffdf2, inset -1px -1px 0 #cfccb3, 0 1.5px 0 #7e958d,
+    0 2px 1px #445c513a;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  border: 1px solid #9cafa4;
+  border-radius: 3px;
+  color: #153f49;
+  background: linear-gradient(142deg, #fffef4 8%, #fcfaec 54%, #efeeda);
+  box-shadow: var(--face-shadow);
+}
+.chart-slab .board-grid button.board-tile:focus-visible {
+  outline: 2px solid #b62169;
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .chart-slab .board-grid button.board-tile:hover {
+    border-color: #368983;
+    background: linear-gradient(140deg, #fffef4, #e0f4e7);
+  }
+}
+.chart-slab .board-grid .board-tile.chart-corner {
+  border-color: #638e87;
+  background: linear-gradient(144deg, #f5f7df, #d4e9d5);
+  box-shadow:
+    var(--face-shadow),
+    inset 0 0 0 2px #b1cdc17a;
+}
+.chart-slab .board-grid .board-tile[data-tile-type='GO'] {
+  border-color: #a4788d;
+  background: linear-gradient(142deg, #fffbef, #f5ede0);
+}
+.chart-slab .board-grid .chart-mortgaged {
+  color: #586761;
+  background: #e2e5d8;
+}
+.chart-slab .board-grid .board-tile[data-mission-target]:not([data-auction]) {
+  background: linear-gradient(142deg, #eaf8e6, #bfded2);
+}
+.chart-slab .board-grid .board-tile[data-auction] {
+  border: 2px dashed #b12668;
+  background: #fff2db;
+}
+.chart-slab .board-grid .board-tile[data-port-tender] {
+  box-shadow:
+    inset 0 0 0 2px var(--pennant-ink),
+    var(--face-shadow);
+}
+.chart-slab .board-grid .board-tile .tile-index-num {
+  left: 2px;
+  top: 1px;
+  padding: 0 1px;
+  border-radius: 1px;
+  color: #59746a;
+  background: #fff9e8d9;
+  font: 700 clamp(5px, 11cqw, 8px) / 1.05 var(--chart-mono, monospace);
+}
+.chart-slab .board-grid .board-tile > .tile-content {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
+  place-items: center;
+  align-content: stretch;
+  padding: 0 1px 1px;
+  gap: 0;
+  rotate: none;
+  transform: none;
+}
+.chart-slab .board-grid .board-tile[data-port-tile] > .tile-content {
+  grid-template-rows: clamp(2px, 7cqh, 5px) minmax(0, 1fr) auto auto;
+  padding-inline: 1px;
+}
+.chart-slab .board-grid .board-tile .tile-group-color,
+.chart-slab .board-grid .port-start-stripe {
+  grid-area: 1 / 1;
+  place-self: stretch;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  border-radius: 1px;
+  border: 0;
+  background-image: linear-gradient(180deg, #ffffff30, transparent 40%, #17352d2a);
+}
+.chart-slab .board-grid .port-start-stripe {
+  background-color: #ce2876;
+}
+.chart-slab .board-grid .board-tile[data-port-tile] .port-miniature {
+  grid-area: 2 / 1;
+}
+.chart-slab .board-grid .board-tile .harbor-engraving {
+  display: block;
+  grid-area: 1 / 1;
+  align-self: center;
+  width: 80%;
+  height: 100%;
+  max-width: 45px;
+  max-height: 38px;
+  min-width: 0;
+  min-height: 0;
+}
+.chart-slab .board-grid .board-tile .tile-code-row {
+  grid-area: 2 / 1;
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+.chart-slab .board-grid .board-tile .tile-amount {
+  grid-area: 3 / 1;
+  display: flex;
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+}
+.chart-slab .board-grid .board-tile[data-port-tile] .tile-code-row {
+  grid-area: 3 / 1;
+}
+.chart-slab .board-grid .board-tile[data-port-tile] .tile-amount {
+  grid-area: 4 / 1;
+}
+.chart-slab .board-grid .board-tile .tile-code,
+.chart-slab .board-grid .board-tile .logistics-code {
+  color: #133f4a;
+  font: 750 clamp(6px, min(20cqw, 23cqh), 12px) / 1.04 var(--chart-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.045em;
+}
+.chart-slab .board-grid .board-tile .tile-amount > span {
+  font: 700 clamp(5.5px, min(18cqw, 18cqh), 10px) / 1.04 var(--chart-mono, ui-monospace, monospace);
+  letter-spacing: -0.035em;
+}
+.chart-slab .board-grid .chart-corner .tile-amount > span {
+  color: #1a6b65;
+}
+.chart-slab .board-grid .board-tile[data-tile-type='GO_TO_HOLD'] .tile-amount > span {
+  color: #9c3562;
+}
+.chart-slab
+  .board-grid
+  .board-tile:is([data-tile-type='MARKET_CARD'], [data-tile-type='OPS_CARD'])
+  .tile-amount
+  > span,
+.chart-slab .board-grid .chart-corner:not([data-port-tile]) .tile-amount > span {
+  font-size: clamp(5px, min(16cqw, 14cqh), 9px);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chart-slab
+  .board-grid
+  .board-tile:is([data-tile-type='SERVICE_LINE'], [data-tile-type='INFRA'])
+  .tile-amount {
+  color: #2b5961;
+}
+.harbor-start {
+  position: absolute;
+  pointer-events: none;
+  left: 1px;
+  top: 12%;
+  padding: 1px 2px;
+  border-radius: 2px;
+  color: #ba1e65;
+  background: #fff9e9df;
+  font: 900 clamp(6px, 16cqw, 11px) / 1 var(--chart-mono, monospace);
+  letter-spacing: -0.06em;
+}
+.harbor-port-name {
+  display: none;
+}
+.chart-slab .board-grid .board-tile.logistics-port {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr) auto;
+  padding: 2px 1px;
+  border-top: 3px solid var(--loop-ink);
+}
+.chart-slab .board-grid .board-tile.logistics-port .port-miniature {
+  grid-area: 1 / 1 / 2 / 3;
+}
+.chart-slab .board-grid .logistics-port .logistics-code {
+  grid-area: 2 / 1 / 3 / 3;
+}
+.chart-slab .board-grid .logistics-stock {
+  grid-area: 3 / 1 / 4 / 3;
+  gap: clamp(1px, 4cqw, 4px);
+  padding: 0;
+  font-size: clamp(5px, min(15cqw, 16cqh), 9px);
+}
+.chart-slab .board-grid .board-tile.logistics-seamark {
+  background:
+    repeating-linear-gradient(126deg, transparent 0 5px, #408e8510 5px 6px),
+    linear-gradient(140deg, #eaf5e7, #badbd1);
+}
+.harbor-seamark-coin {
+  display: grid;
+  place-items: center;
+  width: min(62cqw, 64cqh, 34px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  color: #2c7477;
+  background: radial-gradient(circle at 34% 22%, #fffce1, #c9dfc8);
+  box-shadow:
+    0 1px 0 #699c97,
+    inset 0 0 0 1px #729f96,
+    inset 0 0 0 3px #e9ead2,
+    inset 0 0 0 4px #adbd9f;
+}
+.harbor-seamark-coin svg {
+  width: 61%;
+  height: 61%;
+}
+
+/* Wider ports can carry the local city name as well as the five-letter harbor code. */
+@container (min-width: 49px) and (min-height: 42px) {
+  .chart-slab .board-grid .board-tile .harbor-port-name {
+    display: block;
+    grid-area: 3 / 1;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #244953;
+    font: 730 clamp(7px, 16cqw, 12px) / 1.06 var(--chart-sans, system-ui, sans-serif);
+    letter-spacing: -0.035em;
+  }
+  .chart-slab .board-grid .board-tile .harbor-port-name[data-long] {
+    font-size: clamp(6.5px, 13cqw, 11px);
+  }
+  .chart-slab .board-grid .board-tile[data-port-tile] .tile-code-row {
+    position: absolute;
+    top: calc(8cqh + 1px);
+    right: 0;
+    display: flex;
+    justify-content: flex-end;
+    width: auto;
+    max-width: 80%;
+    grid-area: auto;
+    pointer-events: none;
+  }
+  .chart-slab .board-grid .board-tile[data-port-tile] .tile-code {
+    padding: 1px 2px;
+    border-radius: 1px;
+    background: #fffdf0d9;
+    color: #3c605e;
+    font-size: clamp(6px, 11cqw, 8.5px);
+  }
+  .chart-slab .board-grid .board-tile.logistics-port .logistics-code {
+    position: absolute;
+    top: 0;
+    right: 1px;
+    padding: 1px;
+    background: #fffdf0dc;
+    font-size: clamp(6px, 11cqw, 8.5px);
+  }
+  .chart-slab .board-grid .board-tile.logistics-port .harbor-port-name {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+}
+
+/* On a phone the two side lanes are wide and shallow. Give the quay the height of
+   both lines of its manifest instead of fitting it in the sliver above them. */
+@container (max-height: 38px) and (min-aspect-ratio: 1.15) {
+  .chart-slab .board-grid .board-tile[data-port-tile] > .tile-content {
+    grid-template: 2px minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr) auto;
+    column-gap: 1px;
+    padding: 0;
+  }
+  .chart-slab .board-grid .board-tile[data-port-tile] :is(.tile-group-color, .port-start-stripe) {
+    grid-area: 1 / 1 / 2 / 3;
+  }
+  .chart-slab .board-grid .board-tile[data-port-tile] .port-miniature {
+    grid-area: 2 / 1 / 4 / 2;
+  }
+  .chart-slab .board-grid .board-tile[data-port-tile] .tile-code-row {
+    grid-area: 2 / 2;
+    align-self: end;
+  }
+  .chart-slab .board-grid .board-tile[data-port-tile] .tile-amount {
+    grid-area: 3 / 2;
+    align-self: start;
+  }
+  .chart-slab .board-grid .board-tile[data-port-tile] :is(.tile-code, .tile-amount > span) {
+    font-size: clamp(5.5px, 16cqw, 7.5px);
+  }
+  .chart-slab .board-grid .board-tile.logistics-port .logistics-code {
+    grid-area: 1 / 2;
+    align-self: center;
+    font-size: clamp(5.5px, 16cqw, 7.5px);
+  }
+  .chart-slab .board-grid .board-tile.logistics-port .port-miniature {
+    grid-area: 1 / 1;
+  }
+}

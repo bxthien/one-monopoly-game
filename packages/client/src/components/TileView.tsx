@@ -4,7 +4,8 @@ import { TOKEN_CONFIG } from './TokenBadge.js';
 import { PortMiniature } from './ports/PortMiniature.js';
 import { localizePort, portGuide } from './ports/portGuide.js';
 import type { PortTenderNotice } from './ports/portTender.js';
-import { Anchor, ArrowUpRight, Boxes, Check, Coins, FileText, Flag, Handshake, Leaf, Compass, LifeBuoy, Navigation, RadioTower, Sailboat, Ship, Siren, Stamp, Waves, Wind } from 'lucide-react';
+import { Anchor, Check, Flag, Handshake, Leaf, Compass, LifeBuoy, Navigation, Sailboat, Waves, Wind } from 'lucide-react';
+import { TileEngraving } from './TileEngraving.js';
 import type { RentReceipt } from './useBoardPlayback.js';
 import { useI18n } from '../i18n/I18nContext.js';
 import { localizeBotName, localizeTileName } from '../i18n/helpers.js';
@@ -15,19 +16,7 @@ import './tile-weather.css';
 import './ports/port-layout.css';
 import './logistics-board.css';
 import './truck-appointments.css';
-
-const tileSymbols: Partial<Record<BoardTile['type'], typeof Anchor>> = {
-  GO: ArrowUpRight,
-  CUSTOMS_HOLD: Stamp,
-  FREE_ANCHOR: Compass,
-  CANAL_TRANSIT: Compass,
-  GO_TO_HOLD: Siren,
-  MARKET_CARD: FileText,
-  OPS_CARD: Boxes,
-  SERVICE_LINE: Ship,
-  INFRA: RadioTower,
-  TAX: Coins,
-};
+import './harbor-tabletop.css';
 
 function TileWeather({ id }: { id: number }) {
   return (
@@ -62,7 +51,7 @@ export function LogisticsTile({ tile, stock, tender, heldTrucks = 0, placement, 
     return (
       <div className="board-tile logistics-seamark" style={placement} data-seamark={tile.id} aria-hidden="true">
         <TileWeather id={tile.id} />
-        <Mark strokeWidth={1.4} />
+        <span className="harbor-seamark-coin"><Mark strokeWidth={1.7} /></span>
       </div>
     );
   }
@@ -90,7 +79,7 @@ export function LogisticsTile({ tile, stock, tender, heldTrucks = 0, placement, 
     zh: `查看${portName}港。`,
   });
   return (
-    <button type="button" className="board-tile logistics-port" style={placement} data-port-tile={tile.code}
+    <button type="button" className="board-tile logistics-port" style={{...placement, '--loop-ink': tile.group ? LOOP_GROUPS_CONFIG[tile.group].color : '#d82376'} as React.CSSProperties} data-port-tile={tile.code}
       data-terminal-tile={tile.id} data-port-tender={tender?.phase} data-port-truck-hold={heldTrucks || undefined} aria-haspopup="dialog" onClick={onClick}
       aria-label={`${inspectLabel} ${tender ? tender.label + '. ' : ''}${stockSummary} ${holdsLabel}`.trim()}>
       <TileWeather id={tile.id} />
@@ -107,6 +96,7 @@ export function LogisticsTile({ tile, stock, tender, heldTrucks = 0, placement, 
       {tender && <span className="port-tender-flag" title={tender.label} aria-hidden="true">
         {tender.phase === 'open' ? <Flag /> : <Check />}
       </span>}
+      <span className="harbor-port-name logistics-name" data-long={portName.length > 10 || undefined} title={portName}>{portName}</span>
       <strong className="logistics-code">{tile.code}</strong>
       {stock && (
         <span className="logistics-stock" aria-hidden="true">
@@ -161,7 +151,8 @@ export const TileView: React.FC<Props> = ({
   const isCorner = orientation === 'corner';
   const isPort = tile.type === 'PORT' || tile.type === 'GO';
   const isFreshClaim = owner && claim?.tileId === tile.id && claim.playerId === owner.id;
-  const TileSymbol = tileSymbols[tile.type] ?? Waves;
+  const port = isPort ? portGuide[tile.code] : undefined;
+  const portName = port ? localizePort(port, lang).name : undefined;
 
   // Format Container & ONE Innovation badge (in 3D mode, true 6-face ContainerStack3D renders on the board)
   const renderContainers = () => {
@@ -259,6 +250,7 @@ export const TileView: React.FC<Props> = ({
       type="button"
       aria-haspopup="dialog"
       data-tile-type={tile.type}
+      data-tile-edge={orientation}
       data-port-tile={isPort ? tile.code : undefined}
       data-auction={auctioned || undefined}
       data-mission-target={missionTarget || undefined}
@@ -269,6 +261,7 @@ export const TileView: React.FC<Props> = ({
         isCorner ? 'p-1.5' : 'p-0.5'
       } ${isCorner ? 'chart-corner' : ''} ${property?.isMortgaged ? 'chart-mortgaged' : ''}`}
       style={{
+        '--loop-ink': groupConfig?.color ?? '#cf2172',
         '--tile-owner-color': owner && TOKEN_CONFIG[owner.token].color,
         '--weather-inset': owner ? 'var(--tile-owner-ring, 3px)' : undefined,
         boxShadow: owner ? 'inset 0 0 0 var(--tile-owner-ring, 3px) var(--tile-owner-color)' : undefined,
@@ -306,9 +299,11 @@ export const TileView: React.FC<Props> = ({
         ) : isPort ? (
           <span className="port-start-stripe" aria-hidden="true" />
         ) : (
-          <TileSymbol className="chart-tile-symbol" strokeWidth={1.75} aria-hidden="true" />
+          <TileEngraving tile={tile} />
         )}
         {isPort && <PortMiniature code={tile.code} variant="tile" is3D={is3D} />}
+        {portName && <span className="harbor-port-name" data-long={portName.length > 10 || undefined} title={portName}>{portName}</span>}
+        {tile.type === 'GO' && <span className="harbor-start" aria-hidden="true">GO ↑</span>}
 
         {/* MÃ CẢNG - ĐẶT NGAY DƯỚI VẠCH MÀU, CHỮ TO RÕ NÉT */}
         <span className="tile-code-row flex items-center justify-center gap-0.5 w-full my-auto">

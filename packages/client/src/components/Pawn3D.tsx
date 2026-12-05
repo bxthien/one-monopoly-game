@@ -8,6 +8,7 @@ import { localizeBotName } from '../i18n/helpers.js';
 import { getTokenLocalized } from './TokenBadge.js';
 import './board-shadows.css';
 import './pawn-locator.css';
+import './ship-waterline.css';
 
 interface Props {
   children?: React.ReactNode;
@@ -20,6 +21,7 @@ interface Props {
   stackSize: number;
   heading: number;
   idle: boolean;
+  gliding?: boolean;
   exposure: number;
   cameraYaw?: number;
   cameraTilt?: number;
@@ -36,6 +38,8 @@ function GantryIcon(props: React.SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+
+const marineTokens: ReadonlySet<Player['token']> = new Set(['ONE_APUS', 'ONE_MAGENTA', 'PILOT_BOAT', 'BUNKER_BARGE']);
 
 const counterArt = {
   ONE_APUS: { Icon: Ship, idleMotion: 'hull' },
@@ -59,6 +63,7 @@ export const Pawn3D: React.FC<Props> = ({
   stackSize,
   heading,
   idle,
+  gliding = false,
   exposure,
   cameraYaw,
   cameraTilt,
@@ -102,6 +107,7 @@ export const Pawn3D: React.FC<Props> = ({
   const effectiveYaw = cameraYaw ?? camera.yaw;
   const effectiveTilt = cameraTilt ?? camera.tilt;
   const { Icon, idleMotion } = counterArt[player.token] || counterArt.ONE_APUS;
+  const marine = is3D && marineTokens.has(player.token);
   const azimuth = heading + (is3D ? effectiveYaw : 0);
   const radians = Math.PI / 180;
   // The tilted board compresses its vertical screen axis. Keep the fallback arrow on that path.
@@ -121,6 +127,7 @@ export const Pawn3D: React.FC<Props> = ({
       data-grouped={stackSize > 1}
       data-tall={player.token === 'GANTRY_CRANE' || player.token === 'WOODLAND_SPRITE' ? '' : undefined}
       data-heading={heading}
+      data-marine={marine || undefined}
       data-idle-motion={idle ? idleMotion : undefined}
       data-face-left={Math.cos(azimuth * radians) < -0.01 ? '' : undefined}
       title={label}
@@ -131,8 +138,22 @@ export const Pawn3D: React.FC<Props> = ({
         '--stack-x': `${x * 96}%`,
         '--stack-y': `${y * (is3D ? 72 : 96)}%`,
         '--pawn-base-angle': `${baseAngle.toFixed(1)}deg`,
+        '--hull-bearing': `${azimuth}deg`,
+        '--waterline-scale': Math.cos(effectiveTilt * radians),
       } as React.CSSProperties}
     >
+      {marine && gliding && (
+        <svg className="ship-stern-wake" viewBox="-85 -30 170 60" aria-hidden="true" focusable="false">
+          <g fill="#3e999d" opacity=".58">
+            <path d="M-20-8Q-45-9-80-23Q-52-19-28-16ZM-20 8Q-45 9-80 22Q-52 20-28 16Z" />
+            <path d="M-24-3Q-37 0-68-1Q-46 5-24 3Z" opacity=".63" />
+          </g>
+          <g fill="none" stroke="#f8fff3" strokeLinecap="round">
+            <path d="M-19-8Q-47-12-75-21M-19 8Q-47 12-75 21" strokeWidth="2.3" />
+            <path d="M-31-4Q-43-4-52-6m-4-.7-7-1M-30 4Q-42 4-51 6m-5 1  -7 1" strokeWidth="1.5" strokeDasharray="6 2 2 2" />
+          </g>
+        </svg>
+      )}
       {pingSeq > 0 && (
         <React.Fragment key={`sonar-${pingSeq}`}>
           <span className="pawn-sonar-wave" data-testid="pawn-sonar-ping" aria-hidden="true" />

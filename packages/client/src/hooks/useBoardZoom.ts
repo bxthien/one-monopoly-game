@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { fitBoard, homeOrbit, tilePan, type BoardOrbit } from '../components/boardCamera.js';
 import { TILE_CENTER_PERCENT } from '../components/boardCoordinates.js';
 
 export const MIN_BOARD_ZOOM = 0.75;
@@ -6,36 +7,37 @@ export const MAX_BOARD_ZOOM = 2.2;
 export const MIN_BOARD_TILT = 15;
 export const MAX_BOARD_TILT = 68;
 
-export interface BoardOrbit {
-  yaw: number;
-  tilt: number;
-}
-
 interface UseBoardZoomOptions {
   containerRef: React.RefObject<HTMLElement | null>;
   is3D: boolean;
   onManualOverride?: () => void;
 }
 
-function readDefaultOrbit(el: HTMLElement | null): BoardOrbit {
-  if (!el) return { yaw: -45, tilt: 46 };
-  const slab = el.querySelector<HTMLElement>('.chart-slab') ?? el;
-  const style = getComputedStyle(slab);
-  const yaw = parseFloat(style.getPropertyValue('--board-yaw'));
-  const tilt = parseFloat(style.getPropertyValue('--board-tilt'));
-  return {
-    yaw: Number.isFinite(yaw) ? yaw : -45,
-    tilt: Number.isFinite(tilt) ? tilt : 46,
-  };
-}
-
 export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZoomOptions) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const measure = () => {
+      const width = el.clientWidth, height = el.clientHeight;
+      setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [containerRef]);
   const [zoom, setZoomState] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [orbit, setOrbitState] = useState<BoardOrbit | null>(null);
   const [isInteracting, setIsInteracting] = useState(false);
   const [isOrbiting, setIsOrbiting] = useState(false);
 
+  const resolvedOrbit = orbit ?? homeOrbit(size.width);
+  const fit = useMemo(() => fitBoard(size.width, size.height, resolvedOrbit, is3D),
+    [size.width, size.height, resolvedOrbit.yaw, resolvedOrbit.tilt, is3D]);
+  const fitRef = useRef(fit);
+  fitRef.current = fit;
   const zoomRef = useRef(1);
   const panRef = useRef({ x: 0, y: 0 });
   const orbitRef = useRef<BoardOrbit | null>(null);
@@ -45,7 +47,8 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
 
   const clampPan = useCallback((x: number, y: number, z: number) => {
     if (z <= 1.01) return { x: 0, y: 0 };
-    const maxOffset = (z - 1) * 320;
+    // Every corner remains reachable when following a ship on a zoomed table.
+    const maxOffset = fitRef.current.side * z * Math.SQRT1_2;
     return {
       x: Math.max(-maxOffset, Math.min(maxOffset, x)),
       y: Math.max(-maxOffset, Math.min(maxOffset, y)),
@@ -72,11 +75,13 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
   const stepOrbit = useCallback((deltaYaw: number, deltaTilt = 0) => {
     if (!is3D) return;
     setIsInteracting(false);
-    const current = orbitRef.current ?? readDefaultOrbit(containerRef.current);
+    onManualOverrideRef.current?.();
+    const current = orbitRef.current ?? homeOrbit(containerRef.current?.clientWidth ?? 0);
     applyOrbit(current.yaw + deltaYaw, current.tilt + deltaTilt);
   }, [applyOrbit, containerRef, is3D]);
 
   const resetOrbit = useCallback(() => {
+    onManualOverrideRef.current?.();
     setIsInteracting(false);
     setIsOrbiting(false);
     orbitRef.current = null;
@@ -84,18 +89,23 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
   }, []);
 
   const stepZoom = useCallback((delta: number) => {
+    onManualOverrideRef.current?.();
     setIsInteracting(false);
     applyView(zoomRef.current + delta, panRef.current.x, panRef.current.y);
   }, [applyView]);
 
-  const resetZoom = useCallback(() => {
+  const home = useCallback(() => {
     setIsInteracting(false);
     setIsOrbiting(false);
-    onManualOverrideRef.current?.();
     orbitRef.current = null;
     setOrbitState(null);
     applyView(1, 0, 0);
   }, [applyView]);
+
+  const resetZoom = useCallback(() => {
+    onManualOverrideRef.current?.();
+    home();
+  }, [home]);
 
   const focusTile = useCallback((tileId: number, options?: { keepZoom?: boolean; zoom?: number }) => {
     const coord = TILE_CENTER_PERCENT[tileId];
@@ -106,29 +116,9 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
       options?.keepZoom && zoomRef.current >= 1.2
         ? zoomRef.current
         : defaultZoom;
-    const container = containerRef.current;
-    const baseSize = container
-      ? Math.min(container.clientWidth, container.clientHeight, 620)
-      : 560;
-
-    const nx = (coord.x - 50) / 100;
-    const ny = (coord.y - 50) / 100;
-
-    let screenX: number;
-    let screenY: number;
-    if (is3D) {
-      const currentOrbit = orbitRef.current ?? readDefaultOrbit(container);
-      const rad = (currentOrbit.yaw * Math.PI) / 180;
-      const rx = nx * Math.cos(rad) - ny * Math.sin(rad);
-      const ry = nx * Math.sin(rad) + ny * Math.cos(rad);
-      screenX = rx * baseSize * 0.9;
-      screenY = ry * baseSize * 0.9 * Math.cos((currentOrbit.tilt * Math.PI) / 180);
-    } else {
-      screenX = nx * baseSize;
-      screenY = ny * baseSize;
-    }
-
-    applyView(targetZoom, -screenX * targetZoom, -screenY * targetZoom);
+    const currentOrbit = is3D ? orbitRef.current ?? homeOrbit(containerRef.current?.clientWidth ?? 0) : { yaw: 0, tilt: 0 };
+    const offset = tilePan(coord, fitRef.current.side, targetZoom, currentOrbit);
+    applyView(targetZoom, offset.x - fitRef.current.x, offset.y - fitRef.current.y);
   }, [applyView, containerRef, is3D]);
 
   // Wheel zoom, pointer drag-to-pan, right-drag (or Shift/Alt+drag) 3D orbit, and two-finger pinch-to-zoom
@@ -143,6 +133,7 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
     let startPanY = 0;
     let startYaw = -45;
     let startTilt = 46;
+    let dragPointer: number | null = null;
     let suppressContextMenu = false;
     let wheelIdleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -155,6 +146,7 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
       // Require Ctrl (or Cmd on macOS / trackpad pinch) + scroll to zoom; let normal scroll pass through
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
+      onManualOverrideRef.current?.();
       setIsInteracting(true);
       const step = event.deltaY < 0 ? 0.14 : -0.14;
       applyView(zoomRef.current + step, panRef.current.x, panRef.current.y);
@@ -167,6 +159,9 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
       if (target?.closest('.chart-zoom-hud, .chart-fast-forward, .world-port-atlas')) return;
 
       // Right-click drag (or Shift/Alt + left-click drag) orbits the 3D board
+      const current = orbitRef.current ?? homeOrbit(el.clientWidth);
+      startYaw = current.yaw;
+      startTilt = current.tilt;
       const wantsOrbit =
         is3D &&
         event.pointerType === 'mouse' &&
@@ -174,14 +169,12 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
 
       if (wantsOrbit) {
         event.preventDefault();
-        const current = orbitRef.current ?? readDefaultOrbit(el);
         dragMode = 'orbit';
+        dragPointer = event.pointerId;
         didDragRef.current = false;
         suppressContextMenu = event.button === 2;
         startX = event.clientX;
         startY = event.clientY;
-        startYaw = current.yaw;
-        startTilt = current.tilt;
         setIsInteracting(true);
         setIsOrbiting(true);
         return;
@@ -190,6 +183,7 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
       activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 
       if (activePointers.size === 2) {
+        onManualOverrideRef.current?.();
         const pts = Array.from(activePointers.values());
         pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
         pinchStartZoom = zoomRef.current;
@@ -201,6 +195,7 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
 
       if (event.button !== 0 && event.pointerType === 'mouse') return;
       dragMode = 'pan';
+      dragPointer = event.pointerId;
       didDragRef.current = false;
       startX = event.clientX;
       startY = event.clientY;
@@ -209,12 +204,12 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
     };
 
     const onPointerMove = (event: PointerEvent) => {
-      if (dragMode === 'orbit') {
+      if (dragMode === 'orbit' && event.pointerId === dragPointer) {
         const dx = event.clientX - startX;
         const dy = event.clientY - startY;
-        if (Math.hypot(dx, dy) > 3) {
-          didDragRef.current = true;
-        }
+        if (!didDragRef.current && Math.hypot(dx, dy) <= 3) return;
+        if (!didDragRef.current) onManualOverrideRef.current?.();
+        didDragRef.current = true;
         // Horizontal drag rotates 360° around Z; vertical drag tilts camera angle
         applyOrbit(startYaw - dx * 0.45, startTilt - dy * 0.35);
         return;
@@ -232,26 +227,31 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
         return;
       }
 
-      if (dragMode !== 'pan') return;
+      if (dragMode !== 'pan' || event.pointerId !== dragPointer) return;
       const dx = event.clientX - startX;
       const dy = event.clientY - startY;
-      if (Math.hypot(dx, dy) > 6 && zoomRef.current > 1.01) {
-        if (!didDragRef.current) {
-          onManualOverrideRef.current?.();
-        }
-        didDragRef.current = true;
-        setIsInteracting(true);
+      if (!didDragRef.current && Math.hypot(dx, dy) <= 6) return;
+      if (zoomRef.current <= 1.01 && !is3D) return;
+      if (!didDragRef.current) onManualOverrideRef.current?.();
+      didDragRef.current = true;
+      setIsInteracting(true);
+      if (zoomRef.current > 1.01) {
         applyView(zoomRef.current, startPanX + dx, startPanY + dy);
+      } else {
+        setIsOrbiting(true);
+        applyOrbit(startYaw - dx * 0.45, startTilt - dy * 0.35);
       }
     };
 
     const onPointerUp = (event: PointerEvent) => {
+      if (!activePointers.has(event.pointerId) && dragPointer !== event.pointerId) return;
       activePointers.delete(event.pointerId);
       if (activePointers.size < 2) {
         pinchStartDist = 0;
       }
-      if (dragMode !== 'none') {
+      if (dragMode !== 'none' || !activePointers.size) {
         dragMode = 'none';
+        dragPointer = null;
         setIsInteracting(false);
         setIsOrbiting(false);
         setTimeout(() => {
@@ -332,6 +332,9 @@ export function useBoardZoom({ containerRef, is3D, onManualOverride }: UseBoardZ
 
   return {
     zoom,
+    fit,
+    home,
+    resolvedOrbit,
     pan,
     orbit,
     isInteracting,

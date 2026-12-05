@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   getLogisticsDeliveryTarget, getCargoBookings, getCargoDestinationEstimate, getCargoOpportunity, getCargoRedirections, getVoyagePayment,
   getEmptyNeed, getFeederDistanceNm, getFreightQuote, getImportTruckReservation, getLogisticsRoutes, getTenderBonus,
@@ -35,6 +36,7 @@ interface DeskProps {
   is3D: boolean;
   onOpenFeederChart: (captainId: string, originTileId: number) => void;
   remainingSeconds?: number;
+  dockCargoTarget?: HTMLDivElement | null;
   isPawnMoving?: boolean;
   onAction: (action: GameAction, onFailure?: () => void, onSuccess?: () => void) => void;
 }
@@ -229,7 +231,7 @@ function CargoTicket({ state, player, lang }: { state: GameState; player: Player
   </div>;
 }
 
-function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMoving, onAction, onOpenFeederChart, player, ...planning }: DeskProps & DraftControls & { player: Player }) {
+function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMoving, dockCargoTarget, onAction, onOpenFeederChart, player, ...planning }: DeskProps & DraftControls & { player: Player }) {
   const { lang, pick } = useI18n();
   const [busy, setBusy] = useState(false);
   const [receiptBooking, setReceiptBooking] = useState<number | null>(null);
@@ -274,6 +276,13 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMovi
     after?.();
   });
   const deliveryTarget = getLogisticsDeliveryTarget(gameState);
+  const unloadButton = unload && cargo && <button ref={unloadRef} type="button" className="chart-button freight-handling"
+    data-cargo-action="UNLOAD_CARGO" disabled={busy} onClick={() => submit(unload.action)}><Truck aria-hidden="true" />
+    {cargo.kind === 'empty'
+      ? pick({ en: 'Discharge Empty Container', vi: 'Dỡ container rỗng', ko: '공컨테이너 하역', zh: '卸下空箱' })
+      : pick({ en: 'Discharge Laden Cargo', vi: 'Dỡ hàng lên xe', ko: '적재 화물 하역', zh: '卸货装车' })}
+    {payable != null && <strong>+${payable}M</strong>}</button>;
+  const booking = <CargoBooking state={gameState} player={player} busy={busy} submit={submit} {...planning} />;
   return <section className="freight-desk" aria-label={pick({ en: 'Logistics Dispatch', vi: 'Điều độ vận tải', ko: '물류 배선', zh: '物流调度' })} data-captain={player.id} data-berth={player.position}>
     <header className="freight-desk-header">
       <div><h2>{pick({ en: 'Logistics Dispatch', vi: 'Điều độ vận tải', ko: '물류 배선', zh: '物流调度' })}</h2><p>{finalRound
@@ -311,12 +320,7 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMovi
     {cargo ? <CargoTicket state={gameState} player={player} lang={lang} /> : <p className="freight-empty"><Container aria-hidden="true" />{pick({ en: 'Empty Cargo Hold', vi: 'Khoang tàu trống', ko: '빈 선창', zh: '货舱为空' })}</p>}
     {cargo && <ImportTruckDesk state={gameState} playerId={player.id} myPlayerId={myPlayerId} onAction={onAction} />}
     {canAct && (cargo ? <>
-      {unload && <button ref={unloadRef} type="button" className="chart-button freight-handling" data-cargo-action="UNLOAD_CARGO" disabled={busy}
-        onClick={() => submit(unload.action)}><Truck aria-hidden="true" />
-        {cargo.kind === 'empty'
-          ? pick({ en: 'Discharge Empty Container', vi: 'Dỡ container rỗng', ko: '공컨테이너 하역', zh: '卸下空箱' })
-          : pick({ en: 'Discharge Laden Cargo', vi: 'Dỡ hàng lên xe', ko: '적재 화물 하역', zh: '卸货装车' })}
-        {payable != null && <strong>+${payable}M</strong>}</button>}
+      {unloadButton && dockCargoTarget ? createPortal(unloadButton, dockCargoTarget) : unloadButton}
       {dischargeBonus > 0 && (
         <p className="freight-note freight-discharge-bonus">
           {tenderReceiver && pick({ en: 'Shipper has designated private facility. ', vi: 'Chủ hàng có chỗ nhận riêng. ', ko: '화주 전용 하역장 배정. ', zh: '货主已安排专属接收位。' })}
@@ -340,7 +344,13 @@ function CaptainDesk({ gameState, myPlayerId, is3D, remainingSeconds, isPawnMovi
       )}
       <ChangeDestination key={cargo.bookingId} choices={getCargoRedirections(gameState, player.id)} booked={cargo}
         state={gameState} busy={busy} submit={submit} lang={lang} {...planning} />
-    </> : <CargoBooking state={gameState} player={player} busy={busy} submit={submit} {...planning} />)}
+    </> : dockCargoTarget && opportunity?.action.type === 'LOAD_CARGO'
+      ? createPortal(
+        <details className="chart-dock-booking">
+          <summary><Container size={17} aria-hidden="true" />{pick({ en: 'Choose cargo to load', vi: 'Chọn lô hàng để xếp', ko: '선적할 화물 선택', zh: '选择要装载的货物' })}</summary>
+          {booking}
+        </details>, dockCargoTarget)
+      : booking)}
     {canAct && gameState.phase === 'AWAITING_SAIL' && !!routes.length && <Sailing key={cargo?.destinationTileId ?? 'empty'} state={gameState} player={player}
       routes={routes} busy={busy} submit={submit} lang={lang} />}
     {canAct && <FeederSailing key={player.position} state={gameState} captain={player} busy={busy} submit={submit}
@@ -425,7 +435,9 @@ export function FreightDesk({ marketOpen, onOpenMarket, onCloseMarket, onInspect
     watch.clear();
     requestAnimationFrame(() => {
       if (document.activeElement === document.body && !document.hidden) {
-        document.querySelector<HTMLElement>('[data-watch-market], .freight-desk [data-cargo-market]')?.focus();
+        (document.querySelector<HTMLElement>('[data-watch-market]') ??
+          props.dockCargoTarget?.querySelector<HTMLElement>('summary') ??
+          document.querySelector<HTMLElement>('.freight-desk [data-cargo-market]'))?.focus();
       }
     });
   }
@@ -456,6 +468,8 @@ export function FreightDesk({ marketOpen, onOpenMarket, onCloseMarket, onInspect
       onPlanPort={(tileId, service) => {
         if (watch.plan) watch.clear();
         const redirectOpen = service === 'redirect';
+        const bookingPanel = props.dockCargoTarget?.querySelector<HTMLDetailsElement>('.chart-dock-booking');
+        if (!redirectOpen && bookingPanel) bookingPanel.open = true;
         editDraft({ service: service === 'redirect' ? draft.service : service, redirectOpen, tileId, fromMarket: true });
         closeMarket();
       }} />}

@@ -1,0 +1,30 @@
+.pacific-chart { display: block; background: #98bcb2; }
+.chart-graticule, .chart-ocean-routes, .chart-surf, .chart-rose, .chart-neatline { fill: none; }
+.chart-graticule { stroke: #335d5d; stroke-width: .65; opacity: .34; }
+.chart-neatline { stroke: #45695e; stroke-width: 1; opacity: .52; }
+.chart-ocean-routes { stroke: #935846; stroke-width: 1.05; stroke-dasharray: 3.2 2.7; stroke-linecap: round; opacity: .88; }
+.chart-ocean-routes path:nth-child(n+3) { stroke: #345f66; stroke-width: .85; }
+.chart-coastal-ports circle { stroke: #744d3f; stroke-width: 1.05; fill: #fbedd2; }
+.chart-coastal-ports text, .chart-ocean-title, .chart-region-name, .chart-rose text {
+  font-family: Georgia, 'Times New Roman', serif;
+  fill: #214f53;
+  paint-order: stroke;
+  stroke: rgb(237 237 210 / .65);
+  stroke-width: .65;
+  stroke-linejoin: round;
+}
+.chart-coastal-ports text { font-size: 6.7px; font-style: italic; }
+.chart-ocean-title { font-size: 18.5px; letter-spacing: 3.7px; text-transform: uppercase; fill: #29585d; }
+.chart-region-name { font-size: 7px; letter-spacing: 1.9px; text-transform: uppercase; fill: #596751; }
+.chart-rose { stroke: #40645f; stroke-width: .65; }
+.chart-rose text { font-size: 8.5px; stroke-width: .5; }
+.chart-surf { stroke: #f6ffed; stroke-width: 1; stroke-linecap: round; opacity: .43; }
+.chart-water .board-sky-sun { transform: scale(.68); transform-origin: 0 0; opacity: .76; }
+@media (prefers-reduced-motion: no-preference) {
+  .pacific-chart[data-surf] .chart-surf path { animation: pacific-wavelet 6.5s ease-in-out infinite alternate; }
+  .pacific-chart[data-surf] .chart-surf path + path { animation-delay: -3.5s; }
+}
+@keyframes pacific-wavelet {
+  from { opacity: .22; transform: translate(-1.3px, .5px); }
+  to { opacity: .88; transform: translate(1.6px, -.4px); }
+}

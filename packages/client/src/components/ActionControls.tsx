@@ -34,6 +34,18 @@ export const ActionControls: React.FC<Props> = ({
   const activePlayer = gameState.players[gameState.activePlayerIndex];
   const activePlayerName = localizeBotName(activePlayer.name, lang);
   const isMyTurn = activePlayer.id === myPlayerId;
+  const purchasePending = React.useRef(false);
+  const [isSubmittingPurchase, setIsSubmittingPurchase] = React.useState(false);
+  const submitPurchase = (action: { type: 'BUY_PROPERTY' } | { type: 'SKIP_BUY' }) => {
+    if (purchasePending.current) return;
+    purchasePending.current = true;
+    setIsSubmittingPurchase(true);
+    const done = () => {
+      purchasePending.current = false;
+      setIsSubmittingPurchase(false);
+    };
+    onAction(action, done, done);
+  };
   const currentTile = BOARD_TILES[activePlayer.position];
   const currentTileName = localizeTileName(currentTile.id, lang);
 
@@ -277,11 +289,13 @@ export const ActionControls: React.FC<Props> = ({
     const canAfford = activePlayer.balance >= price;
 
     return (
-      <section className="chart-action-panel">
+      <section className="chart-action-panel chart-port-purchase" aria-busy={isSubmittingPurchase}>
         <div className="chart-action-offer">
           <div>
             <p className="chart-action-copy">
-              {pick({ en: 'INVESTMENT OPPORTUNITY', vi: 'CƠ HỘI ĐẦU TƯ', ko: '투자 기회', zh: '投资机会' })}
+              {currentTile.type === 'PORT'
+                ? pick({ en: 'Unowned port', vi: 'Cảng chưa có chủ', ko: '미소유 항만', zh: '无主港口' })
+                : pick({ en: 'Unowned property', vi: 'Tài sản chưa có chủ', ko: '미소유 자산', zh: '无主资产' })}
             </p>
             <h3 className="chart-action-title">
               {currentTileName} ({currentTile.code})
@@ -308,15 +322,16 @@ export const ActionControls: React.FC<Props> = ({
         <div className="chart-action-row">
           <button
             type="button"
-            onClick={() => onAction({ type: 'BUY_PROPERTY' })}
-            disabled={!canAfford}
+            onClick={() => submitPurchase({ type: 'BUY_PROPERTY' })}
+            disabled={!canAfford || isSubmittingPurchase}
             className="chart-button chart-button-primary"
           >
             <Check size={18} aria-hidden="true" /> {pick({ en: 'Buy Now', vi: 'Mua ngay', ko: '즉시 매입', zh: '立即购买' })}
           </button>
           <button
             type="button"
-            onClick={() => onAction({ type: 'SKIP_BUY' })}
+            onClick={() => submitPurchase({ type: 'SKIP_BUY' })}
+            disabled={isSubmittingPurchase}
             className="chart-button"
           >
             {gameState.settings?.auctionOnSkip === false ? <X size={18} aria-hidden="true" /> : <Gavel size={18} aria-hidden="true" />}

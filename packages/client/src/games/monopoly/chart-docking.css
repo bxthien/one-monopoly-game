@@ -1,0 +1,148 @@
+.chart-docking-footer {
+  min-width: 0;
+  background: #faf8ee;
+}
+
+.chart-docking-footer .chart-position {
+  min-height: 39px;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  padding-block: 8px;
+}
+
+.chart-docking-footer .chart-position > svg {
+  color: var(--chart-magenta);
+}
+
+.chart-docking-footer .chart-docking-dice {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #e9ecdf;
+  color: var(--chart-ink);
+  white-space: nowrap;
+}
+
+.chart-docking-actions {
+  --freight-ink: var(--chart-ink);
+  --freight-muted: var(--chart-muted);
+  --freight-rule: var(--chart-rule);
+  --freight-paper: #fcf9ed;
+  padding: 0 12px 10px;
+  min-width: 0;
+}
+
+.chart-docking-actions:empty {
+  display: none;
+}
+
+.chart-docking-actions .chart-port-purchase {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'port controls' 'note controls';
+  align-items: center;
+  padding: 8px 10px;
+  gap: 4px 12px;
+}
+
+.chart-docking-actions .chart-action-offer {
+  grid-area: port;
+}
+
+.chart-docking-actions .chart-port-purchase > .chart-action-copy {
+  grid-area: note;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.chart-docking-actions .chart-action-row {
+  grid-area: controls;
+}
+
+.chart-docking-actions .chart-action-price {
+  font-size: 16px;
+}
+
+.chart-docking-actions .freight-handling {
+  width: 100%;
+  background: #e2eee1;
+  border-color: #5d8777;
+  color: #063c36;
+}
+
+.chart-docking-actions svg:where(.lucide) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.chart-docking-actions :is(button, select, summary):focus-visible {
+  outline: 2px solid #17527b;
+  outline-offset: 2px;
+}
+
+.chart-dock-booking {
+  border: 1px solid #a8b8ab;
+  border-radius: 6px;
+  background: #fffbed;
+}
+
+.chart-dock-booking > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  min-height: 38px;
+  list-style: none;
+  font-weight: 750;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chart-dock-booking > summary::-webkit-details-marker {
+  display: none;
+}
+
+.chart-dock-booking > summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  margin-right: 4px;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: rotate(45deg);
+}
+
+.chart-dock-booking[open] > summary::after {
+  transform: translateY(3px) rotate(225deg);
+}
+
+.chart-dock-booking > .freight-booking {
+  max-height: min(30dvh, 246px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid #a8b8ab;
+  padding: 10px;
+}
+
+.chart-dock-booking .freight-kind legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .chart-docking-actions .chart-port-purchase {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'port' 'note' 'controls';
+    gap: 6px;
+  }
+
+  .chart-docking-actions {
+    padding-inline: 8px;
+  }
+}
