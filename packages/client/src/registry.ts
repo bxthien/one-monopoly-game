@@ -1,5 +1,5 @@
 import React, { lazy } from 'react';
-import { Anchor, Ship } from 'lucide-react';
+import { Anchor, Container, Ship } from 'lucide-react';
 import { GAME_ROUTE_PATHS } from './routes.js';
 import type { Language } from './i18n/locales/index.js';
 
@@ -10,7 +10,7 @@ export interface GameComponentProps {
 export interface GameRegistryEntry {
   id: string;
   path: string;
-  icon: 'monopoly' | 'battleship';
+  icon: 'monopoly' | 'battleship' | 'harbor-stack';
   badge: string;
   title: Record<Language, string>;
   subtitle: Record<Language, string>;
@@ -73,8 +73,19 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
       import('./games/battleship/BattleshipApp.js').then((m) => ({ default: m.BattleshipApp }))
     ),
   },
+  {
+    id: 'harbor-stack',
+    path: GAME_ROUTE_PATHS['harbor-stack'],
+    icon: 'harbor-stack',
+    badge: '1P • Offline',
+    title: { en: 'Harbor Stack', vi: 'Tháp Container', ko: '항구 쌓기', zh: '集装箱码头' },
+    subtitle: { en: 'Land your cargo and build a coastal town.', vi: 'Xếp container và xây thành phố cảng của bạn.', ko: '화물을 쌓고 항구 도시를 건설하세요.', zh: '堆放货柜，建设海港城市。' },
+    meta: { en: '4 berths • Port city', vi: '4 bến • Thành phố cảng', ko: '부두 4개 • 항구 도시', zh: '四座码头 • 港口城市' },
+    Component: lazy(() => import('./games/harbor-stack/HarborStack.js')),
+  },
 ];
 
 export function getGameIcon(icon: GameRegistryEntry['icon']) {
+  if (icon === 'harbor-stack') return Container;
   return icon === 'monopoly' ? Ship : Anchor;
 }
