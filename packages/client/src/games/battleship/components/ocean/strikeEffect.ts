@@ -4,10 +4,12 @@ import { FLEET_SPEC, type AircraftType, type ShotStyle } from '@one-games/battle
 import { createPlaneShot } from './planeShot.js';
 import { createIcebergShot } from './icebergShot.js';
 import { createTsunamiShot } from './tsunamiShot.js';
+import { createOctopusShot } from './octopusShot.js';
+import { createPirateShot } from './pirateShot.js';
 import { createOrcaShot } from './orcaShot.js';
 import { createMegalodonShot } from './megalodonShot.js';
 import { disposeShotModel, type ShotModel } from './shotModel.js';
-import { strikeProgress, type ChartStrike } from '../shotPresentation.js';
+import { hullBurstProgress, strikeProgress, type ChartStrike } from '../shotPresentation.js';
 
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -133,6 +135,8 @@ const createActor = {
   iceberg: createIcebergShot,
   tsunami: createTsunamiShot,
   orca: createOrcaShot,
+  octopus: createOctopusShot,
+  pirate: createPirateShot,
   megalodon: createMegalodonShot,
 } satisfies Record<Exclude<ShotStyle, 'missile' | 'plane'>, () => ShotModel>;
 
@@ -463,13 +467,13 @@ export function createStrikeEffect(size: number) {
           ring(x, z, mix(0.56, 0.38, progress), style === 'plane' ? colors.brass : colors.seaGlass);
           rings.material.opacity = mix(0.43, 0.9, progress);
         }
-      } else if (style === 'megalodon') {
-        // Leave the clamping jaws visible. The ship response follows while the closed head retreats.
+      } else if (style === 'megalodon' || style === 'octopus' || style === 'pirate') {
+        // Show the jaws, tentacle, or boarding party making contact before the hull burst.
         const rim = strike.outcome === 'miss' ? colors.foam : colors.coral;
         ring(x, z, 0.69 + 0.5 * progress, rim);
         rings.material.opacity = 0.85 * (1 - progress);
-        const afterBite = (progress - 0.27) / 0.73;
-        if (afterBite > 0 && strike.outcome !== 'miss') impact(strike, x, z, afterBite);
+        const afterContact = hullBurstProgress(style, progress);
+        if (afterContact > 0 && strike.outcome !== 'miss') impact(strike, x, z, afterContact);
       } else if (style === 'iceberg' && strike.outcome === 'miss') {
         // Quiet water and small bubbles surround ice slipping under the surface.
         // Other misses break the surface and use the larger water crown.

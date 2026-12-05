@@ -1,5 +1,7 @@
 // A shot's style is cosmetic. Only live shot events carry it.
-export const SHOT_STYLES = ['missile', 'plane', 'iceberg', 'tsunami', 'orca', 'megalodon'] as const;
+export const SHOT_STYLES = [
+  'missile', 'plane', 'iceberg', 'tsunami', 'orca', 'megalodon', 'octopus', 'pirate',
+] as const;
 export type ShotStyle = (typeof SHOT_STYLES)[number];
 
 export type ShotStyleChoice = ShotStyle | 'random';
@@ -29,7 +31,11 @@ export function resolveAircraftChoice(value: AircraftChoice | undefined, rng: ()
   return choice === 'auto' ? AIRCRAFT_TYPES[Math.floor(rng() * AIRCRAFT_TYPES.length)] : choice;
 }
 
+// The captain leads with the plane and keeps the original opening sequence.
+const BOT_SHOT_CYCLE: readonly ShotStyle[] = [
+  'plane', 'iceberg', 'tsunami', 'orca', 'megalodon', 'missile', 'octopus', 'pirate',
+];
+
 export function botShotStyle(shotsFired: number): ShotStyle {
-  // The shot counter already exists. Cycling leaves the targeting RNG untouched.
-  return SHOT_STYLES[(shotsFired + 1) % SHOT_STYLES.length];
+  return BOT_SHOT_CYCLE[shotsFired % BOT_SHOT_CYCLE.length];
 }

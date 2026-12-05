@@ -1,7 +1,9 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { getShipCells, type AircraftType, type Coord } from '@one-games/battleship-shared';
 import { aircraftArt } from './aircraftArt.js';
+import { drawOctopusStrike, drawPirateStrike } from './chartSpecialStrikes.js';
 import {
+  hullBurstProgress,
   strikeTiming,
   strikeProgress,
   type ChartStrike,
@@ -807,6 +809,14 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
           case 'megalodon':
             megalodonFlight(ctx, x, y, size, progress);
             break;
+          case 'octopus':
+            target(ctx, x, y, 0.4, '#facad9');
+            drawOctopusStrike(ctx, x, y, size, progress);
+            break;
+          case 'pirate':
+            target(ctx, x, y, 0.4, '#ffdc9b');
+            drawPirateStrike(ctx, x, y, size, progress);
+            break;
           default:
             missileFlight(ctx, strike, size, progress);
         }
@@ -815,10 +825,13 @@ export function ChartStrike2D({ strike, size }: { strike: ChartStrike; size: num
         if (strike.style === 'iceberg') icebergAftermath(ctx, strike, x, y, progress);
         if (strike.style === 'tsunami') waveAftermath(ctx, x, y, crossChart(x, size), progress);
         if (strike.style === 'megalodon') megalodonAftermath(ctx, strike, x, y, size, progress);
+        if (strike.style === 'octopus') drawOctopusStrike(ctx, x, y, size, progress, strike.outcome);
+        if (strike.style === 'pirate') drawPirateStrike(ctx, x, y, size, progress, strike.outcome);
+        const burstProgress = hullBurstProgress(strike.style, progress);
         if (strike.outcome === 'miss') splash(ctx, x, y, progress);
         else cells.forEach((cell, index) => {
           const delay = cells.length === 1 ? 0 : (index * 0.34) / (cells.length - 1);
-          const local = (progress - delay) / (1 - delay);
+          const local = (burstProgress - delay) / (1 - delay);
           burst(
             ctx,
             cell.col + 0.5,

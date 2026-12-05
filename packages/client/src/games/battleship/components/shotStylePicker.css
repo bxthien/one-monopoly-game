@@ -1,54 +1,99 @@
 .naval-shot-picker {
   container-type: inline-size;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  padding: 3px 12px 8px;
   border-bottom: 1px solid var(--naval-quiet-line);
   background: #0d202c;
 }
-.naval-shot-picker-row {
+.naval-picker-heading,
+.naval-picker-crumb,
+.naval-picker-armed,
+.naval-picker-crumb button {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 7px 16px;
 }
-.naval-shot-picker-title {
-  flex: none;
-  color: var(--naval-muted);
+.naval-picker-heading {
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
   font-size: 12px;
+  color: var(--naval-muted);
+  white-space: nowrap;
+}
+.naval-picker-crumb,
+.naval-picker-armed {
+  min-width: 0;
+  gap: 5px;
+}
+.naval-picker-heading strong {
   font-weight: 650;
 }
-.naval-shot-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-width: 0;
+.naval-picker-crumb strong {
+  color: #f5eee2;
 }
-.naval-shot-option {
+.naval-picker-crumb button {
+  gap: 2px;
+  margin-left: -2px;
+  min-height: 26px;
+  color: #bdd4cc;
+  cursor: pointer;
+}
+.naval-picker-crumb button svg,
+.naval-picker-armed svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.naval-picker-armed {
+  overflow: hidden;
+  color: #b4dccd;
+  font-size: 11px;
+  font-weight: 600;
+}
+.naval-picker-pages {
+  position: relative;
+}
+/* The main choices always size the toolbar. A subgroup replaces them in that same space. */
+.naval-picker-root,
+.naval-picker-detail {
+  display: grid;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  max-width: 54rem;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.naval-picker-root {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.naval-picker-root[aria-hidden='true'] {
+  visibility: hidden;
+}
+.naval-picker-detail {
+  position: absolute;
+  inset: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.naval-picker-detail[data-group='animals'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.naval-shot-option,
+.naval-shot-folder {
   position: relative;
   display: flex;
   min-width: 0;
-  --style-ink: #ecc195;
+  --style-ink: #e8c59e;
 }
-.naval-shot-option[data-style='plane'] {
-  --style-ink: #b9dccc;
-}
-.naval-shot-option[data-style='iceberg'] {
-  --style-ink: #a3dbef;
-}
-.naval-shot-option[data-style='tsunami'] {
-  --style-ink: #8fc6ec;
-}
-.naval-shot-option[data-style='orca'] {
-  --style-ink: #d8cbe9;
-}
-.naval-shot-option[data-style='random'] {
-  --style-ink: #a3e5d5;
-}
-.naval-shot-option[data-style='megalodon'] {
-  --style-ink: #a6cde1;
-}
+.naval-shot-picker [data-style='random'] { --style-ink: #a3e5d5; }
+.naval-shot-picker [data-style='plane'] { --style-ink: #b9dccc; }
+.naval-shot-picker [data-style='iceberg'] { --style-ink: #a3dbef; }
+.naval-shot-picker [data-style='tsunami'] { --style-ink: #8fc6ec; }
+.naval-shot-picker [data-style='animals'], .naval-shot-picker [data-style='orca'] { --style-ink: #d2bfe9; }
+.naval-shot-picker [data-style='megalodon'] { --style-ink: #aacfe3; }
+.naval-shot-picker [data-style='octopus'] { --style-ink: #f1a7c4; }
+.naval-shot-picker [data-style='pirate'] { --style-ink: #f7bd88; }
 .naval-shot-option input {
   position: absolute;
   inset: 0;
@@ -65,119 +110,107 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 5px 8px;
-  min-height: 30px;
-  border: 1px solid #3a515d;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px;
+  border: 1px solid #395561;
   border-radius: 6px;
-  color: #d9e4df;
-  background: #142c39;
+  color: #dfebe7;
+  background: #152e3a;
   font-size: 12px;
   font-weight: 620;
   line-height: 1.2;
   text-align: center;
 }
+.naval-shot-folder {
+  cursor: pointer;
+}
 .naval-shot-chip svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
   flex-shrink: 0;
-  stroke-width: 1.75;
   color: var(--style-ink);
 }
-.naval-shot-option input:checked + .naval-shot-chip {
+.naval-shot-chip .naval-picker-arrow {
+  width: 12px;
+  height: 12px;
+  color: #a7bcbf;
+}
+.naval-picker-detail .naval-shot-chip {
+  gap: 8px;
+}
+.naval-picker-detail .naval-shot-chip svg {
+  width: 28px;
+  height: 25px;
+}
+.naval-shot-option input:checked + .naval-shot-chip,
+.naval-shot-chip[data-selected='true'] {
   border-color: #e59a72;
   box-shadow: inset 0 -2px 0 #e59a72;
   color: #ffead8;
   background: #4a342d;
 }
-.naval-shot-option input:checked + .naval-shot-chip svg {
-  color: #ffc39a;
-}
-.naval-shot-option input:focus-visible + .naval-shot-chip {
+.naval-shot-option input:focus-visible + .naval-shot-chip,
+.naval-shot-picker button:focus-visible {
   outline: 2px solid #f9e7b5;
   outline-offset: 1px;
 }
 @media (hover: hover) {
-  .naval-shot-option:hover .naval-shot-chip {
-    border-color: #91b8b1;
+  .naval-shot-option:hover .naval-shot-chip,
+  .naval-shot-folder:hover { border-color: #91b8b1; }
+  .naval-picker-crumb button:hover { color: white; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .naval-picker-detail > label {
+    animation: naval-open-choice 170ms ease-out backwards;
+  }
+  .naval-picker-detail > label:nth-of-type(2) { animation-delay: 20ms; }
+  .naval-picker-detail > label:nth-of-type(3) { animation-delay: 40ms; }
+  .naval-picker-detail > label:nth-of-type(4) { animation-delay: 60ms; }
+  .naval-picker-root[aria-hidden='false'] {
+    animation: naval-back-to-choices 150ms ease-out;
+  }
+  @keyframes naval-open-choice {
+    from { opacity: 0; transform: translateX(7px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes naval-back-to-choices {
+    from { opacity: .35; transform: translateX(-4px); }
+    to { opacity: 1; transform: translateX(0); }
   }
 }
-@container (max-width: 580px) {
-  .naval-shot-picker-row {
-    display: block;
-    padding: 5px 8px 7px;
-  }
-  .naval-shot-picker-title {
-    display: block;
-    margin: 0 0 4px 1px;
-    font-size: 11px;
-  }
-  .naval-shot-options {
-    display: grid;
+@container (max-width: 650px) {
+  .naval-picker-root {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .naval-shot-option[data-style='random'] {
+  .naval-picker-root [data-style='random'] {
     grid-row: span 2;
   }
   .naval-shot-chip {
     flex-direction: column;
-    gap: 3px;
-    min-height: 43px;
+    gap: 2px;
+    min-height: 40px;
     padding: 4px 2px;
     font-size: 11px;
   }
+  .naval-shot-folder .naval-picker-arrow {
+    position: absolute;
+    top: 5px;
+    right: 4px;
+    width: 10px;
+  }
+  .naval-picker-detail .naval-shot-chip {
+    gap: 6px;
+  }
+  .naval-picker-detail .naval-shot-chip svg {
+    width: 33px;
+    height: 29px;
+  }
 }
 @media (forced-colors: active) {
-  .naval-shot-option input:checked + .naval-shot-chip {
+  .naval-shot-option input:checked + .naval-shot-chip,
+  .naval-shot-chip[data-selected='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
-  }
-}
-
-.naval-aircraft-picker {
-  background: #102633;
-}
-.naval-aircraft-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 5px 16px;
-}
-.naval-aircraft-options {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-}
-.naval-aircraft-chip {
-  flex-direction: row;
-  min-height: 32px;
-  gap: 5px;
-  padding: 2px 9px;
-  white-space: nowrap;
-}
-.naval-aircraft-chip svg {
-  width: 27px;
-  height: 23px;
-}
-.naval-aircraft-chip svg.lucide {
-  width: 15px;
-  height: 15px;
-}
-@container (max-width: 580px) {
-  .naval-aircraft-row {
-    display: grid;
-    gap: 3px;
-    padding: 4px 8px 6px;
-  }
-  .naval-aircraft-row .naval-shot-picker-title {
-    margin-bottom: 0;
-  }
-  .naval-aircraft-chip {
-    min-height: 34px;
-    gap: 3px;
-    padding: 2px;
-  }
-  .naval-aircraft-chip svg {
-    width: 21px;
-    height: 20px;
   }
 }

@@ -7,6 +7,7 @@ import {
   botShotStyle,
   normalizeAircraftChoice,
   normalizeShotStyle,
+  projectStateForPlayer,
   dispatch,
   type BattleshipState,
   type ShipPlacementInput,
@@ -100,6 +101,7 @@ test('switches turn on miss and keeps turn on hit when bonusTurnOnHit is true', 
 
 test('the bot cycles through every live shot style using its existing shot count', () => {
   const cycle = Array.from({ length: SHOT_STYLES.length }, (_, priorShots) => botShotStyle(priorShots));
+  assert.deepEqual(cycle, ['plane', 'iceberg', 'tsunami', 'orca', 'megalodon', 'missile', 'octopus', 'pirate']);
   assert.deepEqual(new Set(cycle), new Set(SHOT_STYLES));
   assert.equal(botShotStyle(cycle.length), cycle[0]);
 });
@@ -166,8 +168,35 @@ test('a cosmetic shot style changes only the live event', () => {
       event.type === 'SHOT_FIRED' ? { ...event, shotStyle, ...(shotStyle === 'plane' ? { aircraft: 'su-30' } : {}) } : event
     ));
   }
-  for (const unknown of [undefined, null, '', 'whirlpool', ['plane'], { shotStyle: 'orca' }]) {
+  for (const unknown of [undefined, null, '', 'whirlpool', 'animals', ['plane'], { shotStyle: 'orca' }]) {
     assert.equal(normalizeShotStyle(unknown), 'missile');
+  }
+});
+
+test('Octopus and Pirate score one cell and reveal only vessels actually sunk', () => {
+  const cases = [
+    { row: 9, col: 0, outcome: 'hit' },
+    { row: 9, col: 1, outcome: 'sunk' },
+    { row: 0, col: 9, outcome: 'miss' },
+  ] as const;
+
+  for (const shotStyle of ['octopus', 'pirate'] as const) {
+    let state = setupBattleState(true);
+    for (const { row, col, outcome } of cases) {
+      const action = { type: 'FIRE_SHOT', playerId: 'p1', row, col } as const;
+      const classic = dispatch(state, action);
+      const styled = dispatch(state, { ...action, shotStyle, aircraft: 'mig-21' });
+      if (!classic.ok || !styled.ok) assert.fail('Expected a legal shot');
+      assert.deepEqual(styled.state, classic.state);
+      assert.deepEqual(styled.events, classic.events.map(event =>
+        event.type === 'SHOT_FIRED' ? { ...event, shotStyle } : event
+      ));
+      assert.equal(styled.state.lastShot?.outcome, outcome);
+      const target = projectStateForPlayer(styled.state, 'p1').players[1];
+      assert.deepEqual(target.ships.map(ship => ship.id), outcome === 'hit' ? [] : ['PILOT_BOAT']);
+      assert.ok(target.incomingShots.every(shot => !('shotStyle' in shot) && !('aircraft' in shot)));
+      state = styled.state;
+    }
   }
 });
 

@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  botShotStyle,
   createInitialState,
   dispatch,
   generateRandomFleet,
+  getShipCells,
   projectStateForPlayer,
 } from '@one-games/battleship-shared';
 import { chooseBotShot } from '../dist/battleship/bot.js';
@@ -67,20 +69,36 @@ test('captain targets along the line when two adjacent hits belong to an un-sunk
 
 test('captain finishes a full 10x10 game against a fleet in under 75 shots', () => {
   let state = createBattleWithFixedTarget();
+  const occupied = state.players[0].ships.flatMap(ship =>
+    getShipCells(ship.origin, ship.length, ship.orientation)
+  );
+  const water = [];
+  for (let row = 0; row < state.gridSize; row++) {
+    for (let col = 0; col < state.gridSize; col++) {
+      if (!occupied.some(cell => cell.row === row && cell.col === col)) water.push({ row, col });
+    }
+  }
+
+  const observedStyles = new Set();
   let shots = 0;
   while (state.phase === 'BATTLE' && shots < 100) {
     if (state.activePlayerIndex === 0) {
       const view = projectStateForPlayer(state, 'bot');
-      const shot = chooseBotShot(view, 'bot', 'captain');
-      state = dispatch(state, { type: 'FIRE_SHOT', playerId: 'bot', row: shot.row, col: shot.col }).state;
+      // Break ties by taking the first equally ranked target.
+      const shot = chooseBotShot(view, 'bot', 'captain', () => 0);
+      const result = dispatch(state, { type: 'FIRE_SHOT', playerId: 'bot', ...shot, shotStyle: botShotStyle(shots) });
+      assert.equal(result.ok, true);
+      observedStyles.add(result.events.find(event => event.type === 'SHOT_FIRED').shotStyle);
+      state = result.state;
       shots++;
     } else {
-      // Human misses on purpose in corner
-      const view = projectStateForPlayer(state, 'human');
-      const shot = chooseBotShot(view, 'human', 'cadet');
-      state = dispatch(state, { type: 'FIRE_SHOT', playerId: 'human', row: shot.row, col: shot.col }).state;
+      const shot = water.pop();
+      assert.ok(shot, 'Expected an unused water cell for the dummy shot');
+      state = dispatch(state, { type: 'FIRE_SHOT', playerId: 'human', ...shot }).state;
+      assert.equal(state.lastShot.outcome, 'miss');
     }
   }
+  assert.ok(observedStyles.has('octopus') && observedStyles.has('pirate'));
   assert.equal(state.phase, 'GAME_OVER');
   assert.equal(state.winnerId, 'bot');
   assert.ok(shots < 75, `Expected < 75 shots, took ${shots}`);

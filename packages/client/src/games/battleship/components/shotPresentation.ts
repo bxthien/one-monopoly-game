@@ -28,11 +28,21 @@ const timings = {
   tsunami: { impact: 1000, duration: 1950 },
   orca: { impact: 1100, duration: 2100 },
   megalodon: { impact: 1300, duration: 2350 },
+  octopus: { impact: 1250, duration: 2450 },
+  pirate: { impact: 1450, duration: 2650 },
 } as const satisfies Record<ShotStyle, { impact: number; duration: number }>;
 
 /** Milliseconds from launch to contact, and from launch to the end of the effect. */
 export function strikeTiming(style: ShotStyle = 'missile') {
   return timings[style];
+}
+
+// Hold the burst while each miniature makes contact with the hull.
+const burstDelays: Partial<Record<ShotStyle, number>> = { megalodon: 0.27, octopus: 0.30, pirate: 0.48 };
+
+export function hullBurstProgress(style: ShotStyle | undefined, progress: number) {
+  const delay = burstDelays[style ?? 'missile'] ?? 0;
+  return (progress - delay) / (1 - delay);
 }
 
 export interface StrikeProgress {

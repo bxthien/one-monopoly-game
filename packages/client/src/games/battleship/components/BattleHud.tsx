@@ -16,7 +16,7 @@ import { CrewBadge } from './CrewBadge.js';
 import { FleetStatusBar } from './FleetStatusBar.js';
 import { FleetOverview } from './FleetOverview.js';
 import { aircraftNames } from './aircraftArt.js';
-import { AircraftPicker, ShotStylePicker, shotStyleLabel, useAircraftChoice, useShotStyle } from './ShotStylePicker.js';
+import { ShotStylePicker, shotStyleLabel, useAircraftChoice, useShotStyle } from './ShotStylePicker.js';
 import './navalMatch.css';
 
 interface BattleHudProps {
@@ -224,8 +224,10 @@ export const BattleHud: React.FC<BattleHudProps> = ({
                 ))}
             </div>
           </header>
-          {inBattle && <ShotStylePicker value={shotStyle} onChange={chooseShotStyle} />}
-          {inBattle && shotStyle === 'plane' && <AircraftPicker value={aircraft} onChange={chooseAircraft} />}
+          {inBattle && (
+            <ShotStylePicker value={shotStyle} onChange={chooseShotStyle}
+              aircraft={aircraft} onAircraftChange={chooseAircraft} />
+          )}
           <div
             ref={boardRef}
             className={`naval-chart-stage ${spatial ? '' : 'naval-chart-stage--flat'}`}
