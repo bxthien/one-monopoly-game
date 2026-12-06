@@ -1,9 +1,10 @@
-import React from 'react';
-import { ArrowRight, Lock, ShieldCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, Compass, Lock, Radio, ShieldCheck, Users } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
 import { LanguageToggle } from './LanguageToggle.js';
 import { GAME_REGISTRY, getGameIcon } from '../registry.js';
 import type { GameConfigEntry } from './AdminPage.js';
+import './game-hub.css';
 
 interface GameHubProps {
   gamesConfig: Record<string, GameConfigEntry>;
@@ -17,17 +18,23 @@ export const GameHub: React.FC<GameHubProps> = ({
   onOpenAdmin,
 }) => {
   const { pick } = useI18n();
+  const [hoveredGlow, setHoveredGlow] = useState<string | null>(null);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-pink-50/40 to-sky-50 text-slate-900 flex flex-col">
-      <header className="w-full border-b border-slate-200/80 bg-white/80 backdrop-blur-md">
-        <div className="max-w-5xl mx-auto px-5 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#E1007A] text-white font-black tracking-tight shadow-sm">
-              ONE
-            </span>
+    <div
+      className="hub-shell"
+      style={
+        hoveredGlow
+          ? ({ '--hub-glow': hoveredGlow } as React.CSSProperties)
+          : undefined
+      }
+    >
+      <header className="hub-header">
+        <div className="hub-header-inner">
+          <div className="hub-brand">
+            <span className="hub-logo">ONE</span>
             <div>
-              <h1 className="text-base font-extrabold tracking-tight text-slate-900">
+              <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
                 {pick({
                   en: 'ONE Maritime Games',
                   vi: 'Cổng Game Hàng Hải ONE',
@@ -35,7 +42,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                   zh: 'ONE 海运游戏大厅',
                 })}
               </h1>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] text-slate-400">
                 {pick({
                   en: 'Solo & multiplayer arcade',
                   vi: 'Chơi một mình hoặc cùng bạn bè',
@@ -45,12 +52,14 @@ export const GameHub: React.FC<GameHubProps> = ({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onOpenAdmin}
               data-testid="hub-admin-btn"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-bold text-slate-600"
+              aria-label="Admin"
+              title="Admin"
+              className="hub-admin-btn"
             >
               <ShieldCheck size={14} />
               <span className="hidden sm:inline">Admin</span>
@@ -60,9 +69,18 @@ export const GameHub: React.FC<GameHubProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-5 py-10 flex flex-col justify-center">
-        <div className="mb-8 text-center">
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 mb-2">
+      <main className="hub-main">
+        <div className="hub-hero">
+          <span className="hub-eyebrow">
+            <Compass size={13} />
+            {pick({
+              en: 'ONE Fleet Arcade • Live Multiplayer',
+              vi: 'Hạm đội ONE • Chơi trực tuyến & LAN',
+              ko: 'ONE 플릿 아케이드 • 실시간 멀티플레이',
+              zh: 'ONE 舰队大厅 • 实时多人对战',
+            })}
+          </span>
+          <h2 className="hub-title">
             {pick({
               en: 'Choose a game to set sail',
               vi: 'Chọn trò chơi để ra khơi',
@@ -70,78 +88,121 @@ export const GameHub: React.FC<GameHubProps> = ({
               zh: '选择一款游戏起航',
             })}
           </h2>
-
+          <p className="hub-subtitle">
+            {pick({
+              en: 'Every title runs in its own 3D harbor & lobby. Jump into a solo campaign, battle AI, or host a room for friends.',
+              vi: 'Mỗi trò chơi có không gian 3D và phòng chờ độc lập. Chơi chiến dịch solo, đấu với Bot hoặc tạo phòng mời bạn bè.',
+              ko: '각 게임은 독립된 3D 해역과 대기실로 운영됩니다. 솔로 캠페인, AI 대전, 친구 초대를 즐겨보세요.',
+              zh: '每款游戏均拥有独立的 3D 海域与大厅，支持单人战役、AI 对战与好友开黑。',
+            })}
+          </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="hub-grid">
           {GAME_REGISTRY.map((game) => {
             const Icon = getGameIcon(game.icon);
             const isEnabled = gamesConfig[game.id]?.enabled !== false;
+            const tags = pick(game.highlights);
+
             return (
               <button
                 key={game.id}
                 type="button"
                 disabled={!isEnabled}
+                data-game={game.id}
                 data-testid={`hub-game-${game.id}`}
                 onClick={() => isEnabled && onSelectGame(game.path)}
-                className={`group text-left rounded-2xl border p-6 shadow-sm transition-all duration-200 flex flex-col justify-between gap-5 ${
-                  isEnabled
-                    ? 'border-slate-200 bg-white hover:shadow-xl hover:border-[#E1007A]/50'
-                    : 'border-slate-200 bg-slate-100/80 opacity-65 cursor-not-allowed'
-                }`}
+                onMouseEnter={() => isEnabled && setHoveredGlow(game.accentGlow)}
+                onMouseLeave={() => setHoveredGlow(null)}
+                onFocus={() => isEnabled && setHoveredGlow(game.accentGlow)}
+                onBlur={() => setHoveredGlow(null)}
+                className="hub-card"
+                style={
+                  {
+                    '--card-accent': game.accentColor,
+                    '--card-glow': game.accentGlow,
+                  } as React.CSSProperties
+                }
               >
-                <div>
-                  <div className="flex items-center justify-between gap-3 mb-4">
-                    <div
-                      className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${
-                        isEnabled
-                          ? 'bg-[#E1007A]/10 text-[#E1007A] group-hover:bg-[#E1007A] group-hover:text-white'
-                          : 'bg-slate-200 text-slate-400'
-                      }`}
-                    >
-                      <Icon size={24} />
-                    </div>
-                    <span
-                      className={`text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full ${
-                        isEnabled
-                          ? 'bg-slate-100 text-slate-600'
-                          : 'bg-rose-100 text-rose-700'
-                      }`}
-                    >
-                      {isEnabled
-                        ? game.badge
-                        : pick({ en: 'Disabled', vi: 'Đang tạm khóa', ko: '비활성', zh: '已停用' })}
-                    </span>
-                  </div>
-                  <h3
-                    className={`text-xl font-black mb-1.5 transition-colors ${
-                      isEnabled ? 'text-slate-900 group-hover:text-[#E1007A]' : 'text-slate-500'
-                    }`}
-                  >
-                    {pick(game.title)}
-                  </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed">
-                    {pick(game.subtitle)}
-                  </p>
+                <img
+                  src={game.backgroundImage}
+                  alt=""
+                  aria-hidden="true"
+                  className="hub-card-bg"
+                />
+                <div className="hub-card-scrim" aria-hidden="true" />
+
+                <div className="hub-card-top">
+                  <span className="hub-card-icon">
+                    <Icon size={22} />
+                  </span>
+                  <span className={`hub-card-badge ${isEnabled ? '' : 'is-disabled'}`}>
+                    {isEnabled
+                      ? game.badge
+                      : pick({ en: 'Disabled', vi: 'Đang tạm khóa', ko: '비활성', zh: '已停用' })}
+                  </span>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-slate-500">
-                  <span>{pick(game.meta)}</span>
-                  {isEnabled ? (
-                    <span className="inline-flex items-center gap-1 text-[#E1007A] font-bold group-hover:translate-x-1 transition-transform">
-                      {pick({ en: 'Play now', vi: 'Vào chơi', ko: '시작하기', zh: '立即开始' })}
-                      <ArrowRight size={15} />
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-slate-400 font-bold">
-                      <Lock size={13} />
-                      {pick({ en: 'Maintenance', vi: 'Bảo trì', ko: '점검 중', zh: '维护中' })}
-                    </span>
-                  )}
+                <div className="hub-card-body">
+                  <h3 className="hub-card-title">{pick(game.title)}</h3>
+                  <p className="hub-card-desc">{pick(game.subtitle)}</p>
+
+                  <div className="hub-card-tags">
+                    {tags.map((tag) => (
+                      <span key={tag} className="hub-card-tag">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="hub-card-foot">
+                    <span className="hub-card-meta">{pick(game.meta)}</span>
+                    {isEnabled ? (
+                      <span className="hub-card-cta">
+                        {pick({ en: 'Play now', vi: 'Vào chơi', ko: '시작하기', zh: '立即开始' })}
+                        <ArrowRight size={15} />
+                      </span>
+                    ) : (
+                      <span className="hub-card-locked">
+                        <Lock size={14} />
+                        {pick({ en: 'Maintenance', vi: 'Bảo trì', ko: '점검 중', zh: '维护中' })}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </button>
             );
           })}
+        </div>
+
+        <div className="hub-features">
+          <span>
+            <Users size={14} />
+            {pick({
+              en: 'Real-time PvP & Smart Bots',
+              vi: 'PvP thời gian thực & Bot thông minh',
+              ko: '실시간 PvP & 스마트 봇',
+              zh: '实时 PvP 与智能 AI',
+            })}
+          </span>
+          <span>
+            <Radio size={14} />
+            {pick({
+              en: 'Instant Room Code & QR Join',
+              vi: 'Vào phòng nhanh qua mã & QR',
+              ko: '방 코드 & QR 간편 입장',
+              zh: '房间码与二维码快速加入',
+            })}
+          </span>
+          <span>
+            <Compass size={14} />
+            {pick({
+              en: '3D & 2D Views Included',
+              vi: 'Hỗ trợ cả góc nhìn 3D & 2D',
+              ko: '3D & 2D 뷰 모두 지원',
+              zh: '同时支持 3D 与 2D 视图',
+            })}
+          </span>
         </div>
       </main>
     </div>
