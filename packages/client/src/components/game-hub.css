@@ -174,6 +174,19 @@
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
 }
 
+/* Keep the ships and the suspended load in frame as each card changes aspect ratio. */
+.hub-card[data-game='monopoly'] .hub-card-bg {
+  object-position: 50% 28%;
+}
+
+.hub-card[data-game='battleship'] .hub-card-bg {
+  object-position: 76% 50%;
+}
+
+.hub-card[data-game='harbor-stack'] .hub-card-bg {
+  object-position: 50% 16%;
+}
+
 .hub-card:not(:disabled):hover .hub-card-bg {
   transform: scale(1.07);
 }
