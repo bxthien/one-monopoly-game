@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { harborAssets } from './src/games/harbor-stack/harborAssets';
 import type { Plugin } from 'vite';
 
 export function harborOffline(): Plugin {
@@ -27,11 +29,11 @@ export function harborOffline(): Plugin {
       const html = bundle['index.html'];
       if (!html || html.type !== 'asset') this.error('Missing offline entry document');
       const paths = [...files].map((file) => '/' + file).sort();
-      const hash = createHash('sha256')
-        .update(paths.join('|'))
-        .update(html.source)
-        .digest('hex')
-        .slice(0, 16);
+      paths.push(...Object.values(harborAssets));
+      const version = createHash('sha256');
+      for (const asset of Object.values(harborAssets))
+        version.update(readFileSync(new URL('./public' + asset, import.meta.url)));
+      const hash = version.update(paths.join('|')).update(html.source).digest('hex').slice(0, 16);
       this.emitFile({
         type: 'asset',
         fileName: 'harbor-stack-sw.js',
