@@ -7,6 +7,7 @@ export type AppRoute =
 export const GAME_ROUTE_PATHS: Record<string, string> = {
   monopoly: '/monopoly',
   battleship: '/battleship',
+  'harbor-stack': '/harbor-stack',
 };
 
 export function resolveAppRoute(pathname: string, search: string): AppRoute {

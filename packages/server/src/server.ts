@@ -34,7 +34,7 @@ async function start() {
   const adminKey = process.env.ADMIN_KEY || 'one-admin';
   const gamesConfigPath =
     process.env.GAMES_CONFIG_PATH || path.resolve(__dirname, '../data/games-config.json');
-  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship'], gamesConfigPath);
+  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack'], gamesConfigPath);
 
   await app.register(fastifyCors, {
     origin: '*',

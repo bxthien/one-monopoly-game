@@ -19,7 +19,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|images/|models/).*)",
+      "source": "/((?!assets/|images/|models/|harbor-stack-sw[.]js).*)",
       "destination": "/index.html"
     }
   ]
