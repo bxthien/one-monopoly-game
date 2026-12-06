@@ -465,6 +465,7 @@ export const Board: React.FC<Props> = ({
       <div
         ref={boardRoot}
         data-testid="board-camera-surface"
+        data-interacting={isInteracting ? 'true' : undefined}
         data-camera-tracking={isTracking && travelling && idleMotion ? 'following' : 'idle'}
         className={`board-camera-surface board-zoom-stage${canPan ? ' can-pan' : ''}${isInteracting && canPan && !isOrbiting ? ' is-panning' : ''}${isOrbiting ? ' is-orbiting' : ''}`}
       >
@@ -830,7 +831,7 @@ export const Board: React.FC<Props> = ({
           type="button"
           onClick={() => stepZoom(-0.25)}
           disabled={zoom <= MIN_BOARD_ZOOM + 0.01}
-          title={pick({ en: 'Zoom Out [Ctrl + Scroll / -]', vi: 'Thu nhỏ [Ctrl + Cuộn / Phím -]', ko: '축소 [Ctrl + 스크롤 / -]', zh: '缩小 [Ctrl + 滚轮 / -]' })}
+          title={pick({ en: 'Zoom Out [Scroll / -]', vi: 'Thu nhỏ [Cuộn chuột / Phím -]', ko: '축소 [스크롤 / -]', zh: '缩小 [滚轮 / -]' })}
           aria-label={pick({ en: 'Zoom out', vi: 'Thu nhỏ', ko: '축소', zh: '缩小' })}
         >
           <Minus size={14} aria-hidden="true" />
@@ -840,7 +841,7 @@ export const Board: React.FC<Props> = ({
           type="button"
           onClick={() => stepZoom(0.25)}
           disabled={zoom >= MAX_BOARD_ZOOM - 0.01}
-          title={pick({ en: 'Zoom In [Ctrl + Scroll / +]', vi: 'Phóng to [Ctrl + Cuộn / Phím +]', ko: '확대 [Ctrl + 스크롤 / +]', zh: '放大 [Ctrl + 滚轮 / +]' })}
+          title={pick({ en: 'Zoom In [Scroll / +]', vi: 'Phóng to [Cuộn chuột / Phím +]', ko: '확대 [스크롤 / +]', zh: '放大 [滚轮 / +]' })}
           aria-label={pick({ en: 'Zoom in', vi: 'Phóng to', ko: '확대', zh: '放大' })}
         >
           <Plus size={14} aria-hidden="true" />
@@ -851,12 +852,12 @@ export const Board: React.FC<Props> = ({
             <button
               type="button"
               data-testid="board-orbit-left"
-              onClick={() => stepOrbit(-30, 0)}
+              onClick={() => stepOrbit(-45, 0)}
               title={pick({
-                en: 'Rotate 3D left [Q] · Right-drag to orbit freely',
-                vi: 'Xoay 3D sang trái [Phím Q] · Giữ chuột phải kéo để xoay tự do',
-                ko: '3D 왼쪽 회전 [Q] · 우클릭 드래그로 자유 회전',
-                zh: '向左旋转 3D [Q] · 右键拖动自由旋转视角',
+                en: 'Rotate 3D left [Q] · Drag board to orbit · Right-drag to pan',
+                vi: 'Xoay 3D sang trái [Phím Q] · Kéo bàn cờ để xoay · Giữ chuột phải để di chuyển',
+                ko: '3D 왼쪽 회전 [Q] · 드래그하여 회전 · 우클릭 드래그로 이동',
+                zh: '向左旋转 3D [Q] · 拖动棋盘旋转 · 右键拖动平移',
               })}
               aria-label={pick({ en: 'Rotate 3D left', vi: 'Xoay 3D sang trái', ko: '3D 왼쪽 회전', zh: '向左旋转 3D' })}
             >
@@ -865,12 +866,12 @@ export const Board: React.FC<Props> = ({
             <button
               type="button"
               data-testid="board-orbit-right"
-              onClick={() => stepOrbit(30, 0)}
+              onClick={() => stepOrbit(45, 0)}
               title={pick({
-                en: 'Rotate 3D right [E] · Right-drag to orbit freely',
-                vi: 'Xoay 3D sang phải [Phím E] · Giữ chuột phải kéo để xoay tự do',
-                ko: '3D 오른쪽 회전 [E] · 우클릭 드래그로 자유 회전',
-                zh: '向右旋转 3D [E] · 右键拖动自由旋转视角',
+                en: 'Rotate 3D right [E] · Drag board to orbit · Right-drag to pan',
+                vi: 'Xoay 3D sang phải [Phím E] · Kéo bàn cờ để xoay · Giữ chuột phải để di chuyển',
+                ko: '3D 오른쪽 회전 [E] · 드래그하여 회전 · 우클릭 드래그로 이동',
+                zh: '向右旋转 3D [E] · 拖动棋盘旋转 · 右键拖动平移',
               })}
               aria-label={pick({ en: 'Rotate 3D right', vi: 'Xoay 3D sang phải', ko: '3D 오른쪽 회전', zh: '向右旋转 3D' })}
             >
