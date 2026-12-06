@@ -251,3 +251,114 @@
     padding: 10px;
   }
 }
+
+/* Cream chart paper beside a dark instrument rail keeps the water the brightest surface. */
+.harbor {
+  background-color: #f7f5ec;
+  background-size: 32px 32px;
+}
+.hs-heading h1 {
+  font-family: 'Spectral', Georgia, serif;
+  font-weight: 600;
+  letter-spacing: -0.057em;
+}
+.hs-heading p {
+  font-size: 1rem;
+}
+.hs-board {
+  position: relative;
+  border-radius: 14px;
+  box-shadow:
+    0 8px 22px -17px #163e48,
+    0 3px 0 #c7d0c4;
+}
+.hs-bar {
+  background: #143e4a;
+  border-bottom: 3px solid #e8b65a;
+}
+.hs-water {
+  height: clamp(340px, 60vh, 610px);
+}
+.hs-totals {
+  gap: 8px;
+}
+.hs-totals span {
+  padding: 8px 12px;
+  border: 1px solid #c4d1c4;
+  border-radius: 8px;
+  background: #fffdf3;
+}
+.hs-toolbar,
+.hs-toolbar > button,
+.hs-reward,
+.hs-arrival {
+  display: flex;
+  align-items: center;
+}
+.hs-toolbar {
+  gap: 10px;
+}
+.hs-toolbar > button {
+  min-width: 35px;
+  min-height: 33px;
+  justify-content: center;
+  border: 1px solid #b6c8c1;
+  border-radius: 7px;
+  background: #fffdf6;
+}
+.hs-reward {
+  gap: 12px;
+  margin: 14px 0;
+  padding: 10px 12px;
+  border-left: 3px solid #b98b3e;
+  background: #f2efdd;
+  color: #4c594d;
+}
+.hs-reward small,
+.hs-reward strong {
+  display: block;
+}
+.hs-reward small {
+  font-size: 0.72rem;
+  color: #5b6257;
+}
+.hs-reward strong {
+  font-size: 0.93rem;
+}
+.hs-arrival {
+  gap: 9px;
+  padding: 13px 16px;
+  background: #deefe3;
+  color: #215735;
+}
+.hs-arrival span {
+  margin-left: auto;
+  font-weight: 700;
+}
+.hs-chart {
+  background: #fbfbf3;
+}
+.hs-chart small {
+  color: #51666b;
+}
+.hs-card .hs-primary {
+  box-shadow: 0 3px 0 #910548;
+}
+.hs-controls .hs-perfect {
+  color: #18695a;
+  font-weight: 750;
+}
+.hs-controls .hs-miss {
+  color: #944b35;
+}
+@media (max-width: 760px) {
+  .hs-water {
+    height: clamp(240px, 38dvh, 360px);
+  }
+  .hs-totals span {
+    padding: 4px 8px;
+  }
+  .hs-heading {
+    gap: 6px;
+  }
+}

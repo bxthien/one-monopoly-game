@@ -10,6 +10,12 @@ import {
   Pause,
   Play,
   Users,
+  Volume2,
+  VolumeX,
+  House,
+  Store,
+  Building2,
+  Warehouse,
 } from 'lucide-react';
 import { LanguageToggle } from '../../components/LanguageToggle.js';
 import { useI18n } from '../../i18n/I18nContext.js';
@@ -24,6 +30,7 @@ import {
   type Progress,
 } from './campaign.js';
 import { createHarbor, tier } from './harborScene.js';
+import { dockAudio } from './dockAudio.js';
 import { flatHarbor } from './flatHarbor.js';
 import { harborWords } from './words.js';
 import './harbor.css';
@@ -45,6 +52,27 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
   const [feedback, setFeedback] = useState<Feedback>('aim');
   const [offline, setOffline] = useState(false);
   const [storageError, setStorageError] = useState(false);
+  const [arrival, setArrival] = useState<number | null>(null);
+  const [sound, setSound] = useState(() => {
+    try {
+      return localStorage.getItem('harbor-sound') !== 'off';
+    } catch {
+      return true;
+    }
+  });
+  const [audio] = useState(dockAudio);
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+  useEffect(() => () => audio.dispose(), [audio]);
+  function toggleSound() {
+    if (!sound) audio.wake();
+    setSound(!sound);
+    try {
+      localStorage.setItem('harbor-sound', sound ? 'off' : 'on');
+    } catch {
+      /* Device storage is optional. */
+    }
+  }
   const host = useRef<HTMLDivElement>(null),
     run = useRef(newRun());
   const playing = screen === 'play',
@@ -63,6 +91,11 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
   function place(plot: number) {
     if (!port.pending || port.plots.includes(plot)) return;
     const plots = [...port.plots, plot];
+    setArrival(plot);
+    if (sound) {
+      audio.wake();
+      audio.arrive();
+    }
     save({ ...port, plots, pending: false });
     setStage(Math.min(plots.length, 3));
     setScreen('map');
@@ -76,6 +109,8 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
     setScreen('result');
   }
   function start() {
+    setArrival(null);
+    if (sound) audio.wake();
     run.current = newRun();
     setCount(0);
     setFeedback('aim');
@@ -84,7 +119,13 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
   }
   function drop() {
     const r = run.current;
-    if (playing && !paused && !r.done && r.dropTime < 0) r.dropTime = 0;
+    if (playing && !paused && !r.done && r.dropTime < 0) {
+      r.dropTime = 0;
+      if (soundRef.current) {
+        audio.wake();
+        audio.release();
+      }
+    }
   }
   const actions = useRef({ finish, place, paused });
   actions.current = { finish, place, paused };
@@ -138,7 +179,7 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
     node.replaceChildren(canvas);
     let scene: ReturnType<typeof createHarbor>;
     try {
-      scene = createHarbor(canvas, playing, port.plots, (n) => actions.current.place(n));
+      scene = createHarbor(canvas, playing, port.plots, (n) => actions.current.place(n), arrival);
     } catch {
       canvas = document.createElement('canvas');
       node.replaceChildren(canvas);
@@ -178,6 +219,7 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
         const landed = land(r.x, width, below);
         if (landed) {
           const perfect = landed.x === below.x;
+          if (soundRef.current) audio.landed(perfect);
           r.streak = perfect ? r.streak + 1 : 0;
           r.best = Math.max(r.best, r.streak);
           r.loads.push(landed);
@@ -200,9 +242,12 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
       scene.dispose();
       canvas.remove();
     };
-  }, [playing, stage, port.plots]);
+  }, [playing, stage, port.plots, arrival, audio]);
 
   const claiming = port.pending && !playing;
+  const facilities = [House, Store, Building2, Warehouse];
+  const Facility = facilities[stage];
+  const latest = port.plots.length - 1;
   return (
     <main className="harbor">
       <header className="hs-nav">
@@ -210,7 +255,18 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
           <ArrowLeft size={16} />
           {t.hub}
         </button>
-        <LanguageToggle variant="light" />
+        <div className="hs-toolbar">
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={t.sound}
+            title={t.sound}
+            aria-pressed={sound}
+          >
+            {sound ? <Volume2 size={17} /> : <VolumeX size={17} />}
+          </button>
+          <LanguageToggle variant="light" />
+        </div>
       </header>
       <div className="hs-heading">
         <div>
@@ -246,13 +302,30 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
             onClick={drop}
             aria-label={playing ? t.names[stage] : t.map}
           />
+          {!playing && arrival !== null && latest >= 0 && (
+            <div className="hs-arrival" role="status">
+              <Check size={18} />
+              <strong>{t.buildings[latest]}</strong>
+              {berths[latest].residents > 0 && (
+                <span>
+                  +{berths[latest].residents} {t.citizens.toLowerCase()}
+                </span>
+              )}
+            </div>
+          )}
           {playing && (
             <div className="hs-controls">
               <div>
                 <strong>
                   {t.cargo} {count}/{mission.target}
                 </strong>
-                <span role="status">{paused ? t.paused : t[feedback]}</span>
+                <span role="status" className={'hs-response hs-' + feedback}>
+                  {paused ? t.paused : t[feedback]}
+                  {!paused &&
+                    feedback === 'perfect' &&
+                    run.current.streak > 1 &&
+                    ' ×' + run.current.streak}
+                </span>
               </div>
               <button className="hs-primary" onClick={paused ? () => setPaused(false) : drop}>
                 {paused ? <Play /> : <ArrowDown />}
@@ -292,6 +365,15 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
             ) : (
               <>
                 <p>{t.tips[stage]}</p>
+                {stage >= port.plots.length && (
+                  <div className="hs-reward">
+                    <Facility size={24} />
+                    <div>
+                      <small>{t.reward}</small>
+                      <strong>{t.buildings[stage]}</strong>
+                    </div>
+                  </div>
+                )}
                 <div className="hs-detail">
                   <span>{t.cargo}</span>
                   <b>
@@ -320,6 +402,7 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                 disabled={playing || claiming || i > port.plots.length}
                 aria-current={i === stage ? 'step' : undefined}
                 onClick={() => {
+                  setArrival(null);
                   setStage(i);
                   setScreen('map');
                 }}
