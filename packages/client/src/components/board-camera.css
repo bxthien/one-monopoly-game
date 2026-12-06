@@ -1,6 +1,7 @@
 .board-camera-frame {
+  position: relative;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr);
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -12,6 +13,13 @@
   min-height: 0;
   overflow: hidden;
   container-type: size;
+}
+.board-camera-frame[data-camera-view='3d'] .board-camera-surface {
+  cursor: grab;
+}
+.board-camera-surface[data-interacting='true'] {
+  cursor: grabbing;
+  user-select: none;
 }
 .board-camera-projection {
   position: absolute;
@@ -26,55 +34,27 @@
   max-width: none;
   transition: transform var(--board-camera-duration, 330ms) cubic-bezier(.22,.68,.24,1), box-shadow .3s;
 }
+.board-camera-surface[data-interacting='true'] .board-camera-projection > .chart-slab {
+  transition: none;
+}
 .board-camera-surface[data-camera-tracking='following'] .chart-slab {
   transition-timing-function: linear;
 }
 .board-camera-frame > .board-camera-toolbar {
-  position: relative;
-  inset: auto;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 3px;
-  width: 100%;
-  min-width: 0;
-  padding: 4px 7px;
-  border: 0;
-  border-top: 1px solid #aabfb5;
-  border-radius: 0;
-  background: #faf9ed;
-  box-shadow: none;
-  backdrop-filter: none;
-  color: #224f53;
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  right: auto;
+  top: auto;
+  z-index: 52;
+  max-width: calc(100% - 24px);
 }
-.board-camera-toolbar button {
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0 7px;
-  color: #28575b;
-  border-radius: 5px;
-}
-.board-camera-toolbar button svg { width: 16px; height: 16px; flex-shrink: 0; }
-.board-camera-toolbar button:hover:not(:disabled), .board-camera-toolbar .chart-zoom-focus:hover {
-  color: #124349;
-  background: #e0eae1;
-}
-.board-camera-toolbar .chart-zoom-readout { min-width: 34px; color: #385a58; }
-.board-camera-toolbar .chart-zoom-divider { background: #b5c6bb; }
-.board-camera-toolbar .chart-zoom-focus { color: #28575b; }
-.board-camera-toolbar .chart-zoom-focus.is-tracking,
-.board-camera-toolbar .chart-zoom-focus.is-tracking:hover {
-  color: #faf9ed;
-  background: #216568;
-  box-shadow: none;
-}
-.board-camera-frame .board-camera-toolbar .board-follow-label { display: inline; }
-@container (max-width: 500px) {
-  .board-camera-frame > .board-camera-toolbar { gap: 1px; padding: 3px; }
-  .board-camera-toolbar button { min-width: 30px; min-height: 36px; padding: 0 3px; }
-  .board-camera-toolbar .chart-zoom-divider { margin: 0 1px; }
+@media (max-width: 640px) {
+  .board-camera-frame > .board-camera-toolbar {
+    bottom: 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .board-camera-projection > .chart-slab { transition: none; }

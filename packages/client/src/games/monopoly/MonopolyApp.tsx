@@ -6,7 +6,7 @@ import { useMonopolyView } from './useMonopolyView.js';
 import './monopoly-daylight.css';
 import { Board } from '../../components/Board.js';
 import { getBoardLighting } from '../../components/boardLighting.js';
-import { PlayerSidebar, localizePlayerName } from '../../components/PlayerSidebar.js';
+import { PlayerSidebar } from '../../components/PlayerSidebar.js';
 import { ActionControls } from '../../components/ActionControls.js';
 import { DiversionReceipt, type DiversionEvent } from '../../components/DiversionReceipt.js';
 import { TruckCallReceipt, type TruckCallEvent } from '../../components/TruckCallReceipt.js';
@@ -94,7 +94,6 @@ export const MonopolyApp: React.FC<MonopolyAppProps> = ({ onBackToHub }) => {
   const [cardDismissSeq, setCardDismissSeq] = useState(0);
   const [sailingCaptainId, setSailingCaptainId] = useState<string | null>(null);
   const isPawnMoving = sailingCaptainId !== null;
-  const [dockCargoTarget, setDockCargoTarget] = useState<HTMLDivElement | null>(null);
   const [rent, setRent] = useState<{
     visible: Record<number, RentReceipt>;
     pending: Record<number, RentReceipt>;
@@ -726,14 +725,6 @@ export const MonopolyApp: React.FC<MonopolyAppProps> = ({ onBackToHub }) => {
   const NoticeIcon = boardNotice && 'text' in boardNotice ? noticeIcons[boardNotice.type] : MapPin;
   const captain = gameState?.players.find(player => player.id === myPlayerId);
   const freightGame = gameState?.mode === 'logistics';
-  const localTurn = !isSpectator && !!activePlayer && activePlayer.id === myPlayerId &&
-    !activePlayer.isBankrupt && !room?.players.find(player => player.id === myPlayerId)?.isBot;
-  const dockPurchase = localTurn && !freightGame && !gameState?.winnerId &&
-    gameState?.phase === 'AWAITING_BUY_DECISION' && !isRolling && !isPawnMoving;
-  const activeName = activePlayer ? localizePlayerName(activePlayer.name, lang) : '';
-  const sailingCaptain = gameState?.players.find(player => player.id === sailingCaptainId);
-  const movementName = sailingCaptain ? localizePlayerName(sailingCaptain.name, lang) : activeName;
-  const showingRoll = isRolling && (!sailingCaptainId || sailingCaptainId === activePlayer?.id);
   const classicControls = gameState && !freightGame && !isSpectator ? (
     <ActionControls
       gameState={gameState}
@@ -950,29 +941,19 @@ export const MonopolyApp: React.FC<MonopolyAppProps> = ({ onBackToHub }) => {
                 onLocatePlayer={locatePlayer}
               />
             </div>
-            <footer className="chart-docking-footer">
-              <div className="chart-position" role="status" data-docking-stage={showingRoll ? 'rolling' : isPawnMoving ? 'underway' : 'settled'}>
-                {(isRolling || isPawnMoving) ? (
-                  <><Compass size={15} aria-hidden="true" /><strong>{movementName}</strong><span>{showingRoll ? t('actions.rolling') : t('actions.moving')}</span></>
-                ) : boardNotice?.type === 'truckCall' ? (
-                  <TruckCallReceipt key={boardNotice.revision} call={boardNotice.call} captain={boardNotice.captain} stock={boardNotice.stock} is3D={is3D} />
-                ) : boardNotice?.type === 'diversion' ? (
-                  <DiversionReceipt key={boardNotice.revision} change={boardNotice.change} captain={boardNotice.captain} />
-                ) : boardNotice ? (
-                  <><NoticeIcon size={15} aria-hidden="true" /><strong>{boardNotice.text}</strong></>
-                ) : (
-                  <><MapPin size={15} aria-hidden="true" />
-                    <span>{gameState.winnerId ? t('common.shipPosition') : localTurn
-                      ? pick({ en: 'Your turn', vi: 'Lượt của bạn', ko: '내 차례', zh: '你的回合' })
-                      : pick({ en: `${activeName}’s turn`, vi: `Lượt của ${activeName}`, ko: `${activeName}의 차례`, zh: `${activeName}的回合` })}</span>
-                    <strong>{localizeTileName(activePlayer.position, lang)}</strong>
-                    {gameState.hasRolled && !freightGame && <span className="chart-docking-dice">{gameState.dice[0]} + {gameState.dice[1]}</span>}
-                  </>
-                )}
-              </div>
-              {dockPurchase && <div className="chart-docking-actions">{classicControls}</div>}
-              {freightGame && !isSpectator && <div className="chart-docking-actions" ref={setDockCargoTarget} />}
-            </footer>
+            <div className="chart-position" role="status">
+              {boardNotice?.type === 'truckCall' ? (
+                <TruckCallReceipt key={boardNotice.revision} call={boardNotice.call} captain={boardNotice.captain} stock={boardNotice.stock} is3D={is3D} />
+              ) : boardNotice?.type === 'diversion' ? (
+                <DiversionReceipt key={boardNotice.revision} change={boardNotice.change} captain={boardNotice.captain} />
+              ) : boardNotice ? (
+                <><NoticeIcon size={14} aria-hidden="true" /><strong>{boardNotice.text}</strong></>
+              ) : (isRolling || isPawnMoving) ? (
+                <><Compass size={14} className="animate-spin text-[#be165e]" aria-hidden="true" /><span className="text-slate-500">{pick({ en: 'Underway', vi: 'Hành trình', ko: '항해 중', zh: '航行中' })}</span><strong>{t('actions.moving')}</strong></>
+              ) : (
+                <><MapPin size={14} aria-hidden="true" /><span>{t('common.shipPosition')}</span><strong>{localizeTileName(activePlayer.position, lang)}</strong></>
+              )}
+            </div>
           </section>
           <aside className="table-controls">
             <PlayerSidebar gameState={gameState} myPlayerId={myPlayerId} turnTimer={turnTimer} isPawnMoving={isPawnMoving}
@@ -1013,9 +994,9 @@ export const MonopolyApp: React.FC<MonopolyAppProps> = ({ onBackToHub }) => {
                     {freightGame && <RivalDispatch state={gameState} myPlayerId={myPlayerId} subscribeBoard={subscribeBoard} onInspectPort={setSelectedTileId} />}
                     {freightGame ? <FreightDesk key={`${gameState.roomId}/${myPlayerId}`} gameState={gameState} myPlayerId={myPlayerId} is3D={is3D} onAction={sendAction}
                       remainingSeconds={turnTimer?.playerId === activePlayer.id ? turnTimer.seconds : undefined}
-                      isPawnMoving={isPawnMoving} dockCargoTarget={localTurn ? dockCargoTarget : null}
+                      isPawnMoving={isPawnMoving} dockCargoTarget={null}
                       onOpenFeederChart={openFeederChart} marketOpen={freightTool === 'market'} onOpenMarket={() => setFreightTool('market')}
-                      onCloseMarket={() => setFreightTool(null)} onInspectPort={setSelectedTileId} /> : !dockPurchase && classicControls}
+                      onCloseMarket={() => setFreightTool(null)} onInspectPort={setSelectedTileId} /> : classicControls}
                   </Suspense>
                   {captain && mission && (!captain.isBankrupt || captain.secretMission?.isCompleted) && (
                     <SecretMissionCardView gameState={gameState} player={captain} progress={mission}

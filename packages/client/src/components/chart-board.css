@@ -167,17 +167,20 @@
 .chart-model-pawn {
   display: block;
   position: relative;
-  width: clamp(26px, min(8.7cqw, 10.5cqh), 70px);
+  width: clamp(32px, min(9.8cqw, 11.8cqh), 80px);
   aspect-ratio: 1.25;
   pointer-events: none;
+  /* High-resolution supersampling (3.5x desktop, 4.5x grouped, 2.2x mobile) keeps 3D vessels & characters sharp even when zoomed */
+  --pawn-ssaa: 3.5;
   /* Move the facing plane toward the camera so its lower edge clears the tilted tile. */
   transform: var(--board-billboard) translateZ(32px) translate(var(--stack-x), calc(var(--stack-y) - 18%));
 }
 
-.chart-model-pawn[data-grouped='true'] { width: clamp(17px, min(4.8cqw, 6cqh), 39px); }
+.chart-model-pawn[data-grouped='true'] {
+  width: clamp(22px, min(5.8cqw, 7.2cqh), 48px);
+  --pawn-ssaa: 4.5;
+}
 .chart-model-pawn .token-model, .chart-model-pawn model-viewer { pointer-events: none; }
-/* Adaptive supersampling (2x desktop, 1.5x mobile) keeps 3D vessels razor-sharp even when zoomed */
-.chart-model-pawn { --pawn-ssaa: 2; }
 .chart-model-pawn .token-model model-viewer {
   inset: auto;
   left: 50%;
@@ -188,7 +191,8 @@
   transform-origin: center center;
 }
 @media (max-width: 640px) {
-  .chart-model-pawn { --pawn-ssaa: 1.5; }
+  .chart-model-pawn { --pawn-ssaa: 2.2; }
+  .chart-model-pawn[data-grouped='true'] { --pawn-ssaa: 2.8; }
 }
 
 /* Soft keel-aligned contact shadow anchoring the 3D model to the tile. */
