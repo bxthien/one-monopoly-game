@@ -75,8 +75,9 @@ test('host can add and remove AI bots in multiplayer lobby up to 4 seats', (t) =
   assert.equal(manager.removeBot(room.id, hostId, guestId).success, false);
 });
 
-test('host can kick a human guest from lobby and cleans up socket mappings', () => {
+test('host can kick a human guest from lobby and cleans up socket mappings', (t) => {
   const manager = new RoomManager();
+  t.after(() => manager.dispose());
   const { room, playerId: hostId } = manager.createRoom('Host', 'ONE_APUS', 'host-sock');
   const { playerId: guestId } = manager.joinRoom(room.id, 'Guest', 'ONE_MAGENTA', 'guest-sock');
 
@@ -99,8 +100,9 @@ test('host can kick a human guest from lobby and cleans up socket mappings', () 
   assert.equal(manager.kickPlayer(room.id, hostId, guest2Id).success, false);
 });
 
-test('spectators can watch an ongoing room read-only without leaking secret missions or migrating host', () => {
+test('spectators can watch an ongoing room read-only without leaking secret missions or migrating host', (t) => {
   const manager = new RoomManager();
+  t.after(() => manager.dispose());
   const { room, playerId: hostId } = manager.createRoom('Host', 'ONE_APUS', 'host-sock');
   manager.joinRoom(room.id, 'Guest', 'ONE_MAGENTA', 'guest-sock');
   manager.startGame(room.id, hostId, 'classic');

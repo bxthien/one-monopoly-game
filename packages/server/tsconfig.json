@@ -6,7 +6,8 @@
   },
   "references": [
     { "path": "../shared" },
-    { "path": "../battleship-shared" }
+    { "path": "../battleship-shared" },
+    { "path": "../harbor-race-shared" }
   ],
   "include": ["src/**/*"]
 }

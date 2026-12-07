@@ -14,7 +14,7 @@ function readRoute(): AppRoute {
 }
 
 export const App: React.FC = () => {
-  const { lang } = useI18n();
+  const { lang, pick } = useI18n();
   const [route, setRoute] = useState<AppRoute>(() => readRoute());
   const [gamesConfig, setGamesConfig] = useState<Record<string, GameConfigEntry>>({});
 
@@ -100,16 +100,16 @@ export const App: React.FC = () => {
         return (
           <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6 text-center">
             <div className="max-w-md rounded-2xl bg-white border border-slate-200 p-6 shadow-sm space-y-4">
-              <h1 className="text-xl font-black text-slate-900">{entry.title.en}</h1>
+              <h1 className="text-xl font-black text-slate-900">{entry.title[lang]}</h1>
               <p className="text-sm text-slate-600">
-                This game is currently disabled by an administrator.
+                {pick({ en: 'This game is currently disabled by an administrator.', vi: 'Quản trị viên đã tạm khóa trò chơi này.', ko: '관리자가 이 게임을 일시 중지했습니다.', zh: '管理员已暂时停用此游戏。' })}
               </p>
               <button
                 type="button"
                 onClick={() => navigate('/')}
                 className="px-4 py-2 rounded-xl bg-[#E1007A] text-white text-sm font-bold"
               >
-                Back to Games
+                {pick({ en: 'Back to Games', vi: 'Về cổng game', ko: '게임 목록으로', zh: '返回游戏大厅' })}
               </button>
             </div>
           </div>
@@ -120,7 +120,7 @@ export const App: React.FC = () => {
         <Suspense
           fallback={
             <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-sm font-semibold">
-              Loading {entry.title.en}...
+              {pick({ en: `Loading ${entry.title.en}…`, vi: `Đang tải ${entry.title.vi}…`, ko: `${entry.title.ko} 불러오는 중…`, zh: `正在加载${entry.title.zh}…` })}
             </div>
           }
         >

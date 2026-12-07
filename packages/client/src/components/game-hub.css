@@ -23,7 +23,7 @@
 }
 
 .hub-header-inner {
-  max-width: 1220px;
+  max-width: 1480px;
   margin-inline: auto;
   padding: 12px clamp(16px, 3vw, 32px);
   display: flex;
@@ -76,7 +76,7 @@
 .hub-main {
   flex: 1;
   width: 100%;
-  max-width: 1220px;
+  max-width: 1480px;
   margin-inline: auto;
   padding: clamp(24px, 4vh, 48px) clamp(16px, 3vw, 32px) 36px;
   display: flex;
@@ -125,7 +125,7 @@
 
 .hub-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(16px, 2vw, 24px);
 }
 
@@ -326,6 +326,8 @@
   transition: transform 0.2s ease, filter 0.2s ease;
 }
 
+.hub-card[data-game='harbor-race'] .hub-card-bg { object-position: 62% 40%; }
+.hub-card[data-game='harbor-race'] .hub-card-cta,
 .hub-card[data-game='battleship'] .hub-card-cta,
 .hub-card[data-game='harbor-stack'] .hub-card-cta {
   color: #062026;
@@ -362,7 +364,7 @@
   gap: 6px;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1180px) {
   .hub-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

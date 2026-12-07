@@ -138,7 +138,7 @@ export const GameHub: React.FC<GameHubProps> = ({
                   </span>
                   <span className={`hub-card-badge ${isEnabled ? '' : 'is-disabled'}`}>
                     {isEnabled
-                      ? game.badge
+                      ? (typeof game.badge === 'string' ? game.badge : pick(game.badge))
                       : pick({ en: 'Disabled', vi: 'Đang tạm khóa', ko: '비활성', zh: '已停用' })}
                   </span>
                 </div>

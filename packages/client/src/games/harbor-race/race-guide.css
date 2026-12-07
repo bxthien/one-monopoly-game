@@ -1,0 +1,98 @@
+.race-guide-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  justify-content: center;
+  padding: 0.46rem 0.7rem;
+  border: 1px solid #bbcdc5;
+  border-radius: 0.5rem;
+  background: #fbfbf3;
+  color: #245958;
+  font:
+    650 0.82rem/1.2 system-ui,
+    sans-serif;
+}
+.race-guide-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(34rem, calc(100vw - 1.5rem));
+  max-height: min(87dvh, 52rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #a9bfb8;
+  border-radius: 0.9rem;
+  background: #fffdf4;
+  color: #253f48;
+  text-align: left;
+  box-shadow: 0 24px 90px #0f34394a;
+  overscroll-behavior: contain;
+  font:
+    400 0.96rem/1.53 'Inter',
+    system-ui,
+    sans-serif;
+}
+.race-guide-dialog::backdrop {
+  background: rgb(15 48 55 / 0.43);
+}
+.race-guide-dialog article {
+  padding: clamp(1rem, 4vw, 1.8rem);
+}
+.race-guide-dialog header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.race-guide-dialog h2 {
+  color: #17494e;
+  font:
+    600 2rem/1.1 'Spectral',
+    Georgia,
+    serif;
+  letter-spacing: -0.045em;
+}
+.race-guide-dialog h3 {
+  margin: 1.05rem 0 0.2rem;
+  font-weight: 750;
+  color: #145d60;
+  font-size: 1rem;
+}
+.race-guide-dialog p {
+  margin: 0.45rem 0;
+}
+.race-guide-dialog header button {
+  display: grid;
+  place-items: center;
+  min-width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #e7f0e9;
+}
+.race-guide-dialog dl {
+  border-block: 1px solid #c7d8d0;
+  margin-top: 0.45rem;
+}
+.race-guide-dialog dl > div {
+  display: grid;
+  grid-template-columns: minmax(7.8rem, 1fr) 1.8fr;
+  align-items: start;
+  gap: 0.65rem;
+  padding: 0.46rem 0;
+}
+.race-guide-dialog dl > div + div {
+  border-top: 1px solid #e0e7dd;
+}
+.race-guide-dialog dt {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+}
+.race-guide-dialog dt svg {
+  flex: none;
+  color: #167d77;
+}
+.race-guide-dialog dd {
+  margin: 0;
+}
