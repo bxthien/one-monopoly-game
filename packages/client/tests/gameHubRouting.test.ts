@@ -38,6 +38,10 @@ test('resolveAppRoute matches /monopoly, /battleship, and /admin routes', () => 
   });
 });
 
+test('Harbor Race room invites stay in the race namespace', () => {
+  assert.deepEqual(resolveAppRoute('/harbor-race/', '?room=ABC123'), { kind: 'game', gameId: 'harbor-race' });
+});
+
 test('resolveAppRoute falls back to hub for unknown paths', () => {
   assert.deepEqual(resolveAppRoute('/unknown', ''), { kind: 'hub' });
 });

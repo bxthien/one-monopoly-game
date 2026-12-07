@@ -12,6 +12,7 @@
   "dependencies": {
     "@google/model-viewer": "^4.4.0",
     "@one-games/battleship-shared": "*",
+    "@one-games/harbor-race-shared": "*",
     "@one-monopoly/shared": "*",
     "canvas-confetti": "^1.9.3",
     "clsx": "^2.1.1",

@@ -17,6 +17,7 @@
 
 ## 📑 Table of Contents
 
+- [ONE Harbor Race](#one-harbor-race)
 - [📸 Screenshots](#-screenshots)
 - [✨ Key Features](#-key-features)
 - [🎮 Game Modes](#-game-modes)
@@ -31,6 +32,14 @@
 - [📄 License](#-license)
 
 ---
+
+## ONE Harbor Race
+
+Open **Harbor Race** in the Games Hub, or visit `/harbor-race` on the running server. Race two or four ships per captain to the lighthouse. Solo races run in the browser and resume on the same device. Online rooms support two to four captains and bots. The host can share the invite link from the lobby.
+
+Choose one or two dice and exact or bounce-back docking before the race. The in-game **Rules** guide explains the buoys, blockades, and the two-dice docking exception. Drag the 3D table to orbit, scroll to zoom, and press **F** to switch fast movement on or off.
+
+The shared rules and AI live in `packages/harbor-race-shared`. Run `npm run test:harbor-race-shared` for the rules suite. The root build includes the game, and the existing Fastify server serves both its route and its Socket.IO namespace.
 
 ## 📸 Screenshots
 

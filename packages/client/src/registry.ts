@@ -1,5 +1,5 @@
 import React, { lazy } from 'react';
-import { Anchor, Container, Ship } from 'lucide-react';
+import { Anchor, Container, Flag, Ship } from 'lucide-react';
 import { GAME_ROUTE_PATHS } from './routes.js';
 import type { Language } from './i18n/locales/index.js';
 
@@ -10,11 +10,11 @@ export interface GameComponentProps {
 export interface GameRegistryEntry {
   id: string;
   path: string;
-  icon: 'monopoly' | 'battleship' | 'harbor-stack';
+  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race';
   backgroundImage: string;
   accentColor: string;
   accentGlow: string;
-  badge: string;
+  badge: string | Record<Language, string>;
   title: Record<Language, string>;
   subtitle: Record<Language, string>;
   meta: Record<Language, string>;
@@ -129,9 +129,33 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     },
     Component: lazy(() => import('./games/harbor-stack/HarborStack.js')),
   },
+  {
+    id: 'harbor-race',
+    path: GAME_ROUTE_PATHS['harbor-race'],
+    icon: 'harbor-race',
+    backgroundImage: '/images/harbor-race-cover.webp',
+    accentColor: '#90e1d0',
+    accentGlow: 'rgba(79, 185, 165, 0.32)',
+    badge: { en: '2–4 players', vi: '2–4 người chơi', ko: '2–4인', zh: '2–4 人' },
+    title: { en: 'ONE Harbor Race', vi: 'Cờ Cá Ngựa Hải Trình', ko: 'ONE 항구 레이스', zh: 'ONE 港湾飞行棋' },
+    subtitle: {
+      en: 'Race your fleet to the lighthouse. Catch a current or send a rival back to port.',
+      vi: 'Đưa đội tàu về hải đăng. Lướt theo dòng hải lưu hoặc đá tàu đối thủ về cảng.',
+      ko: '함대를 이끌고 등대까지 경주하세요. 해류를 타거나 상대 배를 항구로 돌려보내세요.',
+      zh: '带领船队驶向灯塔。借洋流加速，也能将对手的船送回港口。',
+    },
+    meta: { en: 'Classic & Quick Match', vi: 'Cổ điển & Đấu nhanh', ko: '클래식 · 빠른 경기', zh: '经典与快速赛' },
+    highlights: {
+      en: ['Maritime Ludo', 'Solo or online'],
+      vi: ['Cờ cá ngựa trên biển', 'Đấu máy hoặc trực tuyến'],
+      ko: ['해양 루도', '혼자 또는 온라인'], zh: ['海上飞行棋', '单人或联机'],
+    },
+    Component: lazy(() => import('./games/harbor-race/HarborRaceApp.js')),
+  },
 ];
 
 export function getGameIcon(icon: GameRegistryEntry['icon']) {
+  if (icon === 'harbor-race') return Flag;
   if (icon === 'harbor-stack') return Container;
   return icon === 'monopoly' ? Ship : Anchor;
 }

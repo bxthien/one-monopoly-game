@@ -8,6 +8,7 @@ export const GAME_ROUTE_PATHS: Record<string, string> = {
   monopoly: '/monopoly',
   battleship: '/battleship',
   'harbor-stack': '/harbor-stack',
+  'harbor-race': '/harbor-race',
 };
 
 export function resolveAppRoute(pathname: string, search: string): AppRoute {

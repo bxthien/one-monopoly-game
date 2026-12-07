@@ -1,0 +1,168 @@
+.hr-race-table {
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  aspect-ratio: 1.25;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 47% 48%, #f8f3de 2%, #e5eee2 55%, #d5e7de 100%);
+  border-radius: 14px;
+}
+.hr-spatial-surface {
+  position: absolute;
+  inset: 0 0 37px;
+}
+.hr-spatial-surface canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+.hr-spatial-surface canvas:active {
+  cursor: grabbing;
+}
+.hr-ship-target {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(23px, 5.3%, 45px);
+  height: auto;
+  aspect-ratio: 1.35;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 36%;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  color: transparent;
+  -webkit-tap-highlight-color: transparent;
+}
+.hr-ship-target:focus-visible {
+  outline: 3px solid #102f43;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fffae1;
+}
+.hr-board-camera {
+  position: absolute;
+  z-index: 3;
+  left: 10px;
+  bottom: 9px;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid #b2c9bf;
+  border-radius: 9px;
+  background: #fffdf2f4;
+  box-shadow: 0 2px 5px #173d3e16;
+}
+.hr-board-camera button {
+  margin: 0;
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: #345750;
+  background: transparent;
+  cursor: pointer;
+}
+.hr-board-camera button:is(:hover, :focus-visible) {
+  background: #e1eee3;
+  color: #143d39;
+}
+.hr-board-camera button:focus-visible {
+  outline: 2px solid #17675e;
+  outline-offset: 0;
+}
+.hr-board-camera button:nth-child(3),
+.hr-board-camera button:nth-child(6) {
+  margin-left: 4px;
+  box-shadow: -2px 0 0 -1px #c4d3c7;
+}
+.hr-board-camera button[aria-pressed='true'] {
+  color: #067369;
+  background: #deeee1;
+}
+.hr-board-loading {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  left: calc(50% - 14px);
+  top: calc(50% - 14px);
+  border-radius: 50%;
+  border: 2px solid #adcfc5;
+  border-top-color: #16736e;
+  animation: hr-board-wait 0.8s linear infinite;
+  pointer-events: none;
+}
+@keyframes hr-board-wait {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 620px) {
+  .hr-race-table {
+    aspect-ratio: 1.05;
+    border-radius: 10px;
+  }
+  .hr-spatial-surface {
+    bottom: 36px;
+  }
+  .hr-board-camera {
+    left: 7px;
+    bottom: 5px;
+  }
+  .hr-board-camera button {
+    width: 31px;
+    height: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hr-board-loading {
+    animation: none;
+  }
+}
+
+.hr-plan-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  width: 100%;
+  aspect-ratio: 1.25;
+  background: radial-gradient(ellipse, #f4efdf, #d8e9df);
+}
+.hr-plan-wrap .hr-flat-board {
+  width: min(calc(100cqw - 22px), calc(100cqh - 22px));
+  max-width: none;
+}
+.hr-plan-notice {
+  position: absolute;
+  left: 9px;
+  bottom: 6px;
+  border-radius: 5px;
+  padding: 3px 7px;
+  background: #fffdefec;
+  color: #395850;
+  font-size: 10px;
+  line-height: 1.35;
+}
+@media (min-width: 621px) {
+  .hr-plan-wrap,
+  .hr-race-table {
+    max-height: 77svh;
+  }
+}
+@media (max-width: 620px) {
+  .hr-plan-wrap {
+    aspect-ratio: 1.05;
+  }
+  .hr-plan-wrap .hr-flat-board {
+    width: min(calc(100cqw - 10px), calc(100cqh - 10px));
+  }
+}

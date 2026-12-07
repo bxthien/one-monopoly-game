@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { setupSocketServer } from './socketServer.js';
 import { registerBattleshipSocket } from './battleship/socketNamespace.js';
 import { GameConfigStore } from './gameConfig.js';
+import { registerHarborRaceSocket } from './harbor-race/socketNamespace.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,7 +35,7 @@ async function start() {
   const adminKey = process.env.ADMIN_KEY || 'one-admin';
   const gamesConfigPath =
     process.env.GAMES_CONFIG_PATH || path.resolve(__dirname, '../data/games-config.json');
-  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack'], gamesConfigPath);
+  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race'], gamesConfigPath);
 
   await app.register(fastifyCors, {
     origin: '*',
@@ -132,6 +133,10 @@ async function start() {
   registerBattleshipSocket(io, {
     isEnabled: () => gameConfigStore.isEnabled('battleship'),
   });
+  const { roomManager: harborRaceRooms } = registerHarborRaceSocket(io, {
+    isEnabled: () => gameConfigStore.isEnabled('harbor-race'),
+  });
+  app.server.once('close', () => harborRaceRooms.disposeAll());
 
   const PORT = Number(process.env.PORT) || 3000;
   const HOST = process.env.HOST || '0.0.0.0';
