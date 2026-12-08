@@ -8,20 +8,28 @@ import {
   Box,
   Building2,
   Check,
+  Compass,
   Crown,
+  Flame,
   Grid3X3,
   Heart,
   House,
+  Minus,
   Pause,
   Play,
+  Plus,
   RotateCcw,
   RotateCw,
+  Scan,
+  Sparkles,
   Store,
   Trash2,
   Trophy,
   Users,
   Volume2,
   VolumeX,
+  Waves,
+  Wind,
   X,
 } from 'lucide-react';
 import { LanguageToggle } from '../../components/LanguageToggle.js';
@@ -29,6 +37,7 @@ import { useI18n } from '../../i18n/I18nContext.js';
 import type { GameComponentProps } from '../../registry.js';
 import {
   BUILDINGS,
+  FEVER_STREAK,
   GRID_CELLS,
   GRID_SIZE,
   MAX_MISSES,
@@ -36,14 +45,19 @@ import {
   canDemolishPlot,
   canPlaceTier,
   canReplacePlot,
+  cellBonusSummary,
   cityRankIndex,
   countByTier,
   countPlacedBuildings,
   dependentNeighbors,
   emptyCity,
+  floorPopulationGain,
+  isGoldenFloor,
+  isWaterfrontPlot,
   land,
   loadWidth,
   missingRequirements,
+  pendulumPose,
   plotCoordLabel,
   readPort,
   saveKey,
@@ -53,7 +67,7 @@ import {
   type CityProgress,
   type Load,
 } from './campaign.js';
-import { createHarbor, tier } from './harborScene.js';
+import { createHarbor, tier, type HarborSceneHandle } from './harborScene.js';
 import { dockAudio } from './dockAudio.js';
 import { flatHarbor } from './flatHarbor.js';
 import { harborWords } from './words.js';
@@ -63,12 +77,17 @@ function newRun() {
   return {
     loads: [] as Load[],
     time: 0,
+    trolleyX: 0,
     x: 0,
+    tilt: 0,
     dropTime: -1,
     streak: 0,
     best: 0,
     perfects: 0,
     misses: 0,
+    earnedPop: 0,
+    lean: 0,
+    wind: 0,
     done: false,
   };
 }
@@ -85,6 +104,12 @@ interface ArrivalToast {
   keptBest: boolean;
 }
 
+interface FloatingBadge {
+  id: number;
+  text: string;
+  tone: 'normal' | 'perfect' | 'gold' | 'miss';
+}
+
 const TIER_ICONS = [House, Store, Building2, Crown] as const;
 
 export default function HarborStack({ onBackToHub }: GameComponentProps) {
@@ -96,13 +121,15 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
   const [selectedPlot, setSelectedPlot] = useState<number | null>(null);
   const [buildTarget, setBuildTarget] = useState<{ plot: number; tier: BuildingTier } | null>(null);
   const [screen, setScreen] = useState<Screen>('map');
-  const [mapView, setMapView] = useState<MapView>('2d');
-  const [mapRotation, setMapRotation] = useState(0);
+  const [mapView, setMapView] = useState<MapView>('3d');
   const [paused, setPaused] = useState(false);
   const [count, setCount] = useState(0);
   const [misses, setMisses] = useState(0);
   const [livePop, setLivePop] = useState(0);
+  const [liveStreak, setLiveStreak] = useState(0);
+  const [liveWind, setLiveWind] = useState(0);
   const [feedback, setFeedback] = useState<Feedback>('aim');
+  const [popups, setPopups] = useState<FloatingBadge[]>([]);
   const [offline, setOffline] = useState(false);
   const [storageError, setStorageError] = useState(false);
   const [arrival, setArrival] = useState<ArrivalToast | null>(null);
@@ -116,8 +143,17 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
   const [audio] = useState(dockAudio);
   const soundRef = useRef(sound);
   soundRef.current = sound;
+  const popupId = useRef(0);
 
   useEffect(() => () => audio.dispose(), [audio]);
+
+  function pushPopup(text: string, tone: FloatingBadge['tone']) {
+    const id = ++popupId.current;
+    setPopups((prev) => [...prev.slice(-3), { id, text, tone }]);
+    window.setTimeout(() => {
+      setPopups((prev) => prev.filter((item) => item.id !== id));
+    }, 1050);
+  }
 
   function toggleSound() {
     if (!sound) audio.wake();
@@ -130,6 +166,7 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
   }
 
   const host = useRef<HTMLDivElement>(null);
+  const sceneRef = useRef<HarborSceneHandle | null>(null);
   const run = useRef(newRun());
   const playing = screen === 'play';
   const activeTier: BuildingTier = buildTarget?.tier ?? selectedTier;
@@ -170,12 +207,15 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
     setCount(0);
     setMisses(0);
     setLivePop(0);
+    setLiveStreak(0);
+    setLiveWind(0);
+    setPopups([]);
     setFeedback('aim');
     setPaused(false);
     setScreen('play');
   }
 
-  function finishBuild(floors: number, perfects: number, bestStreak: number, completedRoof: boolean) {
+  function finishBuild(floors: number, earnedBase: number, bestStreak: number, completedRoof: boolean) {
     if (!buildTarget) return;
     const { plot, tier: builtTier } = buildTarget;
     if (floors <= 0) {
@@ -183,23 +223,25 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
       return;
     }
 
-    const earnedPop = calculateBuildPopulation(builtTier, floors, perfects, completedRoof);
+    const finalBasePop =
+      earnedBase + (completedRoof && floors >= BUILDINGS[builtTier].target ? BUILDINGS[builtTier].roofBonus : 0);
     const existing = city.grid[plot];
     const keptBest =
-      existing !== null && existing.tier === builtTier && existing.population > earnedPop;
+      existing !== null && existing.tier === builtTier && existing.population > finalBasePop;
 
     const nextCell = keptBest
       ? existing!
       : {
           tier: builtTier,
           floors,
-          population: earnedPop,
+          population: finalBasePop,
           bestStreak: Math.max(bestStreak, existing?.tier === builtTier ? existing.bestStreak : 0),
         };
 
     const nextGrid = city.grid.slice();
     nextGrid[plot] = nextCell;
     const nextTotalPop = totalPopulation(nextGrid);
+    const effectiveCellPop = cellBonusSummary(nextGrid, plot).effectivePopulation;
     const nextProgress: CityProgress = {
       grid: nextGrid,
       bestPopulation: Math.max(city.bestPopulation, nextTotalPop),
@@ -214,12 +256,19 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
     setArrival({
       plot,
       tier: builtTier,
-      population: nextCell.population,
+      population: effectiveCellPop,
       roofBonus: completedRoof && !keptBest,
       keptBest,
     });
     setBuildTarget(null);
     setScreen('map');
+  }
+
+  function capEarly() {
+    const r = run.current;
+    if (!playing || r.done || r.loads.length < 3) return;
+    r.done = true;
+    finishBuild(r.loads.length, r.earnedPop, r.best, false);
   }
 
   function demolishSelected() {
@@ -245,7 +294,6 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
   function handlePlotClick(plot: number) {
     setArrival(null);
     const cell = city.grid[plot];
-    // Quick-build if clicking an already-selected valid empty plot
     if (!cell && selectedPlot === plot && canPlaceTier(city.grid, plot, selectedTier)) {
       startBuild(plot, selectedTier);
       return;
@@ -264,8 +312,8 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
     }
   }
 
-  const actions = useRef({ finishBuild, handlePlotClick, paused });
-  actions.current = { finishBuild, handlePlotClick, paused };
+  const actions = useRef({ finishBuild, handlePlotClick, drop, pushPopup, paused });
+  actions.current = { finishBuild, handlePlotClick, drop, pushPopup, paused };
 
   useEffect(() => {
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
@@ -297,18 +345,29 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
-        !playing ||
-        e.code !== 'Space' ||
-        (e.target instanceof Element && e.target.closest('button,a,input,select,[role="menu"]'))
+        e.target instanceof Element &&
+        e.target.closest('button,a,input,select,[role="menu"]')
       ) {
         return;
       }
-      e.preventDefault();
-      if (!e.repeat) drop();
+      if (playing && e.code === 'Space') {
+        e.preventDefault();
+        if (!e.repeat) actions.current.drop();
+      } else if ((playing || mapView === '3d') && (e.key === 'q' || e.key === 'Q')) {
+        sceneRef.current?.quarterTurn(-1);
+      } else if ((playing || mapView === '3d') && (e.key === 'e' || e.key === 'E')) {
+        sceneRef.current?.quarterTurn(1);
+      } else if ((playing || mapView === '3d') && (e.key === '0' || e.key === 'r' || e.key === 'R')) {
+        sceneRef.current?.resetCamera();
+      } else if ((playing || mapView === '3d') && (e.key === '+' || e.key === '=')) {
+        sceneRef.current?.zoomBy(1.18);
+      } else if ((playing || mapView === '3d') && e.key === '-') {
+        sceneRef.current?.zoomBy(1 / 1.18);
+      }
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [playing, paused]);
+  }, [playing, mapView]);
 
   const showCanvas = playing || mapView === '3d';
 
@@ -318,7 +377,7 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
     if (!node) return;
     let canvas = document.createElement('canvas');
     node.replaceChildren(canvas);
-    let scene: ReturnType<typeof createHarbor>;
+    let scene: HarborSceneHandle;
     try {
       scene = createHarbor(canvas, {
         playing,
@@ -326,14 +385,15 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
         selectedTier: activeTier,
         selectedPlot,
         revealPlot: arrival?.plot ?? null,
-        mapRotation,
         onPlot: (n) => actions.current.handlePlotClick(n),
+        onTapPlay: () => actions.current.drop(),
       });
     } catch {
       canvas = document.createElement('canvas');
       node.replaceChildren(canvas);
       scene = flatHarbor(canvas, playing, city.grid, activeTier, selectedPlot);
     }
+    sceneRef.current = scene;
 
     let frame = 0;
     let previous = performance.now();
@@ -347,23 +407,35 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
       const below = r.loads[n - 1] ?? { x: 0, width: 3 };
       const falling = r.dropTime >= 0;
       const top = (n + 0.5) * tier;
-      const lift = 1.85;
+      const lift = 1.95;
+      let arcDrop = 0;
 
       if (!document.hidden && (!playing || !actions.current.paused) && (!playing || !r.done)) {
         r.time += dt;
-        if (playing && !falling) r.x = Math.sin(r.time * BUILDINGS[activeTier].speed) * 3.05;
+        if (playing && !falling) {
+          const swing = pendulumPose(r.time, activeTier, n, r.wind);
+          r.trolleyX = swing.trolleyX;
+          r.x = swing.x;
+          r.tilt = swing.tilt;
+          arcDrop = swing.arcDrop;
+        }
         if (playing && falling) r.dropTime += dt;
       }
 
-      const fraction = falling ? Math.min(1, r.dropTime / 0.36) : 0;
+      const fraction = falling ? Math.min(1, r.dropTime / 0.34) : 0;
+      const swayMagnitude = playing ? Math.min(0.065, r.lean * (0.011 + n * 0.0018)) : 0;
       scene.draw(
         {
+          trolleyX: r.trolleyX,
           x: r.x,
-          y: top + lift * (1 - fraction * fraction),
+          y: top + lift * (1 - fraction * fraction) + (falling ? 0 : arcDrop),
           width,
           count: n,
           time: r.time,
           released: falling,
+          tilt: r.tilt,
+          sway: swayMagnitude,
+          fever: r.streak >= FEVER_STREAK,
         },
         r.loads,
       );
@@ -373,28 +445,61 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
         const landed = land(r.x, width, below);
         if (landed) {
           const perfect = landed.perfect === true;
-          if (soundRef.current) audio.landed(perfect);
+          const golden = isGoldenFloor(n);
           r.streak = perfect ? r.streak + 1 : 0;
           r.best = Math.max(r.best, r.streak);
-          if (perfect) r.perfects += 1;
-          r.loads.push(landed);
+          if (perfect) {
+            r.perfects += 1;
+            r.lean *= 0.5;
+          } else {
+            r.lean = Math.min(3.5, r.lean + Math.abs(landed.x - below.x) * 1.15);
+          }
+
+          const gain = floorPopulationGain(activeTier, perfect, r.streak, golden);
+          r.earnedPop += gain;
+          r.loads.push({ ...landed, golden, fever: r.streak >= FEVER_STREAK });
+
+          if (soundRef.current) audio.landed(perfect, r.streak, golden);
+          scene.triggerLandingFx(landed.x, (n + 0.5) * tier, perfect, golden);
+
           const nextFloors = r.loads.length;
-          const completed = nextFloors >= BUILDINGS[activeTier].target;
+          // Shift high-altitude wind gently starting at floor 7
+          if (nextFloors >= 7) {
+            const nextWind = Number(((Math.sin(nextFloors * 1.7 + r.time) * 1.6)).toFixed(1));
+            r.wind = nextWind;
+            setLiveWind(nextWind);
+          }
+
           setCount(nextFloors);
-          setLivePop(calculateBuildPopulation(activeTier, nextFloors, r.perfects, completed));
+          setLivePop(r.earnedPop);
+          setLiveStreak(r.streak);
           setFeedback(perfect ? 'perfect' : 'placed');
-          if (completed) {
+
+          if (golden) {
+            actions.current.pushPopup(`★ +${gain} (${t.goldenCrate})`, 'gold');
+          } else if (perfect && r.streak >= FEVER_STREAK) {
+            actions.current.pushPopup(`🔥 +${gain} · ${t.fever}`, 'gold');
+          } else if (perfect) {
+            actions.current.pushPopup(`+${gain} · ${t.perfect}`, 'perfect');
+          } else {
+            actions.current.pushPopup(`+${gain}`, 'normal');
+          }
+
+          if (nextFloors >= BUILDINGS[activeTier].target) {
             r.done = true;
-            actions.current.finishBuild(nextFloors, r.perfects, r.best, true);
+            actions.current.finishBuild(nextFloors, r.earnedPop, r.best, true);
           }
         } else {
           r.streak = 0;
           r.misses += 1;
+          if (soundRef.current) audio.miss();
           setMisses(r.misses);
+          setLiveStreak(0);
           setFeedback('miss');
+          actions.current.pushPopup(t.miss, 'miss');
           if (r.misses >= MAX_MISSES) {
             r.done = true;
-            actions.current.finishBuild(r.loads.length, r.perfects, r.best, false);
+            actions.current.finishBuild(r.loads.length, r.earnedPop, r.best, false);
           }
         }
       }
@@ -404,12 +509,14 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      if (sceneRef.current === scene) sceneRef.current = null;
       scene.dispose();
       canvas.remove();
     };
-  }, [showCanvas, playing, activeTier, city.grid, selectedPlot, arrival, mapRotation, audio]);
+  }, [showCanvas, playing, activeTier, city.grid, selectedPlot, arrival, audio]);
 
   const selectedCell = selectedPlot !== null ? city.grid[selectedPlot] : null;
+  const selectedBonus = selectedPlot !== null ? cellBonusSummary(city.grid, selectedPlot) : null;
   const selectedMissing =
     selectedPlot !== null && !selectedCell
       ? missingRequirements(city.grid, selectedPlot, selectedTier)
@@ -422,6 +529,9 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
       (candidate) => candidate > selectedCell.tier && canReplacePlot(city.grid, selectedPlot, candidate),
     );
   }, [city.grid, selectedPlot, selectedCell]);
+
+  const nextIsGolden = playing && isGoldenFloor(count);
+  const inFever = playing && liveStreak >= FEVER_STREAK;
 
   return (
     <main className="harbor">
@@ -518,57 +628,127 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                   </button>
                 </>
               ) : (
-                <>
-                  {mapView === '3d' && (
-                    <div className="hs-view-group" role="group" aria-label={t.rotateLeft}>
-                      <button
-                        type="button"
-                        title={t.rotateLeft}
-                        aria-label={t.rotateLeft}
-                        onClick={() => setMapRotation((r) => (r + 3) % 4)}
-                      >
-                        <RotateCcw size={15} />
-                      </button>
-                      <button
-                        type="button"
-                        title={t.rotateRight}
-                        aria-label={t.rotateRight}
-                        onClick={() => setMapRotation((r) => (r + 1) % 4)}
-                      >
-                        <RotateCw size={15} />
-                      </button>
-                    </div>
-                  )}
-                  <div className="hs-view-group" role="group" aria-label="Map View">
-                    <button
-                      type="button"
-                      aria-pressed={mapView === '2d'}
-                      onClick={() => setMapView('2d')}
-                    >
-                      <Grid3X3 size={15} />
-                      <span>{t.map2d}</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={mapView === '3d'}
-                      onClick={() => setMapView('3d')}
-                    >
-                      <Box size={15} />
-                      <span>{t.map3d}</span>
-                    </button>
-                  </div>
-                </>
+                <div className="hs-view-group" role="group" aria-label="Map View">
+                  <button
+                    type="button"
+                    aria-pressed={mapView === '3d'}
+                    onClick={() => setMapView('3d')}
+                  >
+                    <Box size={15} />
+                    <span>{t.map3d}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={mapView === '2d'}
+                    onClick={() => setMapView('2d')}
+                  >
+                    <Grid3X3 size={15} />
+                    <span>{t.map2d}</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
 
           {showCanvas ? (
-            <div
-              className={'hs-water' + (playing ? ' hs-active' : '')}
-              ref={host}
-              onClick={playing ? drop : undefined}
-              aria-label={playing ? t.buildings[activeTier] : t.map3d}
-            />
+            <div className="hs-stage-wrap">
+              <div
+                className={'hs-water' + (playing ? ' hs-active' : '')}
+                ref={host}
+                aria-label={playing ? t.buildings[activeTier] : t.map3d}
+              />
+
+              {/* Live Gameplay Juice Overlays (Fever / Golden Crate / Wind / Floating Popups) */}
+              {playing && (
+                <>
+                  <div className="hs-status-pills">
+                    {inFever && (
+                      <span className="hs-pill-fever">
+                        <Flame size={14} /> {t.fever}
+                      </span>
+                    )}
+                    {nextIsGolden && (
+                      <span className="hs-pill-gold">
+                        <Sparkles size={14} /> {t.goldenCrate}
+                      </span>
+                    )}
+                    {count >= 7 && Math.abs(liveWind) >= 0.2 && (
+                      <span className="hs-pill-wind">
+                        <Wind size={14} /> {t.wind} {liveWind > 0 ? '→' : '←'}{' '}
+                        {Math.abs(liveWind).toFixed(1)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="hs-popup-layer" aria-hidden="true">
+                    {popups.map((item) => (
+                      <span key={item.id} className={`hs-float-badge hs-tone-${item.tone}`}>
+                        {item.text}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+
+              {/* Floating Bottom-Left 3D Orbit & Zoom Camera HUD */}
+              <div
+                className="hs-camera-hud"
+                role="group"
+                aria-label={t.orbitHint}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  data-testid="hs-zoom-out"
+                  title={t.zoomOut}
+                  aria-label={t.zoomOut}
+                  onClick={() => sceneRef.current?.zoomBy(1 / 1.2)}
+                >
+                  <Minus size={14} />
+                </button>
+                <button
+                  type="button"
+                  data-testid="hs-zoom-in"
+                  title={t.zoomIn}
+                  aria-label={t.zoomIn}
+                  onClick={() => sceneRef.current?.zoomBy(1.2)}
+                >
+                  <Plus size={14} />
+                </button>
+                <span className="hs-hud-divider" aria-hidden="true" />
+                <button
+                  type="button"
+                  data-testid="hs-orbit-left"
+                  title={t.rotateLeft}
+                  aria-label={t.rotateLeft}
+                  onClick={() => sceneRef.current?.quarterTurn(-1)}
+                >
+                  <RotateCcw size={14} />
+                </button>
+                <button
+                  type="button"
+                  data-testid="hs-orbit-right"
+                  title={t.rotateRight}
+                  aria-label={t.rotateRight}
+                  onClick={() => sceneRef.current?.quarterTurn(1)}
+                >
+                  <RotateCw size={14} />
+                </button>
+                <button
+                  type="button"
+                  data-testid="hs-reset-camera"
+                  title={t.resetView}
+                  aria-label={t.resetView}
+                  onClick={() => sceneRef.current?.resetCamera()}
+                >
+                  <Scan size={14} />
+                </button>
+                <span className="hs-hud-hint">
+                  <Compass size={13} aria-hidden="true" />
+                  <span>{t.orbitHint}</span>
+                </span>
+              </div>
+            </div>
           ) : (
             <div className="hs-grid-stage">
               <div className="hs-grid-6x6" role="grid" aria-label={t.map2d}>
@@ -576,6 +756,8 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                   const coord = plotCoordLabel(idx);
                   const isValid = validSetForSelected.has(idx);
                   const isSelected = selectedPlot === idx;
+                  const bonus = cell ? cellBonusSummary(city.grid, idx) : null;
+                  const waterfrontEmpty = !cell && isWaterfrontPlot(idx);
                   const TierIcon = cell ? TIER_ICONS[cell.tier] : TIER_ICONS[selectedTier];
                   return (
                     <button
@@ -605,12 +787,27 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                       }}
                     >
                       <span className="hs-plot-coord">{coord}</span>
+                      {bonus?.district && (
+                        <span className="hs-plot-tag hs-tag-gold" title={t.districtBonus}>
+                          ★
+                        </span>
+                      )}
+                      {bonus?.waterfront && (
+                        <span className="hs-plot-tag hs-tag-sea" title={t.waterfrontBonus}>
+                          ~
+                        </span>
+                      )}
+                      {waterfrontEmpty && (
+                        <span className="hs-plot-sea-dot" title={t.waterfrontBonus} aria-hidden="true" />
+                      )}
                       {cell ? (
                         <>
                           <span className="hs-plot-icon">
                             <TierIcon size={18} />
                           </span>
-                          <strong className="hs-plot-pop">{cell.population.toLocaleString()}</strong>
+                          <strong className="hs-plot-pop">
+                            {bonus!.effectivePopulation.toLocaleString()}
+                          </strong>
                           <small className="hs-plot-floors">
                             {cell.floors}/{BUILDINGS[cell.tier].target}
                           </small>
@@ -686,7 +883,10 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                   <span className="hs-live-pop">
                     <Users size={14} /> +{livePop.toLocaleString()}
                   </span>
-                  <span className="hs-hearts" aria-label={`${t.lives}: ${MAX_MISSES - misses}/${MAX_MISSES}`}>
+                  <span
+                    className="hs-hearts"
+                    aria-label={`${t.lives}: ${MAX_MISSES - misses}/${MAX_MISSES}`}
+                  >
                     {Array.from({ length: MAX_MISSES }, (_, i) => (
                       <Heart
                         key={i}
@@ -698,26 +898,30 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                 </div>
                 <span role="status" className={'hs-response hs-' + feedback}>
                   {paused ? t.paused : t[feedback]}
-                  {!paused &&
-                    feedback === 'perfect' &&
-                    run.current.streak > 1 &&
-                    ` ×${run.current.streak}`}
+                  {!paused && feedback === 'perfect' && liveStreak > 1 && ` ×${liveStreak}`}
                 </span>
               </div>
-              <button
-                type="button"
-                className="hs-primary"
-                onClick={paused ? () => setPaused(false) : drop}
-              >
-                {paused ? <Play /> : <ArrowDown />}
-                {paused ? t.resume : t.drop}
-              </button>
+              <div className="hs-inline-actions">
+                {count >= 3 && (
+                  <button type="button" className="hs-secondary" onClick={capEarly}>
+                    <Check size={15} />
+                    {t.capEarly}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="hs-primary"
+                  onClick={paused ? () => setPaused(false) : drop}
+                >
+                  {paused ? <Play /> : <ArrowDown />}
+                  {paused ? t.resume : t.drop}
+                </button>
+              </div>
             </div>
           )}
         </section>
 
         <aside className="hs-side">
-          {/* 4 Building Tiers Palette */}
           <section className="hs-card hs-palette">
             <div className="hs-kicker">
               <Building2 size={16} />
@@ -774,7 +978,7 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                       </span>
                       <small className="hs-tier-stats">
                         {spec.target} {t.floors.toLowerCase()} · {minPop.toLocaleString()}–
-                        {maxPop.toLocaleString()} {t.citizens.toLowerCase()} · ×{tierCounts[spec.tier]}
+                        {maxPop.toLocaleString()}+ {t.citizens.toLowerCase()} · ×{tierCounts[spec.tier]}
                       </small>
                     </span>
                   </button>
@@ -783,7 +987,6 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
             </div>
           </section>
 
-          {/* Selected Plot Action Inspector */}
           <section className="hs-card hs-inspector">
             {selectedPlot === null ? (
               <>
@@ -810,9 +1013,23 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                   {t.plot} {plotCoordLabel(selectedPlot)}
                 </div>
                 <h2>{t.buildings[selectedCell.tier]}</h2>
+                {(selectedBonus?.waterfront || selectedBonus?.district) && (
+                  <div className="hs-bonus-chips">
+                    {selectedBonus.waterfront && (
+                      <span className="hs-bonus-sea">
+                        <Waves size={13} /> {t.waterfrontBonus}
+                      </span>
+                    )}
+                    {selectedBonus.district && (
+                      <span className="hs-bonus-gold">
+                        <Crown size={13} /> {t.districtBonus}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="hs-detail">
                   <span>{t.citizens}</span>
-                  <b>{selectedCell.population.toLocaleString()}</b>
+                  <b>{selectedBonus!.effectivePopulation.toLocaleString()}</b>
                 </div>
                 <div className="hs-detail">
                   <span>{t.floors}</span>
@@ -875,6 +1092,13 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
                   {t.plot} {plotCoordLabel(selectedPlot)} · {t.emptyPlot}
                 </div>
                 <h2>{t.buildings[selectedTier]}</h2>
+                {(selectedTier === 0 || selectedTier === 2) && isWaterfrontPlot(selectedPlot) && (
+                  <div className="hs-bonus-chips">
+                    <span className="hs-bonus-sea">
+                      <Waves size={13} /> {t.waterfrontBonus}
+                    </span>
+                  </div>
+                )}
                 {selectedMissing.length === 0 ? (
                   <>
                     <div className="hs-detail">

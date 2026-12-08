@@ -6,7 +6,7 @@ import {
   type CityCell,
   type Load,
 } from './campaign.js';
-import { tier, type Pose } from './harborScene.js';
+import { tier, type HarborSceneHandle, type Pose } from './harborScene.js';
 
 // Lightweight 2D canvas fallback when WebGL is unavailable.
 export function flatHarbor(
@@ -15,7 +15,7 @@ export function flatHarbor(
   grid: readonly CityCell[],
   selectedTier: BuildingTier,
   selectedPlot: number | null,
-) {
+): HarborSceneHandle {
   const ctx = canvas.getContext('2d');
   function draw(pose: Pose, loads: Load[]) {
     if (!ctx) return;
@@ -82,5 +82,12 @@ export function flatHarbor(
     loads.forEach((load, i) => cargo(load.x, (i + 0.5) * tier, load.width, i));
     cargo(pose.x, pose.y, pose.width, pose.count);
   }
-  return { draw, dispose() {} };
+  return {
+    draw,
+    quarterTurn() {},
+    zoomBy() {},
+    resetCamera() {},
+    triggerLandingFx() {},
+    dispose() {},
+  };
 }

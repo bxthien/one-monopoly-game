@@ -2,18 +2,24 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   BUILDINGS,
+  FEVER_STREAK,
   GRID_CELLS,
   GRID_SIZE,
   calculateBuildPopulation,
   canDemolishPlot,
   canPlaceTier,
   canReplacePlot,
+  cellBonusSummary,
   cityRankIndex,
   dependentNeighbors,
   emptyCity,
+  floorPopulationGain,
+  isGoldenFloor,
+  isWaterfrontPlot,
   land,
   missingRequirements,
   neighborsOf,
+  pendulumPose,
   plotCoordLabel,
   totalPopulation,
   validPlotsForTier,
@@ -128,10 +134,49 @@ describe('Harbor Stack 6x6 city builder rules', () => {
     );
 
     const { grid } = emptyCity();
-    grid[0] = { tier: 0, floors: 8, population: blue, bestStreak: 4 };
-    grid[1] = { tier: 3, floors: 18, population: gold, bestStreak: 4 };
+    // Place on interior plots (C3=14, D3=15) so waterfront bonus doesn't alter base comparison
+    grid[14] = { tier: 0, floors: 8, population: blue, bestStreak: 4 };
+    grid[15] = { tier: 3, floors: 18, population: gold, bestStreak: 4 };
     assert.equal(totalPopulation(grid), blue + gold);
-    assert.ok(cityRankIndex(0) < cityRankIndex(25000));
+    assert.ok(cityRankIndex(0) < cityRankIndex(30000));
+  });
+
+  it('applies Waterfront (+15%), Grand District (+25%), Fever x2, Golden crates, and pendulum kinematics', () => {
+    const { grid } = emptyCity();
+    // A1 (0) is waterfront; C3 (14) is interior
+    assert.equal(isWaterfrontPlot(0), true);
+    assert.equal(isWaterfrontPlot(14), false);
+
+    grid[0] = { tier: 0, floors: 8, population: 200, bestStreak: 0 };
+    const edgeBonus = cellBonusSummary(grid, 0);
+    assert.equal(edgeBonus.waterfront, true);
+    assert.equal(edgeBonus.effectivePopulation, 230); // +15%
+
+    // Surround Gold Tower at C3 (14) on all 4 sides: C2(8)=Blue, D3(15)=Red, C4(20)=Green, B3(13)=Blue
+    const district = emptyCity().grid;
+    district[8] = cell(0);
+    district[13] = cell(0);
+    district[15] = cell(1);
+    district[20] = cell(2);
+    district[14] = { tier: 3, floors: 18, population: 2000, bestStreak: 5 };
+    const goldBonus = cellBonusSummary(district, 14);
+    assert.equal(goldBonus.district, true);
+    assert.equal(goldBonus.effectivePopulation, 2500); // +25%
+
+    // Golden 5th floor & Fever x2
+    assert.equal(isGoldenFloor(4), true);
+    assert.equal(isGoldenFloor(3), false);
+    const normalGain = floorPopulationGain(0, false, 0, false);
+    const feverGain = floorPopulationGain(0, true, FEVER_STREAK, false);
+    const goldFeverGain = floorPopulationGain(0, true, FEVER_STREAK, true);
+    assert.ok(feverGain > normalGain * 2);
+    assert.equal(goldFeverGain, feverGain * 2);
+
+    // Pendulum swing moves symmetrically and responds to high-altitude wind
+    const left = pendulumPose(0.5, 0, 2, 0);
+    const windShifted = pendulumPose(0.5, 0, 10, 1.5);
+    assert.notEqual(left.x, 0);
+    assert.ok(windShifted.x > left.x);
   });
 
   it('evaluates container landing overlap and perfect snap cleanly', () => {

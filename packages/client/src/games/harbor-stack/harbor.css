@@ -183,10 +183,17 @@
   color: #163d49;
 }
 
+.hs-board {
+  --hs-stage-height: 600px;
+}
+.hs-stage-wrap {
+  position: relative;
+}
 .hs-water {
-  height: clamp(360px, 60vh, 560px);
+  height: var(--hs-stage-height);
   background: #acdcd7;
   position: relative;
+  touch-action: none;
 }
 .hs-water canvas {
   width: 100%;
@@ -195,23 +202,197 @@
 }
 .hs-active {
   cursor: crosshair;
-  touch-action: manipulation;
+  touch-action: none;
+}
+
+/* Floating Bottom-Left 3D Camera HUD (consistent with Monopoly & Battleship) */
+.hs-camera-hud {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: rgba(16, 46, 58, 0.88);
+  border: 1px solid rgba(255, 250, 240, 0.24);
+  box-shadow: 0 6px 18px rgba(10, 28, 34, 0.28);
+  backdrop-filter: blur(8px);
+  color: #fffaf0;
+  max-width: calc(100% - 24px);
+}
+.hs-camera-hud button {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 5px;
+  border-radius: 6px;
+  color: #fffaf0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.hs-camera-hud button:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+.hs-hud-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.22);
+  margin: 0 3px;
+}
+.hs-hud-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 6px 0 4px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: #d6eef0;
+  white-space: nowrap;
+}
+
+/* Live Gameplay Status Pills & Floating Popups */
+.hs-status-pills {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  pointer-events: none;
+}
+.hs-pill-fever,
+.hs-pill-gold,
+.hs-pill-wind {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(10, 28, 34, 0.24);
+}
+.hs-pill-fever {
+  background: #be165e;
+  color: #fff;
+}
+.hs-pill-gold {
+  background: #f2ba32;
+  color: #2f1f00;
+}
+.hs-pill-wind {
+  background: rgba(16, 46, 58, 0.86);
+  color: #e0f7fa;
+}
+.hs-popup-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  z-index: 11;
+}
+.hs-float-badge {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-weight: 850;
+  font-size: 0.92rem;
+  box-shadow: 0 6px 16px rgba(10, 28, 34, 0.28);
+  animation: hsFloatUp 1s ease-out forwards;
+}
+.hs-tone-normal {
+  background: rgba(255, 252, 244, 0.94);
+  color: #163d49;
+}
+.hs-tone-perfect {
+  background: #0e8a64;
+  color: #ffffff;
+}
+.hs-tone-gold {
+  background: linear-gradient(135deg, #f5c33b, #be165e);
+  color: #ffffff;
+}
+.hs-tone-miss {
+  background: #c82333;
+  color: #ffffff;
+}
+@keyframes hsFloatUp {
+  0% { opacity: 0; transform: translateY(12px) scale(0.9); }
+  20% { opacity: 1; transform: translateY(0) scale(1.04); }
+  100% { opacity: 0; transform: translateY(-38px) scale(0.96); }
+}
+
+.hs-plot-tag {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 0.68rem;
+  font-weight: 900;
+}
+.hs-tag-gold {
+  color: #c9820a;
+}
+.hs-tag-sea {
+  color: #0e8099;
+}
+.hs-plot-sea-dot {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4eaec2;
+  opacity: 0.6;
+}
+.hs-bonus-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.hs-bonus-sea,
+.hs-bonus-gold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+.hs-bonus-sea {
+  background: #d8f1f7;
+  color: #0e6073;
+}
+.hs-bonus-gold {
+  background: #fef0c3;
+  color: #8c5a00;
 }
 
 /* 6x6 Interactive Tactical Port Grid */
 .hs-grid-stage {
+  min-height: var(--hs-stage-height);
   padding: 16px;
   background: radial-gradient(circle at 30% 20%, #d4eee9 0%, #a5d5d4 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  justify-content: center;
+  gap: 10px;
 }
 .hs-grid-6x6 {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 7px;
-  width: min(100%, 520px);
+  width: min(100%, 496px);
   padding: 12px;
   border-radius: 14px;
   background: #e5d8ba;
@@ -586,8 +767,11 @@
   .hs-heading {
     padding: 12px 0;
   }
+  .hs-board {
+    --hs-stage-height: min(92vw, 440px);
+  }
   .hs-water {
-    height: clamp(280px, 44dvh, 400px);
+    height: var(--hs-stage-height);
   }
   .hs-grid-stage {
     padding: 10px;
@@ -599,7 +783,8 @@
   .hs-plot-pop {
     font-size: 0.7rem;
   }
-  .hs-reset-btn span {
+  .hs-reset-btn span,
+  .hs-hud-hint {
     display: none;
   }
 }
