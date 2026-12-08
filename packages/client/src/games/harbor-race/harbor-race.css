@@ -1300,6 +1300,15 @@
     font-size: 10px;
   }
 }
+.hr-moves button.hr-move-capture {
+  border-color: #d62851;
+  background: linear-gradient(135deg, #fff0f4 0%, #ffe2ea 100%);
+  color: #8f0f32;
+}
+.hr-moves button.hr-move-capture small {
+  color: #be165e;
+  font-weight: 850;
+}
 @media (prefers-reduced-motion: reduce) {
   .hr-dice.is-rolling .hr-die,
   .hr-turn-toast {

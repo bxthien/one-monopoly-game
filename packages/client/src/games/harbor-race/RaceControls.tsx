@@ -76,6 +76,21 @@ export function RaceOptionsEditor({
       </div>
       <div className="hr-form-row">
         <label>
+          {t('launchRule')}
+          <select
+            disabled={disabled}
+            aria-label={t('launchRule')}
+            data-testid="hr-opt-launch"
+            value={options.launchRule ?? 'one-six'}
+            onChange={(e) =>
+              onChange({ ...options, launchRule: e.target.value as RaceOptions['launchRule'] })
+            }
+          >
+            <option value="one-six">{t('oneOrSix')}</option>
+            <option value="six">{t('sixOnly')}</option>
+          </select>
+        </label>
+        <label>
           {t('dice')}
           <select
             disabled={disabled}
@@ -87,6 +102,36 @@ export function RaceOptionsEditor({
             <option value="2">{t('twoDice')}</option>
           </select>
         </label>
+      </div>
+      <div className="hr-form-row">
+        <label>
+          {t('boardEvents')}
+          <select
+            disabled={disabled}
+            aria-label={t('boardEvents')}
+            data-testid="hr-opt-events"
+            value={options.boardEvents ? 'on' : 'off'}
+            onChange={(e) => onChange({ ...options, boardEvents: e.target.value === 'on' })}
+          >
+            <option value="off">{t('eventsOff')}</option>
+            <option value="on">{t('eventsOn')}</option>
+          </select>
+        </label>
+        <label>
+          {t('knockoutBonus')}
+          <select
+            disabled={disabled}
+            aria-label={t('knockoutBonus')}
+            data-testid="hr-opt-knockout"
+            value={options.knockoutBonus !== false ? 'on' : 'off'}
+            onChange={(e) => onChange({ ...options, knockoutBonus: e.target.value === 'on' })}
+          >
+            <option value="on">{t('bonusOn')}</option>
+            <option value="off">{t('bonusOff')}</option>
+          </select>
+        </label>
+      </div>
+      <div className="hr-form-row">
         <label>
           {t('docking')}
           <select

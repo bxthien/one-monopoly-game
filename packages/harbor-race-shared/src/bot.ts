@@ -1,18 +1,11 @@
 import { FINISH, TRACK, TRACK_KINDS, trackIndex } from './board.js';
-import { legalMoves, moveRace } from './engine.js';
+import { isShipSettled, legalMoves, moveRace } from './engine.js';
 import type { RaceMove, RacePlayer, RaceShip, RaceState } from './types.js';
 
-// Estimate the chance of a direct attack from the other captains before the next turn.
-// Count each rival's possible sums once, even if two of its ships threaten the same tile.
 function danger(state: RaceState, captain: RacePlayer, ship: RaceShip) {
   const index = trackIndex(captain.team, ship.progress);
-  if (
-    index === null ||
-    ship.shield ||
-    ['gate', 'safe'].includes(TRACK_KINDS[index]) ||
-    captain.ships.some((other) => other.id !== ship.id && other.progress === ship.progress)
-  )
-    return 0;
+  if (index === null) return 0;
+  if (state.options.boardEvents && TRACK_KINDS[index] === 'safe') return 0;
   let safeChance = 1;
   for (const rival of state.players) {
     if (rival.id === captain.id) continue;
@@ -42,25 +35,20 @@ export function chooseBotMove(state: RaceState): RaceMove | null {
     const owner = future.players[state.activeIndex];
     const ship = owner.ships.find((s) => s.id === move.shipId)!;
     const oldShip = captain.ships[ship.slot];
-    let score = (move.to - Math.max(0, move.from)) * 1.6 + move.to * 0.23;
-    if (move.kind === 'launch') score += 17;
-    if (move.from < TRACK.length && move.to >= TRACK.length) score += 25;
-    if (move.to === FINISH) score += 90;
+    let score = (move.to - Math.max(0, move.from)) * 1.6 + move.to * 0.25;
+    if (move.kind === 'launch') score += 18;
+    if (move.from < TRACK.length && move.to >= TRACK.length) score += 28;
+    if (isShipSettled(owner.ships, ship)) score += 95;
+    if (move.to === FINISH) score += 110;
     if (future.winnerId) score += 1000;
     for (const event of future.events) {
       if (event.type === 'capture') {
         const victim = state.players.flatMap((p) => p.ships).find((s) => s.id === event.targetShipId)!;
-        score += 30 + victim.progress * 0.6;
-      } else if (event.type === 'shield') score += 10;
-      else if (event.type === 'shield-break') score += 5;
+        score += 40 + Math.max(0, victim.progress) * 0.65;
+      }
     }
     score += danger(state, captain, oldShip) * (24 + Math.max(0, oldShip.progress));
-    score -= danger(future, owner, ship) * (24 + ship.progress);
-    if (
-      trackIndex(owner.team, move.to) !== null &&
-      owner.ships.some((other) => other.id !== ship.id && other.progress === ship.progress)
-    )
-      score += 6;
+    score -= danger(future, owner, ship) * (24 + Math.max(0, ship.progress));
     if (score > best) {
       best = score;
       choice = move;

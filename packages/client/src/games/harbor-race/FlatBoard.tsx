@@ -150,12 +150,12 @@ export function FlatBoard({ state, selectedShipId, selectableShipIds, onSelectSh
             </g>
           );
         })}
-        {TEAMS.flatMap(team => PIERS[team].map(cell => {
+        {TEAMS.flatMap(team => PIERS[team].map((cell, i) => {
           const { x, y } = center(cell);
           return (
             <g key={`${team}/${x}/${y}`} style={teamInk(team)}>
               <rect className="hr-flat-board__marker hr-flat-board__marker--team" x={x - 0.43} y={y - 0.43} width=".86" height=".86" rx=".14" />
-              <circle className="hr-flat-board__berth-stud" cx={x} cy={y} r=".08" />
+              <text x={x} y={y + 0.13} textAnchor="middle" fill="#fffaf0" fontSize=".36" fontWeight="800">{i + 1}</text>
             </g>
           );
         }))}
@@ -163,7 +163,7 @@ export function FlatBoard({ state, selectedShipId, selectableShipIds, onSelectSh
           const { x, y } = center(DOCKS[team]);
           return <g key={team} transform={`translate(${x} ${y})`} style={teamInk(team)}>
             <circle className="hr-flat-board__finish" cx="0" cy="0" r=".41" />
-            <path d="M0-.26 .064-.064.26 0 .064.064 0 .26-.064.064-.26 0-.064-.064Z" fill="#ffefd2" />
+            <text y=".14" textAnchor="middle" fill="#fff8d6" fontSize=".4" fontWeight="900">6</text>
           </g>;
         })}
         <g transform={`translate(${beacon.x} ${beacon.y})`}>

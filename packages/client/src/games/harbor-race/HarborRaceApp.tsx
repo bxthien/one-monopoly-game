@@ -28,9 +28,11 @@ import {
 import {
   CAPTURE_STYLES,
   DEFAULT_OPTIONS,
-  FINISH,
+  TRACK,
   chooseBotMove,
   createRace,
+  isLaunchRoll,
+  isShipSettled,
   legalMoves,
   moveRace,
   rollRace,
@@ -38,6 +40,7 @@ import {
   type RaceOptions,
   type RaceState,
 } from '@one-games/harbor-race-shared';
+import { createRaceAudio } from './raceAudio.js';
 import { useI18n } from '../../i18n/I18nContext.js';
 import { LanguageToggle } from '../../components/LanguageToggle.js';
 import { RaceBoard } from './RaceBoard.js';
@@ -109,7 +112,8 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
     readStored(styleKey, 'random'),
   );
   const [view, setView] = useState<'2d' | '3d'>(() => readStored('one-harbor-race-view-v1', '3d'));
-  const [sound, setSound] = useState(() => readStored('one-harbor-race-sound-v1', false));
+  const [sound, setSound] = useState(() => readStored('one-harbor-race-sound-v2', true));
+  const [audio] = useState(createRaceAudio);
   const [fast, setFast] = useState(() => readStored('one-harbor-race-fast-v1', false));
   const [busy, setBusy] = useState(false),
     lock = useRef(false);
@@ -179,8 +183,32 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
       window.clearTimeout(rollTimeout.current);
       if (!restored) {
         setRolling(true);
-        rollTimeout.current = window.setTimeout(() => setRolling(false), fast ? 130 : 480);
+        audio.diceRoll();
+        const roller = state.players.find((p) => p.id === roll.playerId);
+        const rollerName = roller?.id === me ? word(localeRef.current, 'you') : (roller?.name ?? '');
+        const totalVal = roll.dice.length > 1
+          ? `${roll.dice.join(' + ')} = ${roll.dice.reduce((a, b) => a + b, 0)}`
+          : String(roll.dice[0]);
+        const isBonus = isLaunchRoll(roll.dice, state.options);
+        const rollBanner = word(
+          localeRef.current,
+          isBonus ? 'rolledBonusToast' : 'rolledToast',
+          { name: rollerName, value: totalVal },
+        );
+        rollTimeout.current = window.setTimeout(() => {
+          setRolling(false);
+          audio.diceReveal(isBonus);
+        }, fast ? 140 : 460);
+        flash(roundKey + '-roll-' + state.revision, rollBanner);
       }
+    }
+    if (!restored) {
+      const eventTypes = new Set(state.events.map((e) => e.type));
+      if (eventTypes.has('win')) audio.victory();
+      else if (eventTypes.has('capture')) audio.capture();
+      else if (eventTypes.has('dock')) audio.dock();
+      else if (eventTypes.has('launch')) audio.launch();
+      else if (eventTypes.has('move')) audio.step(0);
     }
     if (state.phase === 'finished') {
       setNotice(null);
@@ -193,11 +221,17 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
       player.id === me
         ? word(localeRef.current, 'yourTurn')
         : word(localeRef.current, 'otherTurn', { name: player.name });
-    if (cue || restored || prev.turn !== state.turn) {
-      const message = cue ? word(localeRef.current, cue) : turnText;
-      flash(roundKey + '-' + state.revision, message);
+    if (cue) {
+      flash(roundKey + '-' + state.revision, word(localeRef.current, cue));
+    } else if (!roll && (restored || prev.turn !== state.turn)) {
+      flash(roundKey + '-' + state.revision, turnText);
     }
-  }, [state, roundKey, me, fast, flash, revealVictory]);
+  }, [state, roundKey, me, fast, flash, revealVictory, audio]);
+  useEffect(() => () => audio.dispose(), [audio]);
+  useEffect(() => {
+    audio.setMuted(!sound);
+    saveStored('one-harbor-race-sound-v2', sound);
+  }, [sound, audio]);
   useEffect(
     () => () => {
       window.clearTimeout(noticeTimer.current);
@@ -216,9 +250,6 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
     const id = window.setTimeout(() => setInvite(null), 4500);
     return () => clearTimeout(id);
   }, [invite]);
-  useEffect(() => {
-    saveStored('one-harbor-race-sound-v1', sound);
-  }, [sound]);
   useEffect(() => {
     saveStored('one-harbor-race-fast-v1', fast);
   }, [fast]);
@@ -838,6 +869,7 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
                         <button
                           data-testid={'hr-move-' + m.shipId}
                           key={m.id}
+                          className={m.willCapture ? 'hr-move-capture' : undefined}
                           disabled={!turnReady}
                           onFocus={() => setHighlightShip(m.shipId)}
                           onBlur={() => setHighlightShip(null)}
@@ -849,7 +881,13 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
                           <span>
                             {t('ship')} {(ship?.slot ?? 0) + 1}
                           </span>
-                          <small>{t(m.kind === 'launch' ? 'launch' : 'move')}</small>
+                          <small>
+                            {m.willCapture
+                              ? t('captureTag')
+                              : m.to >= TRACK.length
+                                ? t('pierTag', { slot: m.to - TRACK.length + 1 })
+                                : t(m.kind === 'launch' ? 'launch' : 'move')}
+                          </small>
                           <ChevronRight size={13} />
                         </button>
                       );
@@ -874,7 +912,7 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
                 </div>
                 {state.players.map((p) => {
                   const total = p.ships.length,
-                    done = p.ships.filter((s) => s.progress === FINISH).length;
+                    done = p.ships.filter((s) => isShipSettled(p.ships, s)).length;
                   return (
                     <div
                       className={'hr-fleet-row' + (active?.id === p.id ? ' current' : '')}
@@ -895,7 +933,7 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
                           <i
                             key={s.id}
                             style={{
-                              background: s.progress === FINISH ? teamColors[p.team] : undefined,
+                              background: isShipSettled(p.ships, s) ? teamColors[p.team] : undefined,
                             }}
                           />
                         ))}

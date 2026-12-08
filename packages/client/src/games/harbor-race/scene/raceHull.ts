@@ -26,7 +26,11 @@ function joinedHull(scene: T.Group, slot: number) {
     const color = new Float32Array(count * 3);
     const livery = new Uint8Array(count);
     for (let i = 0; i < count; i++) material.color.toArray(color, i * 3);
-    if (material.name.toUpperCase().endsWith(primaries[slot])) livery.fill(241);
+    // Apply bold team livery across hull & non-white colored surfaces so every captain's fleet is unmistakable.
+    const lum = material.color.r * 0.299 + material.color.g * 0.587 + material.color.b * 0.114;
+    const isPrimary = material.name.toUpperCase().endsWith(primaries[slot]);
+    const isNeutralWhiteOrDark = lum > 0.82 || lum < 0.14;
+    livery.fill(isPrimary ? 255 : isNeutralWhiteOrDark ? 35 : 195);
     geometry.setAttribute('color', new T.BufferAttribute(color, 3));
     geometry.setAttribute('livery', new T.BufferAttribute(livery, 1, true));
     geometry.translate(

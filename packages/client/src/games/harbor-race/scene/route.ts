@@ -165,15 +165,15 @@ function paper() {
     PIERS[team].forEach(({ row, col }, i) => {
       const x = col - 7,
         z = row - 7;
-      circle(x, z, 0.26, undefined, '#ffffff60', 0.02);
-      lettering(String(i + 1), x, z + 0.005, 0.29, CREAM);
+      circle(x, z, 0.28, undefined, '#ffffff88', 0.025);
+      lettering(String(i + 1), x, z + 0.005, 0.31, CREAM);
     });
     HARBORS[team].forEach(({ row, col }, i) => {
       const x = col - 7,
         z = row - 7;
       circle(x, z, 0.408, undefined, '#fff5d0', 0.05);
       circle(x, z, 0.333, undefined, '#ffeccb86', 0.02);
-      lettering(String.fromCharCode(65 + i), x, z, 0.245, '#fff8e5');
+      lettering(String(i + 1), x, z, 0.26, '#fff8e5');
     });
   }
   const texture = new THREE.CanvasTexture(canvas);

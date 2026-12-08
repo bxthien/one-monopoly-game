@@ -13,8 +13,20 @@ export interface RaceOptions {
   mode: 'classic' | 'quick';
   diceCount: 1 | 2;
   finish: 'exact' | 'bounce';
+  launchRule: 'one-six' | 'six';
+  boardEvents: boolean;
+  knockoutBonus: boolean;
 }
-export const DEFAULT_OPTIONS: RaceOptions = { mode: 'classic', diceCount: 1, finish: 'exact' };
+
+export const DEFAULT_OPTIONS: RaceOptions = {
+  mode: 'classic',
+  diceCount: 1,
+  finish: 'exact',
+  launchRule: 'one-six',
+  boardEvents: false,
+  knockoutBonus: true,
+};
+
 export interface RacePlayerInput {
   id: string;
   name: string;
@@ -48,6 +60,8 @@ export interface RaceMove {
   landing: number;
   to: number;
   path: Cell[];
+  willCapture?: boolean;
+  targetShipId?: string;
 }
 export type RaceEvent =
   | { type: 'roll'; playerId: string; dice: number[] }
