@@ -11,6 +11,7 @@ COPY tsconfig.base.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/battleship-shared/package.json ./packages/battleship-shared/
 COPY packages/harbor-race-shared/package.json ./packages/harbor-race-shared/
+COPY packages/poker-shared/package.json ./packages/poker-shared/
 COPY packages/server/package.json ./packages/server/
 COPY packages/client/package.json ./packages/client/
 
@@ -21,6 +22,7 @@ RUN npm install
 COPY packages/shared/ ./packages/shared/
 COPY packages/battleship-shared/ ./packages/battleship-shared/
 COPY packages/harbor-race-shared/ ./packages/harbor-race-shared/
+COPY packages/poker-shared/ ./packages/poker-shared/
 COPY packages/server/ ./packages/server/
 COPY packages/client/ ./packages/client/
 
@@ -42,6 +44,7 @@ COPY package.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/battleship-shared/package.json ./packages/battleship-shared/
 COPY packages/harbor-race-shared/package.json ./packages/harbor-race-shared/
+COPY packages/poker-shared/package.json ./packages/poker-shared/
 COPY packages/server/package.json ./packages/server/
 COPY packages/client/package.json ./packages/client/
 
@@ -52,6 +55,7 @@ RUN npm install --omit=dev
 COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
 COPY --from=builder /app/packages/battleship-shared/dist ./packages/battleship-shared/dist
 COPY --from=builder /app/packages/harbor-race-shared/dist ./packages/harbor-race-shared/dist
+COPY --from=builder /app/packages/poker-shared/dist ./packages/poker-shared/dist
 COPY --from=builder /app/packages/server/dist ./packages/server/dist
 COPY --from=builder /app/packages/client/dist ./packages/client/dist
 

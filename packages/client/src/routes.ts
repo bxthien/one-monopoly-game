@@ -5,6 +5,7 @@ export type AppRoute =
   | { kind: 'game'; gameId: string };
 
 export const GAME_ROUTE_PATHS: Record<string, string> = {
+  poker: '/poker',
   monopoly: '/monopoly',
   'fleet-merge': '/fleet-merge',
   battleship: '/battleship',
