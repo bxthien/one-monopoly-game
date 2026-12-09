@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { simplifyTraffic } from './trafficGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ModelKit, disposeTree } from '../harbor-race/scene/modelKit.js';
 import { OCEAN_SWELL_GLSL } from '../battleship/components/ocean/swell.js';
@@ -57,7 +58,31 @@ function water() {
   });
   const mesh = new T.Mesh(new T.PlaneGeometry(460, 460, 110, 110).rotateX(-Math.PI / 2), material);
   mesh.name = 'Tidal basin';
-  return { mesh, uniforms };
+  function simplify() {
+    mesh.geometry.dispose();
+    mesh.geometry = new T.PlaneGeometry(460, 460, 12, 12).rotateX(-Math.PI / 2);
+    material.dispose();
+    mesh.material = new T.ShaderMaterial({
+      uniforms,
+      vertexShader: `varying vec2 chart;varying float horizon;void main(){chart=position.xz;horizon=clamp((distance(position,cameraPosition)-38.)/95.,0.,1.);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `uniform vec3 deep,shallows,sky,foam,pilot;uniform float clock,strength;varying vec2 chart;varying float horizon;
+        void main(){vec2 p=chart;float t=clock*.68;
+          float waves=sin(dot(p,vec2(1.7,3.9))+1.15*sin(.9*p.x+.53*p.y)-t);
+          float crossWave=sin(dot(p,vec2(-.7,2.3))+.56*cos(p.x*.7)-t*.64);
+          float coast=max(0.,p.x-(${QUAY_FACE_X}));float shallow=clamp(1.-coast*.044-max(0.,abs(p.y)-${QUAY_END}.)*.06,0.,1.);
+          vec3 color=mix(deep,shallows,.14+.70*shallow)*(.98+.11*waves+.04*crossWave);
+          float curl=clamp((waves+.43*crossWave-1.13)*.69,0.,.23)*min(strength,1.4);
+          float edge=step(0.,p.x-(${QUAY_FACE_X}))*step(abs(p.y),${QUAY_END}.)*max(0.,1.-coast*1.6);
+          vec2 wakeDelta=p-pilot.xy;float c=cos(pilot.z),s=sin(pilot.z);float trail=-dot(wakeDelta,vec2(c,-s));
+          float wake=max(0.,1.-abs(abs(dot(wakeDelta,vec2(s,c)))-(.48+trail*.20))*2.3)*clamp(1.-trail*.16,0.,1.)*step(.3,trail);
+          color=mix(color,foam,curl+edge*(.23+.22*crossWave)+.30*wake);gl_FragColor=vec4(mix(color,sky,.12+.58*horizon),1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    mesh.renderOrder = 1;
+  }
+  return { mesh, uniforms, simplify };
 }
 
 // Equirectangular radiance supplies daylight reflections for the hull, wet paint and polished coil steel.
@@ -287,7 +312,9 @@ export function createHarborEnvironment(scene: T.Scene, invalidate: () => void) 
   scene.fog = new T.FogExp2('#bad2d4', 0.0055);
   group.add(sea.mesh, dock, wind.root, splash.group);
   scene.add(group);
-  let disposed = false;
+  let disposed = false,
+    compactTraffic = false;
+  const traffic: T.Mesh[] = [];
   const loader = new GLTFLoader();
   function vehicle(path: string, length: number) {
     const shell = new T.Group();
@@ -312,6 +339,8 @@ export function createHarborEnvironment(scene: T.Scene, invalidate: () => void) 
           paint.add(geo, '#' + node.material.color.getHexString());
         });
         const batch = paint.mesh('Port traffic');
+        traffic.push(batch);
+        if (compactTraffic) simplifyTraffic(batch);
         disposeTree(model);
         model.add(batch);
         const bounds = new T.Box3().setFromObject(model),
@@ -368,6 +397,12 @@ export function createHarborEnvironment(scene: T.Scene, invalidate: () => void) 
   }
   return {
     update,
+    scenery: [dock],
+    simplify() {
+      sea.simplify();
+      compactTraffic = true;
+      traffic.forEach(simplifyTraffic);
+    },
     splash: splash.trigger,
     dispose() {
       disposed = true;

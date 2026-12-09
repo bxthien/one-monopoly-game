@@ -165,7 +165,7 @@ export function lettering(text: string, subtitle = '', color = '#f9f7ec'): Sign 
 
 export class PaintedParts {
   private pieces: T.BufferGeometry[] = [];
-  constructor(readonly finish: YardFinish) {}
+  constructor(readonly finish: YardFinish, private readonly lowDetail = false) {}
   add(
     geometry: T.BufferGeometry,
     shade: string,
@@ -206,7 +206,9 @@ export class PaintedParts {
     this.pieces.push(g);
   }
   box(at: Point, size: Point, color: string, surface: Surface = 'enamel', radius = 0) {
-    const g = radius
+    // At board scale these bevels belong to thin roof ribs, window frames and twist locks.
+    const bevel = radius > 0 && (!this.lowDetail || (radius > 0.03 && Math.min(...size) >= 0.16));
+    const g = bevel
       ? new RoundedBoxGeometry(...size, 1, Math.min(radius, Math.min(...size) * 0.46))
       : new T.BoxGeometry(...size);
     this.add(g, color, surface, at);
@@ -231,7 +233,8 @@ export class PaintedParts {
     color: string,
     surface: Surface = 'steel',
   ) {
-    const g = new T.TorusGeometry(r, tube, 6, 28);
+    const smallLink = this.lowDetail && r <= 0.09;
+    const g = new T.TorusGeometry(r, tube, smallLink ? 3 : 6, smallLink ? 10 : 28);
     if (axis === 'x') g.rotateY(Math.PI / 2);
     if (axis === 'y') g.rotateX(-Math.PI / 2);
     this.add(g, color, surface, at);

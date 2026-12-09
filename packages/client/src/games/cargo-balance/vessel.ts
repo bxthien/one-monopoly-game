@@ -578,12 +578,12 @@ function hullFoam(root: T.Group, stations: Station[]) {
   };
 }
 
-export function createBalanceVessel(id: VesselId) {
+export function createBalanceVessel(id: VesselId, lowDetail = false) {
   const v = VESSELS[id],
     livery = paint[id],
     group = new T.Group(),
     finish = yardFinish(),
-    p = new PaintedParts(finish);
+    p = new PaintedParts(finish, lowDetail);
   group.name = livery.name;
   const stations = shellStations(v);
   hull(p, v, livery, stations);
@@ -593,7 +593,7 @@ export function createBalanceVessel(id: VesselId) {
   const mast = aftHouse(p, v, livery, id),
     body = p.mesh(livery.name + ' hull and accommodation');
   group.add(body);
-  const apparatus = new PaintedParts(finish);
+  const apparatus = new PaintedParts(finish, lowDetail);
   apparatus.box([0, 0.024, 0], [1.3, 0.1, 0.12], '#f3f1d8', 'enamel', 0.024);
   for (const sign of [-1, 1])
     apparatus.box([sign * 0.61, 0.024, 0], [0.065, 0.105, 0.126], '#788c8e', 'steel', 0.012);

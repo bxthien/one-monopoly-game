@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { createCompactHarbor } from './compactHarbor.js';
 import { createBalanceVessel } from './vessel.js';
 import { createCargoModels } from './cargoModels.js';
 import { createCargoCrane } from './crane.js';
@@ -66,12 +67,17 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
     ray = new T.Raycaster(),
     plane = new T.Plane();
   let dirty = true;
+  let compact: ReturnType<typeof createCompactHarbor> | undefined;
   const env = createHarborEnvironment(scene, () => {
-      dirty = true;
-    }),
-    models = createCargoModels(),
-    vessel = createBalanceVessel(initial.vessel),
-    ship = VESSELS[initial.vessel];
+    dirty = true;
+    if (compact) {
+      compact.paint(scene);
+      compact.invalidate();
+    }
+  });
+  let models = createCargoModels(),
+    vessel = createBalanceVessel(initial.vessel);
+  const ship = VESSELS[initial.vessel];
   const crane = createCargoCrane({
     railZMin: -QUAY_END + 0.29,
     railZMax: QUAY_END - 0.29,
@@ -251,6 +257,37 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  let overloaded = 0;
+  function useCompactModels() {
+    suspended?.removeFromParent();
+    suspended = undefined;
+    carried = undefined;
+    floating.forEach((mesh) => mesh.removeFromParent());
+    floating.clear();
+    vessel.dispose();
+    models.dispose();
+    models = createCargoModels(true);
+    vessel = createBalanceVessel(initial.vessel, true);
+    scene.add(vessel.group);
+    renderer.shadowMap.enabled = false;
+    seaOcclusion.visible = false;
+    env.simplify();
+    const structures = [
+      'Crane runway with inlaid steel rails',
+      'STS crane portal and suspended truss boom',
+      'Trolley drive and suspended operator cab',
+    ];
+    const scenery = [
+      ...env.scenery,
+      ...structures.flatMap((name) => crane.group.getObjectByName(name) ?? []),
+    ];
+    compact = createCompactHarbor(renderer, scene, scenery);
+    compact.paint(scene);
+    dpr = Math.min(dpr, 0.72);
+    renderer.setPixelRatio(dpr);
+    dirty = true;
+    canvas.dataset.quality = 'compact';
+  }
   function draw(
     s: CargoSnapshot,
     events: readonly CargoEvent[],
@@ -282,6 +319,7 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
     if (!width || !height) return;
     // Permit one outstanding GPU frame. A busy software compositor may queue dozens of
     // expensive frames while RAF itself still reports 60 Hz; polling never blocks input or simulation.
+    const completedDraw = gpuFence !== null;
     let sample = dt;
     if (gpuFence) {
       const status = context!.clientWaitSync(gpuFence, 0, 0);
@@ -290,11 +328,17 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
       gpuFence = null;
       sample = Math.max(dt, (performance.now() - gpuStart) / 1000);
     }
+    // A full-quality game starts on every device. Switch only after several completed GPU
+    // frames exceed a playable budget, and only once to avoid repeated shader/model rebuilds.
+    if (!compact && !firstPose && completedDraw) {
+      overloaded = sample > 0.055 ? overloaded + 1 : Math.max(0, overloaded - 1);
+      if (overloaded > 5) useCompactModels();
+    }
     const cameraMoving =
       Math.abs(targetYaw - yaw) + Math.abs(targetTilt - tilt) + Math.abs(targetZoom - zoom) > 0.0005;
     const still = reduced && s.phase === 'aiming' && !cameraMoving;
     frameAverage += 0.07 * (Math.min(0.15, sample) - frameAverage);
-    const minimum = still ? 0.09 : frameAverage > 0.044 && dpr <= 0.68 ? 1 / 30 : 0;
+    const minimum = still ? 0.09 : 0;
     if (!dirty && !changed && !events.length && time - lastRender < minimum) return;
     const renderDelta = Math.min(0.12, Math.max(0.001, time - lastRender));
     lastRender = time;
@@ -310,7 +354,7 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
       dpr = Math.max(0.6, dpr * 0.84);
       renderer.setPixelRatio(dpr);
       slowFrames = 0;
-    } else if (fastFrames > 240 && dpr < maxDpr) {
+    } else if (fastFrames > 240 && dpr < (compact ? Math.min(1, maxDpr) : maxDpr)) {
       dpr = Math.min(maxDpr, dpr + 0.12);
       renderer.setPixelRatio(dpr);
       fastFrames = 0;
@@ -326,6 +370,7 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
       if (!model) {
         model = models.make(c.type);
         scene.add(model);
+        compact?.paint(model);
         floating.set(c.id, model);
       }
       model.position.copy(c.position);
@@ -342,6 +387,7 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
     if (aiming && carried !== cargoType) {
       suspended?.removeFromParent();
       suspended = models.make(cargoType);
+      compact?.paint(suspended);
       suspended.position.set(0, -dimensions.height / 2, 0);
       crane.cargoAnchor.add(suspended);
       carried = cargoType;
@@ -406,7 +452,10 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
       renderer.shadowMap.needsUpdate = true;
       lastShadow = time;
     }
-    renderer.render(scene, camera);
+    if (compact) {
+      compact.deck(vessel.group.children[0] as T.Mesh, floating, s.phase === 'aiming');
+      compact.render(camera);
+    } else renderer.render(scene, camera);
     gpuStart = performance.now();
     gpuFence = context!.fenceSync(context!.SYNC_GPU_COMMANDS_COMPLETE, 0);
     context!.flush();
@@ -487,6 +536,7 @@ export function createCargoView(canvas: HTMLCanvasElement, initial: CargoSnapsho
       if (gpuFence) context!.deleteSync(gpuFence);
       observer.disconnect();
       floating.clear();
+      compact?.dispose();
       suspended?.removeFromParent();
       crane.dispose();
       vessel.dispose();

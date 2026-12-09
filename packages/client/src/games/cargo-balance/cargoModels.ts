@@ -433,11 +433,11 @@ function flatrack(p: PaintedParts, s: CargoSpec) {
   );
 }
 
-export function createCargoModels() {
+export function createCargoModels(lowDetail = false) {
   const finish = yardFinish(),
     meshes = new Map<CargoType, T.Mesh>();
   function build(type: CargoType, surface: YardFinish) {
-    const p = new PaintedParts(surface),
+    const p = new PaintedParts(surface, lowDetail),
       s = CARGO[type];
     if (type === 'tank') tank(p, s);
     else if (type === 'flatrack') flatrack(p, s);
