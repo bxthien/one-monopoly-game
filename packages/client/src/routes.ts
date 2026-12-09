@@ -6,6 +6,7 @@ export type AppRoute =
 
 export const GAME_ROUTE_PATHS: Record<string, string> = {
   monopoly: '/monopoly',
+  'fleet-merge': '/fleet-merge',
   battleship: '/battleship',
   'harbor-stack': '/harbor-stack',
   'harbor-race': '/harbor-race',

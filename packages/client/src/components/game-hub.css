@@ -125,7 +125,7 @@
 
 .hub-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(16px, 2vw, 24px);
 }
 
@@ -327,6 +327,7 @@
 }
 
 .hub-card[data-game='harbor-race'] .hub-card-bg { object-position: 62% 40%; }
+.hub-card[data-game='fleet-merge'] .hub-card-cta,
 .hub-card[data-game='harbor-race'] .hub-card-cta,
 .hub-card[data-game='battleship'] .hub-card-cta,
 .hub-card[data-game='harbor-stack'] .hub-card-cta {

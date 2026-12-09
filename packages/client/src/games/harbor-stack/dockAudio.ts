@@ -60,6 +60,10 @@ export function dockAudio() {
       strike(240, 82, 0, 0.26, 0.11, 'sawtooth');
       strike(140, 58, 0.14, 0.3, 0.1, 'triangle');
     },
+    horn() {
+      strike(146.83, 146.83, 0, .56, .065, 'triangle');
+      strike(220, 220, .035, .59, .04, 'triangle');
+    },
     arrive() {
       [440, 554.37, 659.25, 880].forEach((note, i) =>
         strike(note, note, i * 0.1, 0.45, 0.075, 'sine'),
