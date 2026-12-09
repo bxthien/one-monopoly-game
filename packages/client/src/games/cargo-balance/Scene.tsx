@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useI18n } from '../../i18n/I18nContext.js';
-import type { CargoGame } from './physics.js';
+import { FIXED_STEP, type CargoGame } from './physics.js';
 import type { CargoEvent, CargoSnapshot } from './spec.js';
 import type { CargoPreset, createCargoView } from './cargoView.js';
 import { createFlatView } from './flatView.js';
@@ -78,16 +78,24 @@ export function CargoScene(props: CargoSceneProps) {
       visible = entries[0]?.isIntersecting ?? true;
     });
     visibility.observe(host);
+    // Rendering can stall behind a software GPU even when the JS loop is idle.
+    // Share one elapsed clock so the settle deadline keeps advancing between paints.
+    let physicsAt = performance.now();
+    const advance = () => {
+      const now = performance.now();
+      const delta = Math.min(5 * FIXED_STEP, Math.max(0, now - physicsAt) / 1000);
+      physicsAt = now;
+      if (document.hidden || latest.current.paused) return;
+      game.tick(delta);
+      time += delta;
+    };
+    const heartbeat = window.setInterval(advance, 1000 / 60);
     const draw = (now: number) => {
       if (!alive) return;
       const actualDelta = last ? Math.max(0, (now - last) / 1000) : 0;
-      const delta = Math.min(0.055, actualDelta);
       last = now;
+      advance();
       if (!document.hidden) {
-        if (!latest.current.paused) {
-          game.tick(delta);
-          time += delta;
-        }
         const s = game.snapshot(),
           events = game.takeEvents();
         if (visible || events.length) {
@@ -113,6 +121,7 @@ export function CargoScene(props: CargoSceneProps) {
     frame = requestAnimationFrame(draw);
     return () => {
       alive = false;
+      window.clearInterval(heartbeat);
       cancelAnimationFrame(frame);
       visibility.disconnect();
       dom.removeEventListener('wheel', wheel);
