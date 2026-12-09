@@ -1,5 +1,5 @@
 import React, { lazy } from 'react';
-import { Anchor, Container, Flag, Layers3, Ship } from 'lucide-react';
+import { Anchor, Container, Flag, Layers3, Scale, Ship } from 'lucide-react';
 import { GAME_ROUTE_PATHS } from './routes.js';
 import type { Language } from './i18n/locales/index.js';
 
@@ -10,7 +10,7 @@ export interface GameComponentProps {
 export interface GameRegistryEntry {
   id: string;
   path: string;
-  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge';
+  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge' | 'cargo-balance';
   backgroundImage: string;
   accentColor: string;
   accentGlow: string;
@@ -174,9 +174,32 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     },
     Component: lazy(() => import('./games/fleet-merge/FleetMergeApp.js')),
   },
+  {
+    id: 'cargo-balance',
+    path: GAME_ROUTE_PATHS['cargo-balance'],
+    icon: 'cargo-balance',
+    backgroundImage: '/images/cargo-balance-cover.webp',
+    accentColor: '#ffc45c',
+    accentGlow: 'rgba(245, 174, 62, 0.32)',
+    badge: { en: '1–2 players', vi: '1–2 người chơi', ko: '1–2인', zh: '1–2 人' },
+    title: { en: 'ONE Cargo Balance', vi: 'ONE Cân Bằng Hàng Hóa', ko: 'ONE 화물 균형', zh: 'ONE 货载平衡' },
+    subtitle: {
+      en: 'Take the crane controls. Load a rolling ship and keep her cargo above the waves.',
+      vi: 'Điều khiển cẩu bờ, xếp container lên tàu và giữ hàng vững trên boong giữa những con sóng.',
+      ko: '크레인을 조종해 흔들리는 배에 화물을 싣고 파도 속에서 균형을 지키세요.',
+      zh: '操控岸桥，将集装箱吊上摇晃的甲板，让货物稳稳留在船上。',
+    },
+    meta: { en: 'Solo voyage & local duels', vi: 'Hải trình đơn & đối đầu tại chỗ', ko: '솔로 항해 · 로컬 대결', zh: '单人航程与本地对决' },
+    highlights: {
+      en: ['3 vessel classes', 'Live cargo physics'], vi: ['3 hạng tàu', 'Vật lý xếp hàng'],
+      ko: ['세 가지 선형', '실시간 화물 물리'], zh: ['三种船型', '实时货物物理'],
+    },
+    Component: lazy(() => import('./games/cargo-balance/CargoBalance.js')),
+  },
 ];
 
 export function getGameIcon(icon: GameRegistryEntry['icon']) {
+  if (icon === 'cargo-balance') return Scale;
   if (icon === 'fleet-merge') return Layers3;
   if (icon === 'harbor-race') return Flag;
   if (icon === 'harbor-stack') return Container;

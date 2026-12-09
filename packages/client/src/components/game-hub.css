@@ -125,7 +125,7 @@
 
 .hub-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 354px), 1fr));
   gap: clamp(16px, 2vw, 24px);
 }
 
@@ -327,6 +327,8 @@
 }
 
 .hub-card[data-game='harbor-race'] .hub-card-bg { object-position: 62% 40%; }
+.hub-card[data-game='cargo-balance'] .hub-card-bg { object-position: 50% 42%; }
+.hub-card[data-game='cargo-balance'] .hub-card-cta,
 .hub-card[data-game='fleet-merge'] .hub-card-cta,
 .hub-card[data-game='harbor-race'] .hub-card-cta,
 .hub-card[data-game='battleship'] .hub-card-cta,
@@ -363,12 +365,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-@media (max-width: 1180px) {
-  .hub-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 720px) {

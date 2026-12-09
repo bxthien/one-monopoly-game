@@ -10,6 +10,7 @@ export const GAME_ROUTE_PATHS: Record<string, string> = {
   battleship: '/battleship',
   'harbor-stack': '/harbor-stack',
   'harbor-race': '/harbor-race',
+  'cargo-balance': '/cargo-balance',
 };
 
 export function resolveAppRoute(pathname: string, search: string): AppRoute {

@@ -17,6 +17,7 @@
 
 ## 📑 Table of Contents
 
+- [ONE Cargo Balance](#one-cargo-balance)
 - [ONE Fleet Merge](#one-fleet-merge)
 - [ONE Harbor Race](#one-harbor-race)
 - [📸 Screenshots](#-screenshots)
@@ -33,6 +34,12 @@
 - [📄 License](#-license)
 
 ---
+
+## ONE Cargo Balance
+
+Open `/cargo-balance` to load a floating container ship with a quayside crane. Click the deck or nudge the trolley with WASD or the arrow keys. Press **R** to turn the spreader and **Space** to release the load. Watch the clinometer as the cargo settles.
+
+Solo Voyage rewards balanced loads as the swell builds. In a local duel, pass the controls to another captain or play against the AI. Both captains draw from the same manifest. The last captain to drop a container loses if the ship capsizes or cargo goes overboard. The rigid-body simulation runs entirely in the browser.
 
 ## ONE Fleet Merge
 
