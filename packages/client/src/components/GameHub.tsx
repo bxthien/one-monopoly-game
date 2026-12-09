@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowRight, Compass, Lock, Radio, ShieldCheck, Users } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
 import { LanguageToggle } from './LanguageToggle.js';
@@ -17,6 +17,7 @@ export const GameHub: React.FC<GameHubProps> = ({
   onSelectGame,
   onOpenAdmin,
 }) => {
+  const knocks = useRef<number[]>([]);
   const { pick } = useI18n();
   const [hoveredGlow, setHoveredGlow] = useState<string | null>(null);
 
@@ -32,7 +33,14 @@ export const GameHub: React.FC<GameHubProps> = ({
       <header className="hub-header">
         <div className="hub-header-inner">
           <div className="hub-brand">
-            <span className="hub-logo">ONE</span>
+            <button type="button" className="hub-logo" aria-label={pick({en:'ONE · private entrance',vi:'ONE · lối vào riêng',ko:'ONE · 비밀 입구',zh:'ONE · 私人入口'})} onClick={() => {
+              const now = Date.now();
+              knocks.current = [...knocks.current.filter(t => now-t < 1800), now];
+              if (knocks.current.length >= 3 && gamesConfig.poker?.enabled !== false) {
+                knocks.current = [];
+                onSelectGame('/poker');
+              }
+            }}>ONE</button>
             <div>
               <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
                 {pick({
@@ -99,7 +107,7 @@ export const GameHub: React.FC<GameHubProps> = ({
         </div>
 
         <div className="hub-grid">
-          {GAME_REGISTRY.map((game) => {
+          {GAME_REGISTRY.filter(game => !game.hidden).map((game) => {
             const Icon = getGameIcon(game.icon);
             const isEnabled = gamesConfig[game.id]?.enabled !== false;
             const tags = pick(game.highlights);

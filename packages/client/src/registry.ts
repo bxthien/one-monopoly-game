@@ -1,5 +1,5 @@
 import React, { lazy } from 'react';
-import { Anchor, Container, Flag, Layers3, Scale, Ship } from 'lucide-react';
+import { Spade, Anchor, Container, Flag, Layers3, Scale, Ship } from 'lucide-react';
 import { GAME_ROUTE_PATHS } from './routes.js';
 import type { Language } from './i18n/locales/index.js';
 
@@ -10,7 +10,8 @@ export interface GameComponentProps {
 export interface GameRegistryEntry {
   id: string;
   path: string;
-  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge' | 'cargo-balance';
+  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge' | 'cargo-balance' | 'poker';
+  hidden?: boolean;
   backgroundImage: string;
   accentColor: string;
   accentGlow: string;
@@ -23,6 +24,14 @@ export interface GameRegistryEntry {
 }
 
 export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
+  {
+    id: 'poker', path: GAME_ROUTE_PATHS.poker, hidden: true, icon: 'poker', backgroundImage: '', accentColor: '#d4af37', accentGlow: '#715e28', badge: '2–6',
+    title: { en:'Grand Royale Poker', vi:'Grand Royale Poker', ko:'그랜드 로열 포커', zh:'皇家贵宾扑克' },
+    subtitle:{en:'Private poker salon',vi:'Phòng poker riêng',ko:'프라이빗 포커 살롱',zh:'私人扑克厅'},
+    meta:{en:'Play money',vi:'Chip ảo',ko:'가상 칩',zh:'虚拟筹码'},
+    highlights:{en:["Texas Hold’em"],vi:["Texas Hold’em"],ko:['텍사스 홀덤'],zh:['德州扑克']},
+    Component: lazy(() => import('./games/poker/PokerApp.js')),
+  },
   {
     id: 'monopoly',
     path: GAME_ROUTE_PATHS.monopoly,
@@ -199,6 +208,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
 ];
 
 export function getGameIcon(icon: GameRegistryEntry['icon']) {
+  if (icon === 'poker') return Spade;
   if (icon === 'cargo-balance') return Scale;
   if (icon === 'fleet-merge') return Layers3;
   if (icon === 'harbor-race') return Flag;

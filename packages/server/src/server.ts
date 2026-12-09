@@ -7,6 +7,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setupSocketServer } from './socketServer.js';
 import { registerBattleshipSocket } from './battleship/socketNamespace.js';
+import { registerPokerSocket } from './poker/socketNamespace.js';
 import { GameConfigStore } from './gameConfig.js';
 import { registerHarborRaceSocket } from './harbor-race/socketNamespace.js';
 
@@ -35,7 +36,7 @@ async function start() {
   const adminKey = process.env.ADMIN_KEY || 'one-admin';
   const gamesConfigPath =
     process.env.GAMES_CONFIG_PATH || path.resolve(__dirname, '../data/games-config.json');
-  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance'], gamesConfigPath);
+  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance', 'poker'], gamesConfigPath);
 
   await app.register(fastifyCors, {
     origin: '*',
@@ -130,6 +131,7 @@ async function start() {
   const { io } = setupSocketServer(app.server, {
     isEnabled: () => gameConfigStore.isEnabled('monopoly'),
   });
+  app.server.once('close', registerPokerSocket(io, () => gameConfigStore.isEnabled('poker')));
   registerBattleshipSocket(io, {
     isEnabled: () => gameConfigStore.isEnabled('battleship'),
   });

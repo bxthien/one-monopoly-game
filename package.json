@@ -15,10 +15,12 @@
     "test:harbor-race-shared": "npm test --workspace=@one-games/harbor-race-shared",
     "build:server": "npm run build --workspace=@one-monopoly/server",
     "build:client": "npm run build --workspace=@one-monopoly/client",
-    "build": "npm run build:shared && npm run build:battleship-shared && npm run build:harbor-race-shared && npm run build:server && npm run build:client",
+    "build": "npm run build:shared && npm run build:battleship-shared && npm run build:harbor-race-shared && npm run build:poker-shared && npm run build:server && npm run build:client",
     "dev:server": "npm run dev --workspace=@one-monopoly/server",
     "dev:client": "npm run dev --workspace=@one-monopoly/client",
-    "start": "npm run start --workspace=@one-monopoly/server"
+    "start": "npm run start --workspace=@one-monopoly/server",
+    "build:poker-shared": "npm run build --workspace=@one-games/poker-shared",
+    "test:poker-shared": "npm test --workspace=@one-games/poker-shared"
   },
   "keywords": [
     "monopoly",
