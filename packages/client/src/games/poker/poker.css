@@ -543,6 +543,28 @@
   font-size: 9px;
   color: var(--gold);
 }
+.pr-plaque .pr-seat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  max-width: 94px;
+  margin-top: 2px;
+}
+.pr-chip-pile {
+  display: inline-grid;
+  justify-items: center;
+  color: #eadfc8;
+  font: 9px/1 monospace;
+}
+.pr-chip-pile svg {
+  width: 22px;
+  height: 16px;
+}
+@media (max-width: 720px) {
+  .pr-plaque .pr-seat-chips { max-width: 58px; gap: 1px; }
+  .pr-chip-pile svg { width: 18px; height: 13px; }
+  .pr-chip-pile { font-size: 8px; }
+}
 .pr-seat.folded {
   opacity: 0.54;
 }

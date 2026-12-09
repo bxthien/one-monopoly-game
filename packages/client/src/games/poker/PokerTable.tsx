@@ -10,7 +10,7 @@ import {
 } from '@one-games/poker-shared';
 import { CustomCard } from './CustomCard.js';
 import { Crown } from 'lucide-react';
-import { ChipStack } from './ChipStack.js';
+import { ChipStack, SeatChips } from './ChipStack.js';
 import { ActionBar } from './ActionBar.js';
 import { useWords } from './words.js';
 import { sound } from './pokerAudio.js';
@@ -277,6 +277,7 @@ export function PokerTable({
                 <span>
                   <b>{p.name}</b>
                   <em>{p.chips.toLocaleString()}</em>
+                  <SeatChips amount={p.chips} />
                 </span>
                 <small>
                   {[
