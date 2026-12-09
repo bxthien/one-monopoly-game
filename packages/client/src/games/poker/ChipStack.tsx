@@ -30,8 +30,8 @@ export function ChipStack({ amount }: { amount: number }) {
   );
 }
 
-// Keep the count explicit even when a large stack is drawn at compact table size.
 export function SeatChips({ amount }: { amount: number }) {
+  const rackId = React.useId();
   let remaining = amount;
   const piles = denominations.flatMap(([value, color]) => {
     const count = Math.floor(remaining / value);
@@ -39,53 +39,80 @@ export function SeatChips({ amount }: { amount: number }) {
     return count ? [{ value, color, count }] : [];
   });
   if (!piles.length) return null;
-  const breakdown = piles
-    .map(({ value, count }) => count + ' × ' + value.toLocaleString())
-    .join(' + ');
   return (
     <span
       className="pr-seat-chips"
       role="img"
-      aria-label={breakdown}
-      title={breakdown}
+      aria-label={piles
+        .map(({ value, count }) => count + ' × ' + value.toLocaleString())
+        .join(' + ')}
+      style={{ '--columns': Math.min(4, piles.length) } as React.CSSProperties}
     >
-      {piles.map(({ value, color, count }) => (
-        <span key={value} className="pr-chip-pile">
-          <svg viewBox="0 0 32 23" aria-hidden="true">
-            {Array.from({ length: Math.min(count, 4) }, (_, index) => (
-              <g
-                key={index}
-                transform={'translate(0 ' + (13 - index * 2.5) + ')'}
+      {piles.map(({ value, color, count }) => {
+        // Repeat the rim once per chip, compressing tall stacks to fit the seat.
+        const height = Math.min(30, count * 3.5);
+        const pitch = height / count;
+        const rim = rackId + '-rim-' + value;
+        return (
+          <svg
+            key={value}
+            className="pr-chip-pile"
+            aria-hidden="true"
+            width="32"
+            height={height + 14}
+            viewBox={`0 -7 32 ${height + 14}`}
+          >
+            <defs>
+              <pattern
+                id={rim}
+                patternUnits="userSpaceOnUse"
+                width="32"
+                height={pitch}
               >
-                <ellipse cx="16" cy="2" rx="15" ry="6" fill="#242723" />
-                <ellipse
-                  cx="16"
-                  cy="0"
-                  rx="15"
-                  ry="6.2"
-                  fill={color}
-                  stroke="#d1bea0"
-                  strokeWidth=".8"
+                <rect width="32" height={pitch} fill={color} />
+                <path
+                  d={`M5 0v${pitch}m18 0V0`}
+                  stroke="#eadfc9"
+                  strokeWidth="3"
                 />
-                <ellipse
-                  cx="16"
-                  cy="0"
-                  rx="13.4"
-                  ry="4.8"
-                  fill="none"
-                  stroke="#ede1bd"
-                  strokeWidth="2"
-                  strokeDasharray="4 6"
+                <path
+                  d={`M0 ${pitch}h32`}
+                  stroke="#202320"
+                  strokeWidth={Math.min(1, pitch / 2)}
                 />
-              </g>
-            ))}
+              </pattern>
+            </defs>
+            <path
+              d={`M1 0v${height}a15 5 0 0 0 30 0V0Z`}
+              fill={`url(#${rim})`}
+              stroke="#332f24"
+              strokeWidth=".8"
+            />
+            <ellipse
+              cx="16"
+              cy="0"
+              rx="15"
+              ry="5.8"
+              fill={color}
+              stroke="#d1bea0"
+            />
+            <ellipse
+              cx="16"
+              cy="0"
+              rx="13"
+              ry="4.4"
+              fill="none"
+              stroke="#ede1bd"
+              strokeWidth="1.8"
+              strokeDasharray="4 6"
+            />
             <text
               x="16"
-              y={16 - (Math.min(count, 4) - 1) * 2.5}
+              y="3"
               textAnchor="middle"
               fill={value === 10 ? '#28291e' : '#fff7da'}
               stroke={value === 10 ? '#efe2cd' : '#28291e'}
-              strokeWidth="1.4"
+              strokeWidth="1.2"
               paintOrder="stroke"
               fontSize="9"
               fontWeight="700"
@@ -93,9 +120,8 @@ export function SeatChips({ amount }: { amount: number }) {
               {value >= 1000 ? value / 1000 + 'k' : value}
             </text>
           </svg>
-          <span aria-hidden="true">×{count}</span>
-        </span>
-      ))}
+        );
+      })}
     </span>
   );
 }

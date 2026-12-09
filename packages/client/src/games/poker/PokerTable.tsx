@@ -229,7 +229,7 @@ export function PokerTable({
               }
               style={
                 {
-                  left: pos[0] + '%',
+                  '--seat-x': pos[0] + 'cqw',
                   top: pos[1] + '%',
                   '--from-x': 67 - pos[0] + 'cqw',
                   '--from-y': 33 - pos[1] + 'cqh',
@@ -277,7 +277,6 @@ export function PokerTable({
                 <span>
                   <b>{p.name}</b>
                   <em>{p.chips.toLocaleString()}</em>
-                  <SeatChips amount={p.chips} />
                 </span>
                 <small>
                   {[
@@ -289,6 +288,7 @@ export function PokerTable({
                     .join('·')}
                 </small>
               </div>
+              <SeatChips amount={p.chips} />
               {!finished && s.lastAction?.seat === j && (
                 <i className="pr-last">{t(s.lastAction.type)}</i>
               )}

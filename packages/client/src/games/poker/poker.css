@@ -475,11 +475,17 @@
 }
 .pr-seat {
   position: absolute;
-  transform: translate(-50%, -50%);
+  left: 0;
+  width: max-content;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  transform: translate(clamp(0px, calc(var(--seat-x) - 50%), calc(100cqw - 100%)), -50%);
   min-width: 105px;
   text-align: center;
 }
 .pr-hole {
+  grid-area: 1 / 1;
   --card-w: 32px;
   gap: 0;
   margin-bottom: -6px;
@@ -498,6 +504,7 @@
   translate: 0 -6px;
 }
 .pr-plaque {
+  grid-area: 2 / 1;
   position: relative;
   display: flex;
   align-items: center;
@@ -543,27 +550,22 @@
   font-size: 9px;
   color: var(--gold);
 }
-.pr-plaque .pr-seat-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  max-width: 94px;
-  margin-top: 2px;
+.pr-seat-chips {
+  grid-area: 2 / 2;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--chip-width, 20px));
+  align-items: end;
+  gap: 1px;
+  margin-left: 4px;
+  filter: drop-shadow(0 2px 1px #0007);
 }
 .pr-chip-pile {
-  display: inline-grid;
-  justify-items: center;
-  color: #eadfc8;
-  font: 9px/1 monospace;
-}
-.pr-chip-pile svg {
-  width: 22px;
-  height: 16px;
+  display: block;
+  width: var(--chip-width, 20px);
+  height: auto;
 }
 @media (max-width: 720px) {
-  .pr-plaque .pr-seat-chips { max-width: 58px; gap: 1px; }
-  .pr-chip-pile svg { width: 18px; height: 13px; }
-  .pr-chip-pile { font-size: 8px; }
+  .pr-seat-chips { --chip-width: 14px; gap: 0; margin-left: 2px; }
 }
 .pr-seat.folded {
   opacity: 0.54;
