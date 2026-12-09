@@ -42,6 +42,12 @@ test('Harbor Race room invites stay in the race namespace', () => {
   assert.deepEqual(resolveAppRoute('/harbor-race/', '?room=ABC123'), { kind: 'game', gameId: 'harbor-race' });
 });
 
+test('Cargo Balance opens directly and with a trailing slash', () => {
+  for (const path of ['/cargo-balance', '/cargo-balance/']) {
+    assert.deepEqual(resolveAppRoute(path, ''), { kind: 'game', gameId: 'cargo-balance' });
+  }
+});
+
 test('resolveAppRoute falls back to hub for unknown paths', () => {
   assert.deepEqual(resolveAppRoute('/unknown', ''), { kind: 'hub' });
 });

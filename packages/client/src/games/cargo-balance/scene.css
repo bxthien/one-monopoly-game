@@ -1,0 +1,58 @@
+.cb-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 282px;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(155deg, #bfdbd1, #6ea9b3 62%, #3b879e);
+}
+.cb-world {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+.cb-world[hidden] {
+  display: none;
+}
+.cb-world:active {
+  cursor: grabbing;
+}
+.cb-scene-loader {
+  position: absolute;
+  left: calc(50% - 13px);
+  top: calc(50% - 13px);
+  width: 26px;
+  height: 26px;
+  border: 2px solid #d8e7db;
+  border-top-color: #886078;
+  border-radius: 50%;
+  animation: cb-harbor-loading 0.85s linear infinite;
+}
+@keyframes cb-harbor-loading {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.cb-plan-note {
+  position: absolute;
+  bottom: 9px;
+  right: 10px;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font:
+    600 11px/1.4 system-ui,
+    sans-serif;
+  color: #2f514f;
+  background: #f8f4e2df;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cb-scene-loader {
+    animation: none;
+  }
+}
