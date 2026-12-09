@@ -273,3 +273,18 @@ test('a box cantilevered over a lower stack is risky and can physically tumble o
   }
   assert.ok(tipped, 'the overhanging second load should tip around the real box contact');
 });
+
+test('a moving gunwale keeps the edge placement available without shifting interior crane targets', () => {
+  const game = new CargoGame({ seed: 0 });
+  game.aimAt(999, 0);
+  for (let frame = 0; frame < 360; frame++) {
+    game.tick(1 / 60);
+    const { guide } = game.snapshot();
+    assert.equal(guide.legal, true);
+    assert.equal(guide.risk, 'high');
+  }
+  game.aimAt(0.8, 0.7);
+  advance(game, 3);
+  assert.deepEqual(game.snapshot().guide.aim, { x: 0.8, z: 0.7, rotated: false });
+  assert.ok(game.drop());
+});

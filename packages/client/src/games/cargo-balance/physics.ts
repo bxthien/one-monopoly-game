@@ -566,6 +566,12 @@ export class CargoGame {
       this.accumulator -= FIXED_STEP;
       this.step();
     }
+    // The quay holds its world-space target. Adjust the target inward only
+    // when heel moves the gunwale past it between two operator inputs.
+    if (this.phase === 'aiming' && !this.legal(this.aim)) {
+      const edge = this.constrained(this.aim);
+      if (this.legal(edge)) this.aim = edge;
+    }
   }
   aiAim(): Aim {
     const spec = CARGO[this.manifest[0]],
