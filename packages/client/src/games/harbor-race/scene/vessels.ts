@@ -122,6 +122,31 @@ function launchHorn() {
   };
 }
 
+function makePennantTexture(teamColor: string, numberLabel: string): T.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  // Crisp white mast pole + bright rounded team-colored pennant badge with bold ship number
+  ctx.fillStyle = '#fff9eb';
+  ctx.fillRect(60, 58, 8, 66);
+  ctx.beginPath();
+  ctx.arc(64, 42, 34, 0, Math.PI * 2);
+  ctx.fillStyle = teamColor;
+  ctx.fill();
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#fffaf0';
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 44px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(numberLabel, 64, 44);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
 function createPiece(id: string, slot: number, team: Team, kit: ReturnType<typeof makeKit>) {
   const root = new T.Group();
   root.name = id;
@@ -136,15 +161,24 @@ function createPiece(id: string, slot: number, team: Team, kit: ReturnType<typeo
   shadow.scale.set(1.08, 1, 0.56);
   shadow.position.set(0.01, 0.005, 0.025);
   rig.add(shadow);
+  // Bold two-tone team base ring (white inner rim + thick vibrant team outer band)
+  const rim = new T.Mesh(kit.innerRing, kit.whiteRim);
+  rim.position.y = 0.014;
+  root.add(rim);
   const ring = new T.Mesh(kit.ring, kit.ringPaint[team]);
-  ring.position.y = 0.012;
+  ring.position.y = 0.016;
   root.add(ring);
+  // Always-facing floating team pennant with ship number (1..4) so captains are instantly distinguishable
+  const pennant = new T.Sprite(kit.pennants[`${team}-${slot}`]);
+  pennant.scale.set(0.46, 0.46, 1);
+  pennant.position.set(0, 0.52, 0);
+  body.add(pennant);
   const selected = new T.Mesh(kit.ring, kit.gold);
-  selected.scale.setScalar(1.12);
-  selected.position.y = 0.015;
+  selected.scale.setScalar(1.22);
+  selected.position.y = 0.019;
   root.add(selected);
   const shield = new T.Mesh(kit.ring, kit.shieldPaint);
-  shield.position.y = 0.02;
+  shield.position.y = 0.022;
   root.add(shield);
   const wake = new T.Mesh(kit.wake, kit.foam);
   wake.position.y = 0.018;
@@ -188,11 +222,22 @@ function makeKit() {
       new T.MeshBasicMaterial({ color: c, side: T.DoubleSide }),
     ]),
   ) as Record<Team, T.MeshBasicMaterial>;
+  const pennants: Record<string, T.SpriteMaterial> = {};
+  const pennantTextures: T.CanvasTexture[] = [];
+  for (const [team, color] of Object.entries(TEAM_COLORS)) {
+    for (let slot = 0; slot < 4; slot++) {
+      const tex = makePennantTexture(color, String(slot + 1));
+      pennantTextures.push(tex);
+      pennants[`${team}-${slot}`] = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    }
+  }
   const fallback = fallbackHull(),
     wake = wakeRibbon(),
     tex = softContact();
   const shadowPlane = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const ring = new T.RingGeometry(0.462, 0.488, 42).rotateX(-Math.PI / 2);
+  const innerRing = new T.RingGeometry(0.31, 0.365, 42).rotateX(-Math.PI / 2);
+  const ring = new T.RingGeometry(0.365, 0.495, 42).rotateX(-Math.PI / 2);
+  const whiteRim = new T.MeshBasicMaterial({ color: '#fffaf0', side: T.DoubleSide });
   const gold = new T.MeshBasicMaterial({ color: '#ffcb68', side: T.DoubleSide });
   const shieldPaint = new T.MeshBasicMaterial({ color: '#c6f5ff', side: T.DoubleSide });
   const hitGeometry = new T.SphereGeometry(1, 8, 5),
@@ -214,6 +259,9 @@ function makeKit() {
   return {
     enamel,
     ringPaint,
+    pennants,
+    whiteRim,
+    innerRing,
     shadowPlane,
     shadowMaterial,
     foam,
@@ -229,13 +277,16 @@ function makeKit() {
       [
         ...Object.values(enamel),
         ...Object.values(ringPaint),
+        ...Object.values(pennants),
+        whiteRim,
         gold,
         shieldPaint,
         foam,
         shadowMaterial,
         hitMaterial,
       ].forEach((m) => m.dispose());
-      [shadowPlane, wake, ring, fallback, hitGeometry].forEach((g) => g.dispose());
+      [shadowPlane, innerRing, wake, ring, fallback, hitGeometry].forEach((g) => g.dispose());
+      pennantTextures.forEach((pt) => pt.dispose());
       tex.dispose();
     },
   };

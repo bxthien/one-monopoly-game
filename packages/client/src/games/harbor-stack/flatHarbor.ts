@@ -1,13 +1,26 @@
-import type { Load } from './campaign.js';
-import { tier, type Pose } from './harborScene.js';
+import {
+  BUILDINGS,
+  GRID_SIZE,
+  canPlaceTier,
+  type BuildingTier,
+  type CityCell,
+  type Load,
+} from './campaign.js';
+import { tier, type HarborSceneHandle, type Pose } from './harborScene.js';
 
-// A lightweight side view keeps timing and hit areas usable on devices without WebGL.
-export function flatHarbor(canvas: HTMLCanvasElement, playing: boolean, plots: number[]) {
+// Lightweight 2D canvas fallback when WebGL is unavailable.
+export function flatHarbor(
+  canvas: HTMLCanvasElement,
+  playing: boolean,
+  grid: readonly CityCell[],
+  selectedTier: BuildingTier,
+  selectedPlot: number | null,
+): HarborSceneHandle {
   const ctx = canvas.getContext('2d');
   function draw(pose: Pose, loads: Load[]) {
     if (!ctx) return;
-    const w = canvas.clientWidth,
-      h = canvas.clientHeight;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -16,50 +29,48 @@ export function flatHarbor(canvas: HTMLCanvasElement, playing: boolean, plots: n
       ctx.fillStyle = color;
       ctx.fillRect(x, y, width, height);
     };
-    const unit = Math.min(w / 11, h / 7),
-      base = h * 0.74 + (playing ? pose.count * tier * unit : 0);
     rect(0, 0, w, h, '#dff5ef');
     rect(0, h * 0.64, w, h * 0.36, '#85cecf');
-    for (let i = 0; i < 22; i++)
-      rect((i * 97) % w, h * 0.67 + ((i * 19) % (h * 0.3)), 14, 2, '#c1e8df');
-    rect(w * 0.1, base, w * 0.8, unit * 0.32, '#d6b27b');
+
     if (!playing) {
-      for (let i = 0; i < 4; i++) {
-        const x = w * (0.16 + i * 0.18),
-          site = plots.indexOf(i);
-        if (site < 0) rect(x, base - 3, w * 0.13, 3, '#8fa086');
-        else {
-          const height = unit * [1.2, 0.8, 1.8, 1][site];
-          rect(x, base - height, w * 0.13, height, '#fff1c9');
-          rect(x - 2, base - height - 5, w * 0.13 + 4, 6, '#d57262');
-          rect(x + w * 0.04, base - height * 0.72, w * 0.04, 7, '#37798b');
+      const size = Math.min(w, h) * 0.78;
+      const cellSize = size / GRID_SIZE;
+      const startX = (w - size) / 2;
+      const startY = (h - size) / 2;
+      rect(startX - 8, startY - 8, size + 16, size + 16, '#d6b27b');
+      for (let i = 0; i < GRID_SIZE * GRID_SIZE; i++) {
+        const r = Math.floor(i / GRID_SIZE);
+        const c = i % GRID_SIZE;
+        const x = startX + c * cellSize + 3;
+        const y = startY + r * cellSize + 3;
+        const s = cellSize - 6;
+        const cell = grid[i];
+        const valid = canPlaceTier(grid, i, selectedTier);
+        rect(x, y, s, s, cell ? BUILDINGS[cell.tier].color : valid ? '#bce8cc' : '#e4e9de');
+        if (selectedPlot === i) {
+          ctx.strokeStyle = '#e1007a';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x, y, s, s);
         }
       }
       return;
     }
-    const colors = ['#dc497d', '#158b89', '#e8a537', '#4185a0', '#df7652'];
+
+    const unit = Math.min(w / 11, h / 7);
+    const base = h * 0.74 + pose.count * tier * unit;
+    rect(w * 0.1, base, w * 0.8, unit * 0.32, '#d6b27b');
+    const spec = BUILDINGS[selectedTier];
     function cargo(x: number, y: number, width: number, id: number) {
-      const left = w / 2 + (x - width / 2) * unit,
-        top = base - (y + tier / 2) * unit;
-      rect(left, top, width * unit, tier * unit - 1, colors[id % 5]);
-      for (let i = 1; i < 9; i++)
+      const left = w / 2 + (x - width / 2) * unit;
+      const top = base - (y + tier / 2) * unit;
+      rect(left, top, width * unit, tier * unit - 1, id % 2 ? spec.roof : spec.color);
+      for (let i = 1; i < 9; i++) {
         rect(left + (i * width * unit) / 10, top + 2, 1, tier * unit - 5, '#fff8');
+      }
     }
-    rect(
-      w / 2 - 4 * unit,
-      base - (pose.count * tier + 3.6) * unit,
-      0.16 * unit,
-      4 * unit,
-      '#cf9634',
-    );
-    rect(
-      w / 2 - 4 * unit,
-      base - (pose.count * tier + 3.6) * unit,
-      8 * unit,
-      unit * 0.16,
-      '#e8b440',
-    );
-    if (!pose.released)
+    rect(w / 2 - 4 * unit, base - (pose.count * tier + 3.6) * unit, 0.16 * unit, 4 * unit, '#cf9634');
+    rect(w / 2 - 4 * unit, base - (pose.count * tier + 3.6) * unit, 8 * unit, unit * 0.16, '#e8b440');
+    if (!pose.released) {
       rect(
         w / 2 + pose.x * unit,
         base - (pose.count * tier + 3.5) * unit,
@@ -67,8 +78,16 @@ export function flatHarbor(canvas: HTMLCanvasElement, playing: boolean, plots: n
         (pose.count * tier + 3.5 - pose.y) * unit,
         '#495e62',
       );
+    }
     loads.forEach((load, i) => cargo(load.x, (i + 0.5) * tier, load.width, i));
     cargo(pose.x, pose.y, pose.width, pose.count);
   }
-  return { draw, dispose() {} };
+  return {
+    draw,
+    quarterTurn() {},
+    zoomBy() {},
+    resetCamera() {},
+    triggerLandingFx() {},
+    dispose() {},
+  };
 }

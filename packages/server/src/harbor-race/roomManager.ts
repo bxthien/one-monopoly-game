@@ -64,12 +64,25 @@ function readRaceOptions(raw: unknown, base: RaceOptions = DEFAULT_OPTIONS): Rac
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new HarborRaceError('INVALID_OPTIONS', 'Choose supported race rules.');
   }
-  const { mode = base.mode, diceCount = base.diceCount, finish = base.finish } = raw as Record<string, unknown>;
-  if ((mode !== 'classic' && mode !== 'quick') || (diceCount !== 1 && diceCount !== 2)
-    || (finish !== 'exact' && finish !== 'bounce')) {
+  const {
+    mode = base.mode,
+    diceCount = base.diceCount,
+    finish = base.finish,
+    launchRule = base.launchRule,
+    boardEvents = base.boardEvents,
+    knockoutBonus = base.knockoutBonus,
+  } = raw as Record<string, unknown>;
+  if (
+    (mode !== 'classic' && mode !== 'quick') ||
+    (diceCount !== 1 && diceCount !== 2) ||
+    (finish !== 'exact' && finish !== 'bounce') ||
+    (launchRule !== 'one-six' && launchRule !== 'six') ||
+    typeof boardEvents !== 'boolean' ||
+    typeof knockoutBonus !== 'boolean'
+  ) {
     throw new HarborRaceError('INVALID_OPTIONS', 'Choose supported race rules.');
   }
-  return { mode, diceCount, finish };
+  return { mode, diceCount, finish, launchRule, boardEvents, knockoutBonus };
 }
 
 interface Member {

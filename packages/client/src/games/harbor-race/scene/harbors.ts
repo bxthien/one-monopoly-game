@@ -177,6 +177,39 @@ export function createRaceHarbors() {
       z = d.row - 7;
     kit.cylinder([x, 0.172, z], 0.345, 0.396, 0.07, TEAM_COLORS[team], 20);
     kit.cylinder([x, 0.213, z], 0.267, 0.29, 0.02, '#e9c68c', 20);
+    // Crisp "6" decal on top of the topmost finish dock (above y=0.223)
+    const badgeCanvas = document.createElement('canvas');
+    badgeCanvas.width = badgeCanvas.height = 128;
+    const bctx = badgeCanvas.getContext('2d');
+    if (bctx) {
+      bctx.beginPath();
+      bctx.arc(64, 64, 52, 0, Math.PI * 2);
+      bctx.fillStyle = TEAM_COLORS[team];
+      bctx.fill();
+      bctx.lineWidth = 8;
+      bctx.strokeStyle = '#ffdf78';
+      bctx.stroke();
+      bctx.fillStyle = '#fff9e6';
+      bctx.font = '800 66px Arial, sans-serif';
+      bctx.textAlign = 'center';
+      bctx.textBaseline = 'middle';
+      bctx.fillText('6', 64, 68);
+    }
+    const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+    badgeTex.colorSpace = THREE.SRGBColorSpace;
+    badgeTex.anisotropy = 4;
+    const badge = new THREE.Mesh(
+      new THREE.CircleGeometry(0.255, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        map: badgeTex,
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    badge.position.set(x, 0.227, z);
+    badge.name = `Finish dock 6 (${team})`;
+    group.add(badge);
   });
   kit.cylinder([0, 0.25, 0], 0.48, 0.58, 0.21, '#b6a485', 16);
   kit.cylinder([0, 0.42, 0], 0.376, 0.449, 0.18, '#eadcb8');

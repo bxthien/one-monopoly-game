@@ -49,9 +49,22 @@ self.addEventListener('activate', event => event.waitUntil(
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  let file = url.pathname;
-  if (event.request.mode === 'navigate' && /^\\/harbor-stack\\/?$/.test(file)) file = '/index.html';
-  else if (!files.includes(file)) return;
+  const file = url.pathname;
+  if (event.request.mode === 'navigate' && /^\\/harbor-stack\\/?$/.test(file)) {
+    event.respondWith(
+      fetch(event.request)
+        .then(res => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(version).then(cache => cache.put('/index.html', copy));
+          }
+          return res;
+        })
+        .catch(() => caches.open(version).then(cache => cache.match('/index.html')))
+    );
+    return;
+  }
+  if (!files.includes(file)) return;
   event.respondWith(caches.open(version).then(cache => cache.match(file)).then(hit => hit || fetch(event.request)));
 });
 `,

@@ -1,5 +1,5 @@
 import React, { lazy } from 'react';
-import { Anchor, Container, Flag, Ship } from 'lucide-react';
+import { Anchor, Container, Flag, Layers3, Ship } from 'lucide-react';
 import { GAME_ROUTE_PATHS } from './routes.js';
 import type { Language } from './i18n/locales/index.js';
 
@@ -10,7 +10,7 @@ export interface GameComponentProps {
 export interface GameRegistryEntry {
   id: string;
   path: string;
-  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race';
+  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge';
   backgroundImage: string;
   accentColor: string;
   accentGlow: string;
@@ -152,9 +152,32 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
     },
     Component: lazy(() => import('./games/harbor-race/HarborRaceApp.js')),
   },
+  {
+    id: 'fleet-merge',
+    path: GAME_ROUTE_PATHS['fleet-merge'],
+    icon: 'fleet-merge',
+    backgroundImage: '/images/fleet-merge-cover.webp',
+    accentColor: '#e8be78',
+    accentGlow: 'rgba(232, 190, 120, 0.32)',
+    title: { en: 'ONE Fleet Merge', vi: 'ONE Fleet Merge', ko: 'ONE 함대 합치기', zh: 'ONE 舰队合成' },
+    badge: { en: 'Solo • 2048', vi: '1 người • 2048', ko: '솔로 • 2048', zh: '单人 • 2048' },
+    subtitle: {
+      en: 'Slide matching cargo together and launch the ONE Apus flagship.',
+      vi: 'Ghép hàng và tàu cùng hạng để đưa kỳ hạm ONE Apus vào cảng.',
+      ko: '같은 화물을 합쳐 ONE 아푸스 기함을 진수하세요.',
+      zh: '滑动合并同级船只，打造 ONE Apus 旗舰。',
+    },
+    meta: { en: 'Classic & Harbor Surge', vi: 'Cổ điển & Biến động cảng', ko: '클래식 · 항만 조류', zh: '经典与港湾潮汐' },
+    highlights: {
+      en: ['4×4 harbor', '12 fleet classes'], vi: ['Cảng 4×4', '12 hạng đội tàu'],
+      ko: ['4×4 항구', '함종 12개'], zh: ['4×4 港池', '12 种船型'],
+    },
+    Component: lazy(() => import('./games/fleet-merge/FleetMergeApp.js')),
+  },
 ];
 
 export function getGameIcon(icon: GameRegistryEntry['icon']) {
+  if (icon === 'fleet-merge') return Layers3;
   if (icon === 'harbor-race') return Flag;
   if (icon === 'harbor-stack') return Container;
   return icon === 'monopoly' ? Ship : Anchor;

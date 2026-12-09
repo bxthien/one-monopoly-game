@@ -46,35 +46,39 @@ export function harborFleet(scene: T.Scene, playing: boolean) {
     );
     return root;
   }
-  const tug = vessel(harborAssets.tug, 2.25, 0, -0.81, 4.4);
+  const tugZ = playing ? 4.95 : 7.05;
+  const tugRadiusX = playing ? 6.45 : 7.6;
+  const tug = vessel(harborAssets.tug, 2.25, 0, -0.81, tugZ);
   const liner = vessel(
     harborAssets.ship,
-    playing ? 3.8 : 5.3,
-    playing ? 4.85 : 2.6,
+    playing ? 3.8 : 5.4,
+    playing ? 4.85 : 3.2,
     -0.91,
-    playing ? -5.9 : -5.35,
+    playing ? -5.9 : -7.65,
     0.08,
   );
-  const truck = vessel(harborAssets.truck, 1.22, -2, 0.02, 2.54);
-  if (!playing) vessel(harborAssets.crane, 2.3, 2.45, 0.03, -3.76, Math.PI);
+  const truckZ = playing ? 2.54 : 5.02;
+  const truckSpan = playing ? 2.85 : 4.2;
+  const truck = vessel(harborAssets.truck, 1.15, -2, 0.02, truckZ);
+  if (!playing) vessel(harborAssets.crane, 2.3, 3.05, 0.03, -6.12, Math.PI);
   return {
     tug,
     animate(t: number) {
       // Follow a continuous oval outside the quay. Heading is the tangent of the track.
       const phase = t * 0.115 + 0.82;
       tug.position.set(
-        6.45 * Math.sin(phase),
+        tugRadiusX * Math.sin(phase),
         -0.83 + 0.032 * Math.sin(t * 2),
-        4.95 + 0.9 * Math.cos(phase),
+        tugZ + 0.9 * Math.cos(phase),
       );
       tug.rotation.set(
         0.024 * Math.sin(t * 1.45),
-        Math.atan2(0.9 * Math.sin(phase), 6.45 * Math.cos(phase)),
+        Math.atan2(0.9 * Math.sin(phase), tugRadiusX * Math.cos(phase)),
         0.018 * Math.cos(t * 2),
       );
       liner.position.y = -0.91 + 0.022 * Math.sin(t * 0.84);
       liner.rotation.x = 0.013 * Math.sin(t * 0.8);
-      truck.position.x = 2.85 * Math.sin(t * 0.16 - 0.6);
+      truck.position.x = truckSpan * Math.sin(t * 0.16 - 0.6);
       truck.rotation.y = Math.cos(t * 0.16 - 0.6) > 0 ? 0 : Math.PI;
     },
     dispose() {

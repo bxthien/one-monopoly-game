@@ -2,72 +2,209 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { harborFleet } from './harborFleet.js';
 import { harborWater } from './harborWater.js';
-import type { Load } from './campaign.js';
+import {
+  BUILDINGS,
+  GRID_SIZE,
+  canPlaceTier,
+  cellBonusSummary,
+  isGoldenFloor,
+  type BuildingTier,
+  type CityCell,
+  type Load,
+} from './campaign.js';
 
-const colors = ['#d63c76', '#008785', '#eba637', '#317daf', '#e06c45'];
-const plotSites = [
-  [-2.2, -1.5],
-  [1.4, -1.5],
-  [-2.2, 1.15],
-  [1.4, 1.15],
-];
 export const tier = 0.65;
+
 export type Pose = {
+  trolleyX: number;
   x: number;
   y: number;
   width: number;
   count: number;
   time: number;
   released: boolean;
+  tilt: number;
+  sway: number;
+  fever: boolean;
 };
-export function createHarbor(
-  canvas: HTMLCanvasElement,
-  playing: boolean,
-  plots: number[],
-  onPlot: (n: number) => void,
-  revealPlot: number | null = null,
-) {
+
+export interface HarborSceneOptions {
+  playing: boolean;
+  grid: readonly CityCell[];
+  selectedTier: BuildingTier;
+  selectedPlot: number | null;
+  revealPlot: number | null;
+  onPlot: (index: number) => void;
+  onTapPlay?: () => void;
+}
+
+export interface HarborSceneHandle {
+  draw: (pose: Pose, landed: Load[]) => void;
+  quarterTurn: (dir: number) => void;
+  zoomBy: (factor: number) => void;
+  resetCamera: () => void;
+  triggerLandingFx: (x: number, y: number, perfect: boolean, golden: boolean) => void;
+  dispose: () => void;
+}
+
+const CELL_STEP = 1.56;
+const CELL_PAD = 1.34;
+const HALF_GRID = (GRID_SIZE - 1) / 2;
+
+export function plotWorldPos(index: number): [number, number] {
+  const row = Math.floor(index / GRID_SIZE);
+  const col = index % GRID_SIZE;
+  return [(col - HALF_GRID) * CELL_STEP, (row - HALF_GRID) * CELL_STEP];
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function createCorrugatedBumpTexture(): T.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  for (let x = 0; x < 256; x++) {
+    const wave = Math.round(128 + 115 * Math.sin((x / 256) * Math.PI * 24));
+    ctx.fillStyle = `rgb(${wave},${wave},${wave})`;
+    ctx.fillRect(x, 0, 1, 64);
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.wrapS = T.RepeatWrapping;
+  tex.wrapT = T.RepeatWrapping;
+  return tex;
+}
+
+function createPortApronTexture(isMap: boolean): T.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#ddd2b7';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  // Subtle concrete grain & weathered speckles (inspired by harbor-stack-bg.webp)
+  for (let i = 0; i < 14000; i++) {
+    const frac = (n: number) => n - Math.floor(n);
+    const x = frac(Math.sin(i * 12.9898) * 43758.5453) * 1024;
+    const y = frac(Math.cos(i * 39.346) * 17739.413) * 1024;
+    ctx.fillStyle = i % 3 ? 'rgba(84,78,62,0.14)' : 'rgba(255,250,234,0.22)';
+    ctx.fillRect(x, y, 1 + (i % 3), 1 + (i % 2));
+  }
+
+  // Concrete slab expansion joints
+  ctx.strokeStyle = 'rgba(110,104,88,0.28)';
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= 8; i++) {
+    const p = i * 128;
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, 1024);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, p);
+    ctx.lineTo(1024, p);
+    ctx.stroke();
+  }
+
+  // Crisp industrial yellow painted harbor safety border & lane markings
+  ctx.strokeStyle = 'rgba(232,179,48,0.72)';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(24, 24, 976, 976);
+  if (!isMap) {
+    ctx.setLineDash([28, 18]);
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(80, 740);
+    ctx.lineTo(944, 740);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
+
+export function createHarbor(canvas: HTMLCanvasElement, options: HarborSceneOptions): HarborSceneHandle {
+  const { playing, grid, selectedTier, selectedPlot, revealPlot, onPlot, onTapPlay } = options;
+
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: true,
-    powerPreference: 'low-power',
+    powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
-  renderer.setClearColor('#d5e9e5');
+  const gl = renderer.getContext();
+  const vendorExt = gl.getExtension('WEBGL_debug_renderer_info');
+  const isSoftware =
+    vendorExt &&
+    /swiftshader|llvmpipe|softpipe|software/i.test(
+      String(gl.getParameter(vendorExt.UNMASKED_RENDERER_WEBGL)),
+    );
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isSoftware ? 1 : 2));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = new T.Scene();
-  const camera = new T.OrthographicCamera(-9, 9, 7, -7, 0.1, 160);
+  const skyLow = new T.Color('#c7e6ea');
+  const skyMid = new T.Color('#a4d7eb');
+  const skyHigh = new T.Color('#f4d2a6');
+  const liveSky = skyLow.clone();
+  scene.background = liveSky;
+  scene.fog = new T.Fog(liveSky, 26, 78);
+
+  // Cinematic 3D PerspectiveCamera in both modes:
+  // Play Mode uses a crisp 26° telephoto lens at the classic (5, 5, 20) 3/4 harbor angle;
+  // Map Mode uses a 36° lens over the 6x6 port city island.
+  const camera = new T.PerspectiveCamera(playing ? 26 : 36, 1, 0.3, 180);
+
   const geometry = new T.BoxGeometry(1, 1, 1);
-  const round = new T.CylinderGeometry(1, 1, 1, 12);
+  const round = new T.CylinderGeometry(1, 1, 1, 14);
+  const sphere = new T.SphereGeometry(1, 10, 8);
+  const ringGeo = new T.RingGeometry(0.95, 1.35, 32);
+  const panel = new T.PlaneGeometry(1, 1);
+  const rocks = new T.DodecahedronGeometry(1, 0);
+
+  const corrugatedBump = createCorrugatedBumpTexture();
+  const pavementTex = createPortApronTexture(!playing);
+
   const materials = new Map<string, T.MeshStandardMaterial>();
-  const buffers = new Set<T.BufferGeometry>([geometry, round]);
+  const buffers = new Set<T.BufferGeometry>([geometry, round, sphere, ringGeo, panel, rocks]);
   const world = new T.Group();
-  scene.add(world, new T.HemisphereLight(0xffffee, 0x649399, 1.78));
-  const sun = new T.DirectionalLight(0xffefce, 2.4);
-  sun.position.set(-6, 12, 8);
+
+  // Warm sunlit industrial harbor lighting
+  const hemi = new T.HemisphereLight('#fffdf0', '#4f858f', 1.45);
+  const sun = new T.DirectionalLight('#ffebbd', 2.6);
+  sun.position.set(-10, 17, 12);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, {
-    left: -10,
-    right: 10,
-    top: 14,
-    bottom: -10,
-    near: 0.1,
-    far: 40,
+    left: -14,
+    right: 14,
+    top: 16,
+    bottom: -14,
+    near: 1,
+    far: 56,
   });
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.normalBias = 0.022;
-  sun.shadow.bias = -0.0003;
-  scene.add(sun);
+  sun.shadow.mapSize.set(isSoftware ? 512 : 2048, isSoftware ? 512 : 2048);
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.bias = -0.0004;
+
+  const rim = new T.DirectionalLight('#7ad6f5', 0.85);
+  rim.position.set(12, 8, -12);
+  scene.add(world, hemi, sun, rim);
+
   const fleet = harborFleet(scene, playing);
   const water = harborWater();
   scene.add(water.mesh);
+
   const transfers = new Map<string, T.MeshBasicMaterial>();
-  const panel = new T.PlaneGeometry(1, 1);
-  buffers.add(panel);
+
   function stencil(
     parent: T.Group,
     text: string,
@@ -84,7 +221,7 @@ export function createHarbor(
       ink.width = 256;
       ink.height = 72;
       const ctx = ink.getContext('2d')!;
-      ctx.fillStyle = '#fff7e3';
+      ctx.fillStyle = '#fff9e8';
       ctx.textAlign = 'center';
       ctx.font = 'bold 54px monospace';
       ctx.fillText(text, 128, 54, 248);
@@ -105,6 +242,7 @@ export function createHarbor(
     if (flat) label.rotation.x = -Math.PI / 2;
     parent.add(label);
   }
+
   function solid(
     parent: T.Group,
     color: string,
@@ -115,11 +253,21 @@ export function createHarbor(
     h: number,
     d: number,
     shape: T.BufferGeometry = geometry,
+    opts?: { bump?: boolean; metalness?: number; roughness?: number; emissive?: string; emissiveIntensity?: number },
   ) {
-    let mat = materials.get(color);
+    const key = `${color}|${opts?.bump ? 1 : 0}|${opts?.metalness ?? 0}|${opts?.roughness ?? 0.76}|${opts?.emissive ?? ''}`;
+    let mat = materials.get(key);
     if (!mat) {
-      mat = new T.MeshStandardMaterial({ color, roughness: 0.82 });
-      materials.set(color, mat);
+      mat = new T.MeshStandardMaterial({
+        color,
+        roughness: opts?.roughness ?? 0.76,
+        metalness: opts?.metalness ?? 0.06,
+        bumpMap: opts?.bump ? corrugatedBump : null,
+        bumpScale: opts?.bump ? 0.06 : 0,
+        emissive: opts?.emissive ? new T.Color(opts.emissive) : new T.Color('#000000'),
+        emissiveIntensity: opts?.emissiveIntensity ?? 0,
+      });
+      materials.set(key, mat);
     }
     const mesh = new T.Mesh(shape, mat);
     mesh.castShadow = true;
@@ -129,7 +277,7 @@ export function createHarbor(
     parent.add(mesh);
     return mesh;
   }
-  // Batch the little ribs, windows and quay fittings into one draw per material.
+
   function batch(group: T.Group) {
     const batches = new Map<T.Material, T.BufferGeometry[]>();
     for (const obj of [...group.children]) {
@@ -153,270 +301,689 @@ export function createHarbor(
       }
     }
   }
+
   function box(x: number, y: number, z: number, w: number, h: number, d: number, c: string) {
     return solid(world, c, x, y, z, w, h, d);
   }
-  function container(i: number) {
-    const g = new T.Group(),
-      c = colors[i % colors.length];
-    solid(g, c, 0, 0, 0, 2.5, 0.61, 1.1);
-    for (let k = -1.08; k <= 1.1; k += 0.22) solid(g, c, k, 0, 0.56, 0.048, 0.53, 0.045);
-    for (const y of [-0.28, 0.28]) solid(g, '#e6e0cc', 0, y, 0.58, 2.46, 0.04, 0.025);
-    stencil(g, 'ONE', -0.44, 0.045, 0.591, 0.67, 0.25);
-    stencil(g, 'OCU ' + String(3104 + i), 0.7, 0.15, 0.591, 0.58, 0.105);
-    for (const x of [-1.18, 1.18])
-      for (const y of [-0.254, 0.254]) solid(g, '#9d987f', x, y, 0.567, 0.12, 0.082, 0.064);
-    for (let k = -1.12; k < 1.14; k += 0.16) solid(g, c, k, 0.311, 0, 0.045, 0.024, 1.03);
-    solid(g, '#493f39', 1.257, 0, 0, 0.026, 0.53, 0.024);
-    for (const z of [-0.28, 0.28]) solid(g, '#bac6b7', 1.258, 0, z, 0.033, 0.51, 0.035);
+
+  // Corrugated steel container / architectural floor module for Play Mode
+  function container(i: number, goldenOverride = false) {
+    const spec = BUILDINGS[selectedTier];
+    const isGold = goldenOverride || isGoldenFloor(i);
+    const bodyColor = isGold ? '#f0b62b' : i % 2 === 0 ? spec.color : spec.roof;
+    const g = new T.Group();
+    solid(g, bodyColor, 0, 0, 0, 2.5, 0.61, 1.12, geometry, {
+      bump: true,
+      metalness: isGold ? 0.45 : 0.18,
+      roughness: isGold ? 0.35 : 0.58,
+      emissive: isGold ? '#c97e00' : undefined,
+      emissiveIntensity: isGold ? 0.22 : 0,
+    });
+    // Steel corner frame & top/bottom rails
+    for (const y of [-0.285, 0.285]) {
+      solid(g, isGold ? '#fff3b8' : spec.wall, 0, y, 0.575, 2.48, 0.045, 0.03);
+      solid(g, isGold ? '#fff3b8' : spec.wall, 0, y, -0.575, 2.48, 0.045, 0.03);
+    }
+    for (const x of [-1.21, 1.21]) {
+      for (const y of [-0.26, 0.26]) {
+        solid(g, '#525c59', x, y, 0.56, 0.13, 0.09, 0.07, geometry, { metalness: 0.45, roughness: 0.5 });
+      }
+    }
+    // Warm sunlit windows on front/back faces
+    for (const wx of [-0.82, -0.28, 0.28, 0.82]) {
+      solid(g, isGold ? '#fffbe0' : '#fff5c7', wx, 0.01, 0.572, 0.28, 0.26, 0.025, geometry, {
+        emissive: '#ffdf8a',
+        emissiveIntensity: isGold ? 0.45 : 0.18,
+        roughness: 0.25,
+      });
+    }
+    // Branded ONE magenta stripe on golden bonus containers
+    if (isGold) {
+      solid(g, '#be165e', 0, 0, 0.576, 0.68, 0.26, 0.024);
+      stencil(g, 'ONE', 0, 0.01, 0.592, 0.62, 0.22);
+    } else {
+      stencil(g, 'ONE', -0.45, 0.02, -0.585, 0.66, 0.24);
+    }
+    solid(g, '#3d4547', 1.258, 0, 0, 0.028, 0.54, 0.03);
     batch(g);
     return g;
   }
-  function building(i: number, x: number, z: number) {
-    const h = [1, 0.72, 1.8, 1.25][i];
-    box(x, h / 2 + 0.04, z, 1.9, h, 1.45, ['#ffe8b9', '#fff2cf', '#b7e4de', '#eef4d9'][i]);
-    box(x, h + 0.13, z, 2.12, 0.22, 1.64, ['#e86d53', '#189c98', '#518da3', '#c34170'][i]);
-    for (let y = 0.38; y < h + 0.05; y += 0.52)
-      for (const dx of [-0.64, 0, 0.64]) box(x + dx, y, z + 0.732, 0.33, 0.27, 0.04, '#24637a');
-    if (i === 1)
-      for (let k = 0; k < 7; k++)
-        box(x - 0.85 + k * 0.28, 0.7, z + 0.87, 0.28, 0.1, 0.42, k % 2 ? '#fff4d6' : '#ee8060');
-    if (i === 0) {
-      for (const side of [-1, 1]) {
-        const roof = box(x, h + 0.29, z + 0.34 * side, 2.18, 0.12, 0.88, '#b65641');
-        roof.rotation.x = side * 0.38;
-      }
-      box(x + 0.64, h + 0.47, z - 0.25, 0.22, 0.39, 0.19, '#9a6954');
+
+  // Detailed 3D architecture for all 4 building tiers on the 6x6 harbor island
+  function buildTower(
+    parent: T.Group,
+    cell: NonNullable<CityCell>,
+    plotIdx: number,
+    x: number,
+    z: number,
+  ) {
+    const spec = BUILDINGS[cell.tier];
+    const bonus = cellBonusSummary(grid, plotIdx);
+    const ratio = Math.max(0.38, Math.min(1, cell.floors / spec.target));
+    const baseHeights = [0.92, 1.55, 2.45, 3.6];
+    const h = baseHeights[cell.tier] * (0.45 + 0.55 * ratio);
+    const footprint = [0.94, 0.98, 1.02, 1.06][cell.tier];
+
+    // District bonus golden plaza ring under Grand Gold Towers
+    if (bonus.district) {
+      solid(parent, '#f2be35', x, 0.06, z, CELL_PAD - 0.04, 0.04, CELL_PAD - 0.04, geometry, {
+        emissive: '#d69012',
+        emissiveIntensity: 0.24,
+        metalness: 0.3,
+        roughness: 0.45,
+      });
     }
-    if (i === 2)
-      for (let y = 0.64; y < h + 0.04; y += 0.52) {
-        box(x, y, z + 0.8, 2.03, 0.07, 0.3, '#e9e1c7');
-        box(x, y + 0.12, z + 0.94, 2.03, 0.11, 0.038, '#567a7a');
+
+    // Main architectural body
+    solid(parent, spec.wall, x, h / 2 + 0.05, z, footprint, h, footprint, geometry, {
+      roughness: cell.tier === 3 ? 0.35 : 0.72,
+      metalness: cell.tier === 3 ? 0.22 : 0.05,
+    });
+    // Colored base plinth + top cornice band
+    solid(parent, spec.color, x, 0.14, z, footprint + 0.06, 0.16, footprint + 0.06);
+    solid(parent, spec.color, x, h + 0.11, z, footprint + 0.1, 0.14, footprint + 0.1);
+
+    // Multi-sided reflective windows
+    const rows = Math.max(1, Math.floor(h / 0.4));
+    const winColor = cell.tier === 3 ? '#fff3ba' : '#215a73';
+    for (let r = 0; r < rows; r++) {
+      const wy = 0.34 + r * 0.39;
+      if (wy > h - 0.06) break;
+      for (const d of [-0.28, 0, 0.28]) {
+        const winOpts =
+          cell.tier === 3
+            ? { emissive: '#ffdf78', emissiveIntensity: 0.3, roughness: 0.2, metalness: 0.3 }
+            : { roughness: 0.25, metalness: 0.2 };
+        solid(parent, winColor, x + d, wy, z + footprint / 2 + 0.014, 0.17, 0.19, 0.02, geometry, winOpts);
+        solid(parent, winColor, x + footprint / 2 + 0.014, wy, z + d, 0.02, 0.19, 0.17, geometry, winOpts);
+        solid(parent, winColor, x + d, wy, z - footprint / 2 - 0.014, 0.17, 0.19, 0.02, geometry, winOpts);
+        solid(parent, winColor, x - footprint / 2 - 0.014, wy, z + d, 0.02, 0.19, 0.17, geometry, winOpts);
       }
-    if (i === 3)
-      for (const dx of [-0.52, 0.24]) box(x + dx, 0.4, z + 0.74, 0.56, 0.68, 0.04, '#697976');
-    if (i !== 0) box(x + 0.5, h + 0.31, z - 0.24, 0.49, 0.25, 0.34, '#a5aeaa');
+    }
+
+    if (cell.tier === 0) {
+      // Tier 0 (Blue): Sloped nautical roof + chimney + side shrub
+      for (const side of [-1, 1]) {
+        const slope = solid(parent, spec.roof, x, h + 0.27, z + 0.23 * side, footprint + 0.14, 0.09, 0.58);
+        slope.rotation.x = side * 0.44;
+      }
+      solid(parent, '#556c78', x + 0.28, h + 0.38, z - 0.18, 0.15, 0.28, 0.15);
+      solid(parent, '#568c64', x - 0.46, 0.18, z + 0.42, 0.18, 0.18, 0.18, rocks);
+    } else if (cell.tier === 1) {
+      // Tier 1 (Red): Striped port market awnings + rooftop cupola sign
+      for (let k = 0; k < 5; k++) {
+        solid(
+          parent,
+          k % 2 ? '#fff4d6' : spec.color,
+          x - 0.36 + k * 0.18,
+          0.38,
+          z + footprint / 2 + 0.13,
+          0.18,
+          0.075,
+          0.24,
+        );
+      }
+      solid(parent, spec.roof, x, h + 0.29, z, 0.62, 0.22, 0.62);
+      solid(parent, '#fff3cf', x, h + 0.45, z, 0.36, 0.1, 0.36);
+    } else if (cell.tier === 2) {
+      // Tier 2 (Green): Terraced wrap-around balconies + lush rooftop garden
+      for (let by = 0.56; by < h; by += 0.54) {
+        solid(parent, '#ecf7f2', x, by, z, footprint + 0.15, 0.055, footprint + 0.15);
+      }
+      solid(parent, '#29ab8b', x, h + 0.22, z, 0.78, 0.1, 0.78);
+      solid(parent, '#4e8a62', x - 0.2, h + 0.38, z - 0.14, 0.24, 0.24, 0.24, rocks);
+      solid(parent, '#6da871', x + 0.22, h + 0.34, z + 0.16, 0.18, 0.18, 0.18, rocks);
+    } else {
+      // Tier 3 (Gold): Stepped ONE Grand Skyscraper with magenta band & glowing spire
+      solid(parent, spec.roof, x, h + 0.36, z, 0.78, 0.38, 0.78, geometry, {
+        metalness: 0.35,
+        roughness: 0.35,
+      });
+      solid(parent, '#be165e', x, h + 0.58, z, 0.62, 0.12, 0.62);
+      solid(parent, '#f7d55e', x, h + 0.78, z, 0.46, 0.28, 0.46, geometry, {
+        metalness: 0.45,
+        roughness: 0.3,
+        emissive: '#d69012',
+        emissiveIntensity: 0.25,
+      });
+      solid(parent, '#fff3b0', x, h + 1.22, z, 0.075, 0.64, 0.075, round, {
+        emissive: '#ffe985',
+        emissiveIntensity: 0.7,
+      });
+    }
   }
-  const landW = playing ? 9 : 8.6;
-  box(0, -0.44, 0, landW, 0.63, 5.8, '#668f96');
-  box(0, -0.09, 0, landW + 0.1, 0.18, 5.9, '#e8d5aa');
-  for (let x = -3.8; x < 4; x += 0.75) {
-    box(x, -0.1, 2.97, 0.37, 0.12, 0.05, '#36525d');
-    if (Math.round((x + 3.8) / 0.75) % 3 === 0)
-      solid(world, '#344851', x, -0.38, 2.99, 0.17, 0.25, 0.12, round);
+
+  // Harbor Quay Island
+  const landW = playing ? 9.4 : 11.4;
+  const landD = playing ? 6.0 : 11.4;
+  box(0, -0.46, 0, landW, 0.66, landD, '#5d838a');
+  box(0, -0.09, 0, landW + 0.14, 0.18, landD + 0.14, '#e5d3a8');
+
+  // Hanging black rubber tire fenders & sea ladders along waterfront wall (inspired by harbor-stack-bg.webp)
+  const edgeZ = landD / 2;
+  const edgeSpan = landW / 2 - 0.7;
+  for (let x = -edgeSpan; x <= edgeSpan; x += 1.25) {
+    solid(world, '#242d32', x, -0.34, edgeZ + 0.08, 0.24, 0.24, 0.12, round, { roughness: 0.9 });
+    box(x, -0.1, edgeZ + 0.07, 0.36, 0.1, 0.05, '#3b545e');
   }
-  const apron = document.createElement('canvas');
-  apron.width = 768;
-  apron.height = 512;
-  const surface = apron.getContext('2d')!;
-  surface.fillStyle = '#e4d7b8';
-  surface.fillRect(0, 0, 768, 512);
-  for (let i = 0; i < 9000; i++) {
-    const frac = (n: number) => n - Math.floor(n);
-    const x = frac(Math.sin(i * 12.9898) * 43758.5453) * 768,
-      y = frac(Math.cos(i * 39.346) * 17739.413) * 512;
-    surface.fillStyle = i % 3 ? '#726e5820' : '#fffae742';
-    surface.fillRect(x, y, 1 + (i % 3), 1);
+  // Yellow iron ladder descending into water
+  for (const lx of [-2.1, 2.1]) {
+    box(lx - 0.14, -0.34, edgeZ + 0.06, 0.04, 0.52, 0.04, '#c79634');
+    box(lx + 0.14, -0.34, edgeZ + 0.06, 0.04, 0.52, 0.04, '#c79634');
+    for (const ly of [-0.18, -0.32, -0.46]) {
+      box(lx, ly, edgeZ + 0.07, 0.28, 0.035, 0.035, '#d9a73b');
+    }
   }
-  surface.strokeStyle = '#9f9c8755';
-  surface.lineWidth = 1.6;
-  for (let i = 0; i < 8; i++) {
-    surface.beginPath();
-    surface.moveTo(i * 112, 0);
-    surface.lineTo(i * 112, 512);
-    surface.stroke();
+  for (const x of [-edgeSpan + 0.25, -1.6, 0.6, 2.8, edgeSpan - 0.25]) {
+    box(x, 0.064, edgeZ - 0.02, 0.26, 0.08, 0.16, '#56605c');
+    solid(world, '#c79332', x, 0.15, edgeZ - 0.02, 0.092, 0.16, 0.092, round);
+    solid(world, '#edb844', x, 0.235, edgeZ - 0.02, 0.13, 0.055, 0.13, round);
   }
-  for (let i = 0; i < 5; i++) {
-    surface.beginPath();
-    surface.moveTo(0, i * 116);
-    surface.lineTo(768, i * 116);
-    surface.stroke();
-  }
-  const pavement = new T.CanvasTexture(apron);
-  pavement.colorSpace = T.SRGBColorSpace;
-  const concrete = new T.MeshStandardMaterial({ map: pavement, roughness: 0.97 });
+
+  const concrete = new T.MeshStandardMaterial({ map: pavementTex, roughness: 0.94 });
   const pavementFace = new T.Mesh(panel, concrete);
   pavementFace.rotation.x = -Math.PI / 2;
-  pavementFace.scale.set(landW + 0.08, 5.88, 1);
-  pavementFace.position.y = 0.003;
+  pavementFace.scale.set(landW + 0.08, landD + 0.08, 1);
+  pavementFace.position.y = 0.004;
+  pavementFace.receiveShadow = true;
   world.add(pavementFace);
-  // Fender piles, mooring posts and an apron road give the quay a working waterline.
-  box(0, 0.014, 2.55, landW - 0.17, 0.025, 0.58, '#657478');
-  for (let x = -3.9; x <= 3.9; x += 0.68) {
-    box(x, 0.035, 2.55, 0.28, 0.012, 0.045, '#ede7cd');
-    box(x, -0.48, 2.922, 0.048, 0.5, 0.08, '#485d62');
+
+  // Coastal service road
+  const roadZ = playing ? 2.55 : 5.02;
+  box(0, 0.015, roadZ, landW - 0.3, 0.025, 0.56, '#5c6b70');
+  for (let x = -edgeSpan; x <= edgeSpan; x += 0.78) {
+    box(x, 0.034, roadZ, 0.28, 0.012, 0.045, '#f2dfa8');
   }
-  for (const x of [-3.6, -1.6, 0.55, 2.6, 3.7]) {
-    box(x, 0.064, 2.9, 0.26, 0.08, 0.16, '#5c6660');
-    solid(world, '#b7853a', x, 0.15, 2.9, 0.092, 0.16, 0.092, round);
-    solid(world, '#e7b546', x, 0.235, 2.9, 0.13, 0.055, 0.13, round);
-  }
-  box(1.35, -0.13, -3.32, 5.8, 0.26, 1.1, '#a5987a');
-  for (let x = -1.2; x < 4; x += 0.46) box(x, 0.009, -3.32, 0.032, 0.018, 1.05, '#736f60');
-  for (const x of [-1.2, 0.7, 2.5, 3.9])
-    solid(world, '#52615e', x, -0.4, -3.7, 0.1, 0.9, 0.1, round);
-  // A striped lighthouse stands offshore beyond the working quay.
-  solid(world, '#c7bc96', -5.6, -0.47, -3.9, 1.12, 0.55, 1.12, round);
-  for (let j = 0; j < 5; j++)
+
+  // Timber north pier
+  const pierZ = playing ? -3.38 : -6.16;
+  box(1.5, -0.13, pierZ, 6.4, 0.26, 1.12, '#a39374');
+  for (let x = -1.4; x < 4.6; x += 0.46) box(x, 0.009, pierZ, 0.032, 0.018, 1.06, '#706b5c');
+  for (const x of [-1.2, 0.7, 2.5, 4.3]) solid(world, '#52615e', x, -0.4, pierZ - 0.38, 0.1, 0.9, 0.1, round);
+
+  // Offshore striped lighthouse
+  const lhX = playing ? -5.8 : -7.6;
+  const lhZ = playing ? -4.1 : -6.3;
+  solid(world, '#c7bc96', lhX, -0.47, lhZ, 1.14, 0.56, 1.14, round);
+  for (let j = 0; j < 5; j++) {
     solid(
       world,
       j % 2 ? '#d66950' : '#fff4d3',
-      -5.6,
+      lhX,
       j * 0.43,
-      -3.9,
+      lhZ,
       0.42 - j * 0.035,
       0.44,
       0.42 - j * 0.035,
       round,
     );
-  solid(world, '#ebb241', -5.6, 2.08, -3.9, 0.31, 0.32, 0.31, round);
-  solid(world, '#294c59', -5.6, 2.31, -3.9, 0.46, 0.13, 0.46, round);
-  const rocks = new T.DodecahedronGeometry(1, 0);
-  buffers.add(rocks);
+  }
+  solid(world, '#ffd15c', lhX, 2.08, lhZ, 0.31, 0.32, 0.31, round, {
+    emissive: '#ffcf54',
+    emissiveIntensity: 0.65,
+  });
+  solid(world, '#294c59', lhX, 2.31, lhZ, 0.46, 0.13, 0.46, round);
   for (let j = 0; j < 8; j++) {
     const a = j * 2.4;
     solid(
       world,
       j % 2 ? '#84938a' : '#a0a997',
-      -5.6 + Math.cos(a) * 0.94,
+      lhX + Math.cos(a) * 0.94,
       -0.52,
-      -3.9 + Math.sin(a) * 0.82,
+      lhZ + Math.sin(a) * 0.82,
       0.69,
       0.5,
       0.61,
       rocks,
     );
   }
-  for (const dx of [-0.24, 0.24])
-    for (const dz of [-0.24, 0.24]) box(-5.6 + dx, 2.11, -3.9 + dz, 0.035, 0.37, 0.035, '#465c5d');
+
+  // Drifting fluffy clouds & soaring seagulls for atmospheric depth
+  const clouds: { group: T.Group; speed: number; baseZ: number }[] = [];
+  for (let c = 0; c < 6; c++) {
+    const cg = new T.Group();
+    const y = playing ? 6.2 + c * 2.4 : 8.5 + (c % 3) * 1.4;
+    const z = playing ? -10 - (c % 3) * 4 : -13 + c * 4.5;
+    solid(cg, '#ffffff', 0, 0, 0, 2.4, 0.72, 1.3, sphere, { roughness: 0.95 });
+    solid(cg, '#fffdf7', -1.0, -0.12, 0.2, 1.45, 0.58, 1.0, sphere, { roughness: 0.95 });
+    solid(cg, '#fffdf7', 1.05, -0.1, -0.15, 1.55, 0.6, 1.05, sphere, { roughness: 0.95 });
+    cg.position.set(-18 + c * 7.5, y, z);
+    scene.add(cg);
+    clouds.push({ group: cg, speed: 0.38 + (c % 3) * 0.18, baseZ: z });
+  }
+
+  const gulls: { group: T.Group; leftWing: T.Mesh; rightWing: T.Mesh; radius: number; y: number; offset: number }[] = [];
+  for (let b = 0; b < 3; b++) {
+    const bg = new T.Group();
+    solid(bg, '#ffffff', 0, 0, 0, 0.24, 0.08, 0.1);
+    const lw = solid(bg, '#f8fafc', -0.18, 0.02, 0, 0.24, 0.03, 0.12);
+    const rw = solid(bg, '#f8fafc', 0.18, 0.02, 0, 0.24, 0.03, 0.12);
+    scene.add(bg);
+    gulls.push({ group: bg, leftWing: lw, rightWing: rw, radius: 6.2 + b * 2.1, y: 4.8 + b * 1.6, offset: b * 2.1 });
+  }
+
   const picks: T.Object3D[] = [];
+  const validBeacons: T.Mesh[] = [];
   let newBuilding: T.Group | undefined;
   let arrivalStart: number | undefined;
+  const hoverRing = new T.Group();
+
   if (!playing) {
-    box(-0.39, 0.04, 0, 0.34, 0.024, 5.75, '#9baea8');
-    box(0, 0.04, -0.17, 8.3, 0.024, 0.3, '#9baea8');
-    for (let k = -3; k <= 3; k++) box(k, 0.059, -0.17, 0.34, 0.012, 0.04, '#fff6d9');
-    for (const x of [-3.99, 3.83])
-      for (const z of [-2.35, -0.85, 1.2, 2.42]) {
+    const gridSpan = GRID_SIZE * CELL_STEP;
+    for (let i = 0; i <= GRID_SIZE; i++) {
+      const pos = (i - GRID_SIZE / 2) * CELL_STEP;
+      box(pos, 0.016, 0, 0.08, 0.014, gridSpan, '#9ab0aa');
+      box(0, 0.016, pos, gridSpan, 0.014, 0.08, '#9ab0aa');
+    }
+
+    for (const x of [-5.25, 5.25]) {
+      for (const z of [-4.2, -1.6, 1.4, 3.8]) {
         solid(world, '#946e49', x, 0.23, z, 0.075, 0.46, 0.075, round);
-        solid(world, '#668f68', x, 0.64, z, 0.29, 0.37, 0.28, rocks);
-        solid(world, '#7da773', x + 0.12, 0.76, z - 0.05, 0.24, 0.25, 0.22, rocks);
-      }
-    for (const [p, [x, z]] of plotSites.entries()) {
-      const lot = box(x, 0.022, z, 3.12, 0.045, 2.16, '#c2d2ae');
-      const site = plots.indexOf(p);
-      if (site >= 0) {
-        const first = world.children.length;
-        building(site, x, z);
-        if (p === revealPlot && !reducedMotion) {
-          newBuilding = new T.Group();
-          for (const part of world.children.slice(first)) newBuilding.add(part);
-          world.add(newBuilding);
-        }
-      } else {
-        for (const dx of [-1, 1]) box(x + dx, 0.09, z, 0.08, 0.12, 1.12, '#fcf6d9');
-        stencil(world, String(p + 1).padStart(2, '0'), x, 0.054, z, 1.25, 0.72, true);
-        const hit = lot.clone();
-        hit.visible = false;
-        hit.userData.plot = p;
-        scene.add(hit);
-        picks.push(hit);
+        solid(world, '#5e8b61', x, 0.64, z, 0.3, 0.38, 0.28, rocks);
+        solid(world, '#79a86f', x + 0.12, 0.76, z - 0.05, 0.24, 0.25, 0.22, rocks);
       }
     }
+
+    const activeSpec = BUILDINGS[selectedTier];
+
+    for (let i = 0; i < GRID_SIZE * GRID_SIZE; i++) {
+      const [x, z] = plotWorldPos(i);
+      const cell = grid[i];
+      const valid = canPlaceTier(grid, i, selectedTier);
+      const isSelected = selectedPlot === i;
+
+      const padColor = cell ? '#d9e0cc' : valid ? '#bfe6cc' : '#cfd7cc';
+      const lot = box(x, 0.022, z, CELL_PAD, 0.044, CELL_PAD, padColor);
+
+      if (cell) {
+        const holder = i === revealPlot && !reducedMotion ? new T.Group() : world;
+        buildTower(holder, cell, i, x, z);
+        if (holder !== world) {
+          newBuilding = holder;
+          world.add(holder);
+        }
+      } else if (valid) {
+        const beaconMat = new T.MeshStandardMaterial({
+          color: activeSpec.color,
+          emissive: activeSpec.color,
+          emissiveIntensity: 0.35,
+          roughness: 0.45,
+        });
+        materials.set(`beacon-${i}`, beaconMat);
+        const beacon = new T.Mesh(geometry, beaconMat);
+        beacon.position.set(x, 0.052, z);
+        beacon.scale.set(CELL_PAD - 0.18, 0.024, CELL_PAD - 0.18);
+        scene.add(beacon);
+        validBeacons.push(beacon);
+      }
+
+      if (isSelected) {
+        const frameColor = '#e1007a';
+        const half = CELL_PAD / 2 + 0.04;
+        box(x, 0.072, z - half, CELL_PAD + 0.14, 0.052, 0.09, frameColor);
+        box(x, 0.072, z + half, CELL_PAD + 0.14, 0.052, 0.09, frameColor);
+        box(x - half, 0.072, z, 0.09, 0.052, CELL_PAD + 0.14, frameColor);
+        box(x + half, 0.072, z, 0.09, 0.052, CELL_PAD + 0.14, frameColor);
+      }
+
+      const hitHeight = cell ? 1.85 : 0.25;
+      const hit = new T.Mesh(geometry, lot.material);
+      hit.position.set(x, hitHeight / 2, z);
+      hit.scale.set(CELL_PAD + 0.1, hitHeight, CELL_PAD + 0.1);
+      hit.visible = false;
+      hit.userData.plot = i;
+      scene.add(hit);
+      picks.push(hit);
+    }
+
+    const hHalf = CELL_PAD / 2 + 0.03;
+    for (const [hx, hz, hw, hd] of [
+      [0, -hHalf, CELL_PAD + 0.1, 0.07],
+      [0, hHalf, CELL_PAD + 0.1, 0.07],
+      [-hHalf, 0, 0.07, CELL_PAD + 0.1],
+      [hHalf, 0, 0.07, CELL_PAD + 0.1],
+    ]) {
+      solid(hoverRing, '#fff8d6', hx, 0.085, hz, hw, 0.04, hd);
+    }
+    hoverRing.visible = false;
+    scene.add(hoverRing);
   } else {
-    box(0, 0.012, 0, 3, 0.024, 1.25, '#6c969c');
-    for (const x of [-1.46, 1.46]) box(x, 0.032, 0, 0.075, 0.03, 1.25, '#fff3d2');
+    // Stacking berth pad with painted yellow alignment markings
+    box(0, 0.012, 0, 3.1, 0.024, 1.32, '#5c848a');
+    for (const x of [-1.48, 1.48]) box(x, 0.032, 0, 0.08, 0.03, 1.32, '#f5d25c');
     for (let k = 0; k < 4; k++) {
-      const cargo = container(k);
-      cargo.scale.setScalar(0.6);
-      cargo.position.set(2 + (k % 2) * 1.65, 0.2 + Math.floor(k / 2) * 0.39, -1.8);
+      const cargo = container(k, false);
+      cargo.scale.setScalar(0.58);
+      cargo.position.set(2.3 + (k % 2) * 1.65, 0.2 + Math.floor(k / 2) * 0.39, -1.85);
       world.add(cargo);
     }
+    stencil(world, 'QUAY', 3.05, 0.017, 1.45, 1.35, 0.4, true);
   }
-  if (playing) stencil(world, 'QUAY', 2.94, 0.017, 1.4, 1.35, 0.4, true);
+
   batch(world);
-  const tower = new T.Group(),
-    rig = new T.Group(),
-    moving = new T.Group();
+
+  // Crane & Swaying Tower groups
+  const tower = new T.Group();
+  const rig = new T.Group();
+  const moving = new T.Group();
   scene.add(tower);
   if (playing) scene.add(rig, moving);
+
+  // Towering yellow STS Gantry Crane (inspired by harbor-stack-bg.webp)
   const mast = new T.Group();
   rig.add(mast);
-  mast.position.set(-4, 0, -0.95);
-  for (const x of [-0.23, 0.23])
-    for (const z of [-0.19, 0.19]) solid(mast, '#d59732', x, 0.5, z, 0.088, 1, 0.09);
+  mast.position.set(-4.15, 0, -0.95);
+  for (const x of [-0.25, 0.25])
+    for (const z of [-0.21, 0.21]) solid(mast, '#dea02c', x, 0.5, z, 0.1, 1, 0.1, geometry, { metalness: 0.25, roughness: 0.55 });
   for (let k = 0; k < 6; k++) {
-    solid(mast, '#ecad35', 0, k / 6, 0.19, 0.53, 0.021, 0.08);
-    solid(mast, '#566264', -0.32, k / 6 + 0.08, 0.17, 0.18, 0.012, 0.06);
+    solid(mast, '#f5ba38', 0, k / 6, 0.21, 0.58, 0.025, 0.08);
+    solid(mast, '#566264', -0.34, k / 6 + 0.08, 0.17, 0.2, 0.014, 0.06);
   }
   batch(mast);
-  solid(rig, '#525e5b', -4, 0.12, -0.95, 0.92, 0.24, 0.83);
+  solid(rig, '#495654', -4.15, 0.14, -0.95, 1.0, 0.28, 0.9);
   const railHouse = new T.Group();
   rig.add(railHouse);
-  for (let i = 0; i < 3; i++) solid(railHouse, '#68777a', -4.2, i * 0.12, -0.94, 0.8, 0.107, 0.8);
-  solid(railHouse, '#405b5e', -3.79, -0.69, -0.02, 0.85, 0.07, 0.76);
-  for (const x of [-4.1, -3.8, -3.48])
-    solid(railHouse, '#dcbc64', x, -0.55, 0.39, 0.035, 0.3, 0.035);
-  solid(railHouse, '#e2c473', -3.79, -0.4, 0.39, 0.69, 0.035, 0.035);
+  for (let i = 0; i < 3; i++) solid(railHouse, '#68777a', -4.3, i * 0.12, -0.94, 0.84, 0.107, 0.84);
+  solid(railHouse, '#405b5e', -3.85, -0.69, -0.02, 0.88, 0.07, 0.78);
   batch(railHouse);
-  const beam = solid(rig, '#f9bd3d', 0, 4, -0.95, 8.9, 0.28, 0.4);
+  const beam = solid(rig, '#f7be38', 0, 4, -0.95, 9.2, 0.3, 0.44, geometry, { metalness: 0.22, roughness: 0.5 });
   const truss = new T.Group();
   rig.add(truss);
-  solid(truss, '#d79a2c', 0, 0.48, -0.95, 8.85, 0.075, 0.27);
+  solid(truss, '#d99a26', 0, 0.48, -0.95, 9.1, 0.08, 0.28);
   for (let k = 0; k < 15; k++) {
-    const brace = solid(truss, '#d79627', -4.1 + k * 0.585, 0.23, -0.96, 0.075, 0.73, 0.16);
+    const brace = solid(truss, '#d79627', -4.2 + k * 0.6, 0.23, -0.96, 0.078, 0.74, 0.16);
     brace.rotation.z = k % 2 === 0 ? 0.94 : -0.94;
   }
   batch(truss);
-  const cabinWindow = solid(rig, '#9cd3cd', -3.8, 4, 0.348, 0.6, 0.24, 0.022);
-  const cabin = solid(rig, '#176478', -3.8, 4, 0, 0.78, 0.57, 0.68);
+  const cabinWindow = solid(rig, '#9cd3cd', -3.9, 4, 0.36, 0.62, 0.26, 0.024);
+  const cabin = solid(rig, '#176478', -3.9, 4, 0, 0.82, 0.6, 0.72);
   const trolley = new T.Group();
   rig.add(trolley);
-  solid(trolley, '#df9a34', 0, 0, 0, 1.31, 0.22, 1.33);
-  for (const x of [-0.55, 0.55]) {
-    solid(trolley, '#53646a', x, 0, 0.48, 0.17, 0.29, 0.29, round);
-    solid(trolley, '#525e5a', x, 0.12, -0.49, 0.16, 0.25, 0.24, round);
+  solid(trolley, '#e5a02d', 0, 0, 0, 1.38, 0.24, 1.36);
+  for (const x of [-0.54, 0.54]) {
+    solid(trolley, '#495a60', x, -0.02, 0.45, 0.19, 0.3, 0.3, round, { metalness: 0.35, roughness: 0.45 });
+    solid(trolley, '#495754', x, 0.12, -0.49, 0.17, 0.25, 0.25, round, { metalness: 0.35, roughness: 0.45 });
   }
   batch(trolley);
-  const cables = [-0.54, 0.54].map((x) => solid(rig, '#344950', x, 3, 0, 0.028, 1, 0.028));
-  const spreader = solid(rig, '#efae2d', 0, 3, 0, 1.38, 0.11, 0.62);
+  const cables = [-0.54, 0.54].map((x) => solid(rig, '#25353a', x, 3, 0, 0.032, 1, 0.032));
+  const spreader = solid(rig, '#f5b82e', 0, 3, 0, 1.52, 0.12, 0.72, geometry, { metalness: 0.25, roughness: 0.45 });
   const guide = new T.Group();
   rig.add(guide);
-  for (const side of [-1, 1]) solid(guide, '#90d9ba', side * 0.48, 0, 0, 0.04, 0.012, 0.96);
-  solid(guide, '#90d9ba', 0, 0, 0.47, 0.99, 0.012, 0.035);
+  for (const side of [-1, 1]) solid(guide, '#72e3b3', side * 0.48, 0, 0, 0.045, 0.015, 0.98);
+  solid(guide, '#72e3b3', 0, 0, 0.48, 1.0, 0.015, 0.04);
   batch(guide);
-  let spill: T.Group | undefined,
-    spillAt = -5,
-    spillX = 0,
-    releaseLevel = -1;
-  const crew = Array.from({ length: playing ? 2 : 2 + plots.length }, (_, i) => {
-    const person = new T.Group();
-    scene.add(person);
-    for (const dx of [-0.047, 0.047]) solid(person, '#3d5362', dx, 0.11, 0, 0.066, 0.19, 0.07);
-    solid(person, i < 2 ? '#e6a438' : '#498d8d', 0, 0.257, 0, 0.18, 0.18, 0.11);
-    solid(person, '#dedbc3', 0, 0.24, 0.06, 0.17, 0.03, 0.014);
-    solid(person, '#b98565', 0, 0.392, 0, 0.074, 0.1, 0.07, round);
-    solid(person, i < 2 ? '#e6c864' : '#785844', 0, 0.45, 0, 0.087, 0.064, 0.08, round);
-    batch(person);
-    return person;
-  });
+
+  // Two dock workers walking along the quay apron (matching the lively port atmosphere)
+  const crew = playing
+    ? Array.from({ length: 2 }, (_, i) => {
+        const person = new T.Group();
+        scene.add(person);
+        for (const dx of [-0.047, 0.047]) solid(person, '#3d5362', dx, 0.11, 0, 0.066, 0.19, 0.07);
+        solid(person, '#e6a438', 0, 0.257, 0, 0.18, 0.18, 0.11);
+        solid(person, '#dedbc3', 0, 0.24, 0.06, 0.17, 0.03, 0.014);
+        solid(person, '#b98565', 0, 0.392, 0, 0.074, 0.1, 0.07, round);
+        solid(person, '#f0cc52', 0, 0.45, 0, 0.087, 0.064, 0.08, round);
+        batch(person);
+        return person;
+      })
+    : [];
+
+  // 3D Particle & Shockwave Pool (Dust, Golden Sparks, Perfect Ring, Water Splash)
+  interface FxParticle {
+    mesh: T.Mesh;
+    vx: number;
+    vy: number;
+    vz: number;
+    life: number;
+    maxLife: number;
+    gravity: number;
+  }
+  const fxParticles: FxParticle[] = [];
+  const fxRings: { mesh: T.Mesh; life: number; maxLife: number }[] = [];
+
+  function spawnParticles(
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    palette: string[],
+    speed: number,
+    upBias: number,
+    gravity: number,
+  ) {
+    if (reducedMotion) return;
+    for (let i = 0; i < count; i++) {
+      const color = palette[i % palette.length];
+      let mat = materials.get(`fx-${color}`);
+      if (!mat) {
+        mat = new T.MeshStandardMaterial({ color, roughness: 0.6, transparent: true, opacity: 0.92 });
+        materials.set(`fx-${color}`, mat);
+      }
+      const m = new T.Mesh(sphere, mat);
+      const s = 0.08 + Math.random() * 0.1;
+      m.scale.setScalar(s);
+      m.position.set(x + (Math.random() - 0.5) * 0.8, y, z + (Math.random() - 0.5) * 0.4);
+      scene.add(m);
+      const a = Math.random() * Math.PI * 2;
+      const spd = speed * (0.45 + Math.random() * 0.75);
+      fxParticles.push({
+        mesh: m,
+        vx: Math.cos(a) * spd,
+        vy: upBias + Math.random() * speed * 0.85,
+        vz: Math.sin(a) * spd,
+        life: 0.48 + Math.random() * 0.35,
+        maxLife: 0.82,
+        gravity,
+      });
+    }
+  }
+
+  function spawnShockwave(x: number, y: number, color: string) {
+    if (reducedMotion) return;
+    const mat = new T.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.88,
+      side: T.DoubleSide,
+      depthWrite: false,
+    });
+    const ring = new T.Mesh(ringGeo, mat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(x, y, 0);
+    ring.scale.setScalar(0.5);
+    scene.add(ring);
+    fxRings.push({ mesh: ring, life: 0.55, maxLife: 0.55 });
+  }
+
+  let cameraBump = 0;
+  function triggerLandingFx(x: number, y: number, perfect: boolean, golden: boolean) {
+    cameraBump = perfect ? 0.24 : 0.12;
+    spawnParticles(
+      x,
+      y,
+      0,
+      perfect ? 20 : 10,
+      golden || perfect ? ['#fff4b8', '#f5c036', '#ffffff', '#ff85b3'] : ['#f2ecd8', '#d4ccb4', '#ffffff'],
+      perfect ? 2.8 : 1.7,
+      perfect ? 1.5 : 0.8,
+      4.8,
+    );
+    if (perfect || golden) {
+      spawnShockwave(x, y + 0.04, golden ? '#ffd447' : '#7bf2c6');
+    }
+  }
+
+  let spill: T.Group | undefined;
+  let spillAt = -5;
+  let spillX = 0;
+  let spillSplashed = false;
+  let releaseLevel = -1;
   let impactAt = -10;
   let hanging = container(0);
   moving.add(hanging);
-  let currentLevel = 0,
-    centerY = 0,
-    lastHeight = -1;
+  let currentLevel = 0;
+  let centerY = 0;
+  let lastHeight = -1;
+  let lastFrameTime = 0;
   const view = new T.Vector3();
+
+  // Free 3D Orbit & Zoom Camera State:
+  // Play Mode home matches the exact classic (5, 5, 20) 3/4 waterfront crane perspective.
+  const HOME_AZ = playing ? Math.atan2(5, 20) : Math.PI / 4;
+  const HOME_EL = playing ? Math.atan2(5, Math.hypot(5, 20)) : 0.62;
+  const HOME_ZOOM = 1;
+  let camAz = HOME_AZ;
+  let camEl = HOME_EL;
+  let camZoom = HOME_ZOOM;
+  let targetAz = HOME_AZ;
+  let targetEl = HOME_EL;
+  let targetZoom = HOME_ZOOM;
+  let dragging = false;
+
+  const baseDist = playing ? 19.2 : 21.8;
+
+  function quarterTurn(dir: number) {
+    targetAz += Math.sign(dir) * (Math.PI / 4);
+  }
+  function zoomBy(factor: number) {
+    targetZoom = clamp(targetZoom * factor, 0.65, 1.9);
+  }
+  function resetCamera() {
+    targetAz = HOME_AZ;
+    targetEl = HOME_EL;
+    targetZoom = HOME_ZOOM;
+  }
+
+  // Pointer drag-to-orbit + scroll-wheel zoom + click-to-select/drop
+  let dragState: { id: number; startX: number; startY: number; lastX: number; lastY: number; moved: boolean } | null =
+    null;
+
+  function raycastPlot(clientX: number, clientY: number): number | null {
+    if (playing) return null;
+    const b = canvas.getBoundingClientRect();
+    const ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2),
+      camera,
+    );
+    const hit = ray.intersectObjects(picks)[0];
+    return hit ? (hit.object.userData.plot as number) : null;
+  }
+
+  function onPointerDown(e: PointerEvent) {
+    if (e.button !== 0 || dragState) return;
+    dragState = {
+      id: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      moved: false,
+    };
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (!dragState) {
+      if (!playing && e.pointerType !== 'touch') {
+        const plot = raycastPlot(e.clientX, e.clientY);
+        if (plot !== null) {
+          const [x, z] = plotWorldPos(plot);
+          hoverRing.position.set(x, 0, z);
+          hoverRing.visible = true;
+          canvas.style.cursor = 'pointer';
+        } else {
+          hoverRing.visible = false;
+          canvas.style.cursor = 'grab';
+        }
+      }
+      return;
+    }
+    if (e.pointerId !== dragState.id) return;
+    const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+    if (!dragState.moved && dist < 6) return;
+    if (!dragState.moved) {
+      dragState.moved = true;
+      dragging = true;
+      hoverRing.visible = false;
+      canvas.style.cursor = 'grabbing';
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore synthetic pointers */
+      }
+    }
+    const dx = e.clientX - dragState.lastX;
+    const dy = e.clientY - dragState.lastY;
+    dragState.lastX = e.clientX;
+    dragState.lastY = e.clientY;
+    camAz = targetAz = camAz - dx * 0.0085;
+    camEl = targetEl = clamp(camEl + dy * 0.0055, playing ? 0.08 : 0.34, playing ? 0.72 : 1.28);
+  }
+
+  function onPointerUp(e: PointerEvent) {
+    if (!dragState || e.pointerId !== dragState.id) return;
+    const wasDrag = dragState.moved;
+    dragState = null;
+    dragging = false;
+    canvas.style.cursor = playing ? 'crosshair' : 'grab';
+    if (canvas.hasPointerCapture(e.pointerId)) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+    }
+    if (!wasDrag) {
+      if (playing) {
+        onTapPlay?.();
+      } else {
+        const plot = raycastPlot(e.clientX, e.clientY);
+        if (plot !== null) onPlot(plot);
+      }
+    }
+  }
+
+  function onWheel(e: WheelEvent) {
+    e.preventDefault();
+    const clamped = clamp(e.deltaY, -160, 160);
+    zoomBy(Math.exp(-clamped * 0.0016));
+  }
+
+  function onLeave() {
+    hoverRing.visible = false;
+    if (!dragging) canvas.style.cursor = playing ? 'crosshair' : 'grab';
+  }
+
+  canvas.style.cursor = playing ? 'crosshair' : 'grab';
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+  canvas.addEventListener('mouseleave', onLeave);
+
   function draw(pose: Pose, landed: Load[]) {
+    const dt = lastFrameTime > 0 ? clamp(pose.time - lastFrameTime, 0, 0.05) : 0.016;
+    lastFrameTime = pose.time;
+
+    // Smooth camera easing toward target orbit/zoom
+    if (!dragging) {
+      const ease = reducedMotion ? 1 : 0.14;
+      camAz += (targetAz - camAz) * ease;
+      camEl += (targetEl - camEl) * ease;
+    }
+    camZoom += (targetZoom - camZoom) * (reducedMotion ? 1 : 0.16);
+    if (cameraBump > 0) cameraBump = Math.max(0, cameraBump - dt * 1.4);
+
     if (playing) {
       if (tower.children.length < landed.length) impactAt = pose.time;
       while (tower.children.length < landed.length) {
-        const i = tower.children.length,
-          load = landed[i],
-          box = container(i);
-        box.position.set(load.x, tier * (i + 0.5), 0);
-        box.scale.x = load.width / 2.5;
-        tower.add(box);
+        const i = tower.children.length;
+        const load = landed[i];
+        const block = container(i, Boolean(load.golden));
+        block.position.set(load.x, tier * (i + 0.5), 0);
+        block.scale.x = load.width / 2.5;
+        tower.add(block);
       }
       if (currentLevel !== pose.count) {
         moving.remove(hanging);
@@ -430,112 +997,207 @@ export function createHarbor(
         spill.scale.x = pose.width / 2.5;
         rig.add(spill);
         spillAt = pose.time;
+        spillSplashed = false;
       }
       if (pose.released) spillX = pose.x;
       releaseLevel = pose.released ? pose.count : -1;
+
       if (spill) {
         const age = pose.time - spillAt;
         const side = spillX < (landed[landed.length - 1]?.x ?? 0) ? -1 : 1;
-        spill.position.set(
-          spillX + side * age * 1.5,
-          (pose.count + 0.5) * tier - age * age * 6,
-          age * 0.8,
-        );
-        spill.rotation.z = -side * age * 1.9;
-        if (age > 0.73) {
+        const sy = (pose.count + 0.5) * tier - age * age * 7.5;
+        const sx = spillX + side * age * 1.8;
+        const sz = age * 1.4;
+        spill.position.set(sx, sy, sz);
+        spill.rotation.z = -side * age * 2.3;
+        if (!spillSplashed && sy <= -0.55) {
+          spillSplashed = true;
+          spawnParticles(sx, -0.5, sz, 24, ['#ffffff', '#d4f4ff', '#8ee0f0'], 3.2, 3.6, 8.5);
+          spawnShockwave(sx, -0.58, '#e8fbff');
+        }
+        if (age > 1.05) {
           rig.remove(spill);
           spill = undefined;
         }
       }
-      const rail = pose.count * tier + 3.6;
+
+      // Gentle alive tower sway proportional to cumulative off-center lean & height
+      const swayAngle = reducedMotion ? 0 : pose.sway * Math.sin(pose.time * 1.65);
+      tower.rotation.z = swayAngle;
+
+      const rail = pose.count * tier + 3.65;
       mast.scale.y = rail;
       railHouse.position.y = rail;
       beam.position.y = rail;
       truss.position.y = rail;
       cabinWindow.position.y = rail - 0.31;
       cabin.position.y = rail - 0.4;
-      trolley.position.set(pose.x, rail - 0.18, -0.45);
-      const length = pose.released ? 0.45 : Math.max(0.1, rail - 0.25 - pose.y - 0.31);
+
+      // Physically aligned trolley + taut twin cables + flush container spreader
+      const trolleyX = pose.trolleyX;
+      trolley.position.set(trolleyX, rail - 0.18, -0.45);
+      const topY = rail - 0.28;
+      // Spreader sits flush on top of container while suspended, retracts near trolley once released
+      const spreaderX = pose.released ? trolleyX : pose.x;
+      const spreaderY = pose.released ? topY - 0.48 : pose.y + 0.355;
+      const spreaderTilt = pose.released ? 0 : pose.tilt;
+      spreader.position.set(spreaderX, spreaderY, 0);
+      spreader.rotation.z = spreaderTilt;
+
+      const cosT = Math.cos(spreaderTilt);
+      const sinT = Math.sin(spreaderTilt);
       for (const [i, cable] of cables.entries()) {
-        cable.position.set(pose.x + (i - 0.5) * 1.08, rail - 0.25 - length / 2, 0);
-        cable.scale.y = length;
+        const offset = (i - 0.5) * 1.08;
+        const topX = trolleyX + offset;
+        const botX = spreaderX + offset * cosT;
+        const botY = spreaderY + 0.04 + offset * sinT;
+        const dx = botX - topX;
+        const dy = Math.max(0.08, topY - botY);
+        cable.position.set((topX + botX) * 0.5, (topY + botY) * 0.5, 0);
+        cable.scale.y = Math.hypot(dx, dy);
+        cable.rotation.z = Math.atan2(dx, dy);
       }
-      spreader.position.set(pose.x, rail - 0.25 - length, 0);
       guide.position.set(pose.x, pose.count * tier + 0.056, 0);
       guide.scale.x = pose.width * 0.87;
       const base = landed[landed.length - 1] ?? { x: 0, width: 3 };
       guide.visible = Math.abs(pose.x - base.x) < (base.width - pose.width * 0.14) / 2;
+
       if (landed.length && !reducedMotion) {
         const age = pose.time - impactAt;
         tower.children[landed.length - 1].position.y =
-          tier * (landed.length - 0.5) + Math.sin(age * 27) * Math.exp(-age * 13) * 0.07;
+          tier * (landed.length - 0.5) + Math.sin(age * 27) * Math.exp(-age * 13) * 0.085;
       }
       moving.position.set(pose.x, pose.y, 0);
+      moving.rotation.z = pose.released ? 0 : pose.tilt;
       moving.scale.x = pose.width / 2.5;
+
+      // Dynamic sky color shift as tower rises toward sunset clouds
+      const alt = clamp(pose.count / 16, 0, 1);
+      if (alt < 0.5) {
+        liveSky.copy(skyLow).lerp(skyMid, alt * 2);
+      } else {
+        liveSky.copy(skyMid).lerp(skyHigh, (alt - 0.5) * 2);
+      }
+      scene.background = liveSky;
+      if (scene.fog instanceof T.Fog) scene.fog.color.copy(liveSky);
     }
-    const width = canvas.clientWidth,
-      height = canvas.clientHeight;
+
+    // Update 3D FX particles & shockwave rings
+    for (let i = fxParticles.length - 1; i >= 0; i--) {
+      const p = fxParticles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        scene.remove(p.mesh);
+        fxParticles.splice(i, 1);
+        continue;
+      }
+      p.vy -= p.gravity * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
+      p.mesh.scale.setScalar(Math.max(0.01, (p.life / p.maxLife) * 0.14));
+    }
+    for (let i = fxRings.length - 1; i >= 0; i--) {
+      const r = fxRings[i];
+      r.life -= dt;
+      if (r.life <= 0) {
+        scene.remove(r.mesh);
+        (r.mesh.material as T.Material).dispose();
+        fxRings.splice(i, 1);
+        continue;
+      }
+      const prog = 1 - r.life / r.maxLife;
+      r.mesh.scale.setScalar(0.6 + prog * 2.4);
+      (r.mesh.material as T.MeshBasicMaterial).opacity = (1 - prog) * 0.85;
+    }
+
+    // Animate clouds & seagulls
+    const seaTime = reducedMotion ? 0 : pose.time;
+    for (const c of clouds) {
+      c.group.position.x += c.speed * dt;
+      if (c.group.position.x > 24) c.group.position.x = -24;
+    }
+    for (const g of gulls) {
+      const a = seaTime * 0.34 + g.offset;
+      g.group.position.set(Math.cos(a) * g.radius, g.y + Math.sin(seaTime * 1.4 + g.offset) * 0.35, Math.sin(a) * g.radius);
+      g.group.rotation.y = -a;
+      const flap = Math.sin(seaTime * 7.5 + g.offset) * 0.42;
+      g.leftWing.rotation.z = flap;
+      g.rightWing.rotation.z = -flap;
+    }
+
+    const width = canvas.clientWidth;
+    const height = canvas.clientHeight;
     if (!width || !height) return;
     const ratio = renderer.getPixelRatio();
-    if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio))
+    if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
       renderer.setSize(width, height, false);
+    }
     const aspect = width / height;
-    const half = Math.max(playing ? 3.95 : 4.9, (playing ? 5.95 : 8.35) / aspect);
-    camera.left = -half * aspect;
-    camera.right = half * aspect;
-    camera.top = half;
-    camera.bottom = -half;
+    camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    const targetY = playing ? pose.count * tier + 1.1 : 0.5;
+
+    const targetY = playing ? pose.count * tier + 1.15 : 0.7;
     if (lastHeight < 0) centerY = targetY;
     else centerY += (targetY - centerY) * 0.12;
     lastHeight = targetY;
-    view.set(0, centerY, playing ? 0 : -0.35);
-    camera.position.copy(view).add(playing ? playEye : mapEye);
+    view.set(0, centerY - cameraBump * 0.4, 0);
+
+    const dist = (baseDist / camZoom) * (aspect < 1.15 ? 1.18 : 1);
+    const cosEl = Math.cos(camEl);
+    camera.position.set(
+      view.x + Math.sin(camAz) * cosEl * dist,
+      view.y + Math.sin(camEl) * dist,
+      view.z + Math.cos(camAz) * cosEl * dist,
+    );
     camera.lookAt(view);
-    const seaTime = reducedMotion ? 0 : pose.time;
+
     crew.forEach((person, i) => {
       const phase = seaTime * 0.19 + i * 2.23;
       person.position.set(
         2.86 * Math.sin(phase),
         0.044 + 0.009 * Math.abs(Math.sin(phase * 19)),
-        i < 2 ? 2.12 : -0.18 + (i % 2) * 0.13,
+        2.12,
       );
       person.rotation.y = Math.cos(phase) > 0 ? Math.PI / 2 : -Math.PI / 2;
     });
+
+    if (!playing && validBeacons.length > 0 && !reducedMotion) {
+      const pulse = 0.22 + 0.25 * (0.5 + 0.5 * Math.sin(seaTime * 4));
+      for (const beacon of validBeacons) {
+        (beacon.material as T.MeshStandardMaterial).emissiveIntensity = pulse;
+      }
+    }
     fleet.animate(seaTime);
     water.uniforms.clock.value = seaTime;
     water.uniforms.tug.value.set(fleet.tug.position.x, fleet.tug.position.z, fleet.tug.rotation.y);
+
     if (newBuilding) {
       arrivalStart ??= pose.time;
-      const progress = Math.min(1, (pose.time - arrivalStart) / 0.75);
+      const progress = Math.min(1, (pose.time - arrivalStart) / 0.72);
       newBuilding.scale.y = 0.02 + 0.98 * (1 - (1 - progress) ** 3);
     }
     renderer.render(scene, camera);
   }
-  const playEye = new T.Vector3(5, 5, 20),
-    mapEye = new T.Vector3(8, 11, 16);
-  function select(e: MouseEvent) {
-    const b = canvas.getBoundingClientRect(),
-      ray = new T.Raycaster();
-    ray.setFromCamera(
-      new T.Vector2(
-        ((e.clientX - b.left) / b.width) * 2 - 1,
-        1 - ((e.clientY - b.top) / b.height) * 2,
-      ),
-      camera,
-    );
-    const hit = ray.intersectObjects(picks)[0];
-    if (hit) onPlot(hit.object.userData.plot);
-  }
-  canvas.addEventListener('click', select);
+
   return {
     draw,
+    quarterTurn,
+    zoomBy,
+    resetCamera,
+    triggerLandingFx,
     dispose() {
-      canvas.removeEventListener('click', select);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerUp);
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('mouseleave', onLeave);
+      fxRings.forEach((r) => (r.mesh.material as T.Material).dispose());
       fleet.dispose();
       water.dispose();
-      pavement.dispose();
+      corrugatedBump.dispose();
+      pavementTex.dispose();
       concrete.dispose();
       sun.shadow.dispose();
       transfers.forEach((m) => {

@@ -17,6 +17,7 @@
 
 ## 📑 Table of Contents
 
+- [ONE Fleet Merge](#one-fleet-merge)
 - [ONE Harbor Race](#one-harbor-race)
 - [📸 Screenshots](#-screenshots)
 - [✨ Key Features](#-key-features)
@@ -32,6 +33,12 @@
 - [📄 License](#-license)
 
 ---
+
+## ONE Fleet Merge
+
+Open **ONE Fleet Merge** in the hub or visit `/fleet-merge`. Swipe, use the arrow keys or WASD to slide all cargo across a 4×4 basin. Equal vessels combine into the next class. Commission the **2048 ONE Apus** to unlock endless play. The salvage crane can rewind three moves per voyage.
+
+**Harbor Surge** doubles points for a merge in the marked berth on every tenth move. Every 25th move spawns a buoy that can pair with a vessel worth up to 128. Use the compass to orbit, scroll to zoom, or switch to the 2D chart during a voyage. Board state, crane charges, records and the fleet logbook are saved on this browser.
 
 ## ONE Harbor Race
 
