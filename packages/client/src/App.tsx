@@ -8,6 +8,9 @@ import { resolveAppRoute, type AppRoute } from './routes.js';
 const AdminPage = lazy(() =>
   import('./components/AdminPage.js').then((m) => ({ default: m.AdminPage }))
 );
+const HallOfFamePage = lazy(() =>
+  import('./components/HallOfFamePage.js').then((m) => ({ default: m.HallOfFamePage }))
+);
 
 function readRoute(): AppRoute {
   return resolveAppRoute(window.location.pathname, window.location.search);
@@ -50,6 +53,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (route.kind === 'admin') {
       document.title = 'Game Admin — ONE Maritime Games';
+    } else if (route.kind === 'hall-of-fame') {
+      document.title =
+        lang === 'vi'
+          ? 'Bảng Danh Vọng — ONE Maritime Games'
+          : 'Hall of Fame — ONE Maritime Games';
     } else if (route.kind === 'game') {
       const entry = GAME_REGISTRY.find((g) => g.id === route.gameId);
       document.title = entry
@@ -88,6 +96,24 @@ export const App: React.FC = () => {
           onBackToHub={() => navigate('/')}
           onOpenGame={(path) => navigate(path)}
           onConfigUpdated={(next) => setGamesConfig(next)}
+        />
+      </Suspense>
+    );
+  }
+
+  if (route.kind === 'hall-of-fame') {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[#07151d] text-slate-300 text-sm font-semibold">
+            Loading Hall of Fame...
+          </div>
+        }
+      >
+        <HallOfFamePage
+          initialGame={route.initialGame}
+          onBackToHub={() => navigate('/')}
+          onOpenGame={(path) => navigate(path)}
         />
       </Suspense>
     );
@@ -135,6 +161,7 @@ export const App: React.FC = () => {
       gamesConfig={gamesConfig}
       onSelectGame={(path) => navigate(path)}
       onOpenAdmin={() => navigate('/admin')}
+      onOpenHallOfFame={() => navigate('/hall-of-fame')}
     />
   );
 };

@@ -1,14 +1,35 @@
 import { Server as HttpServer } from 'node:http';
 import { Server, Socket } from 'socket.io';
-import { type FreightRivalStyle, GameAction, type GameSettings, isValidReaction, VesselToken } from '@one-monopoly/shared';
+import { BOARD_TILES, type FreightRivalStyle, GameAction, type GameSettings, type GameState, isValidReaction, VesselToken } from '@one-monopoly/shared';
 import { gameStateForPlayer, getTimerPlayerId, publicGameEvents, Room, RoomManager } from './roomManager.js';
+import type { SupabaseAuthService, VerifiedUser } from './auth/supabaseAuth.js';
+import type { HallOfFameService } from './hallOfFame.js';
 
 // Kept public here for callers consuming the socket projection directly.
 export { gameStateForPlayer } from './roomManager.js';
 
+function computeMonopolyNetWorth(state: GameState, playerId: string): number {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) return 0;
+  let total = player.balance;
+  for (const [tileIdStr, prop] of Object.entries(state.properties)) {
+    if (prop.ownerId !== playerId) continue;
+    const tile = BOARD_TILES[Number(tileIdStr)];
+    if (!tile) continue;
+    const base = tile.price ?? 0;
+    total += prop.isMortgaged ? Math.round(base * 0.5) : base;
+    total += prop.containerLevel * (tile.buildCost ?? 0);
+  }
+  return total;
+}
+
 export function setupSocketServer(
   httpServer: HttpServer,
-  options?: { isEnabled?: () => boolean }
+  options?: {
+    isEnabled?: () => boolean;
+    auth?: SupabaseAuthService;
+    hallOfFame?: HallOfFameService;
+  }
 ): { io: Server; roomManager: RoomManager } {
   const io = new Server(httpServer, {
     cors: {
@@ -18,6 +39,27 @@ export function setupSocketServer(
   });
 
   const ALLOWED_QUICK_CHAT_IDS = new Set(['charter', 'trade', 'storm', 'hurry', 'nice', 'gg']);
+
+  const socketUserPromise = new Map<string, Promise<VerifiedUser | null>>();
+  const socketMembership = new Map<string, { roomId: string; playerId: string }>();
+  const roomUsers = new Map<string, Map<string, VerifiedUser>>();
+  const roomMatchSeq = new Map<string, number>();
+  const settledMatches = new Set<string>();
+
+  const bindSocketUser = (socketId: string, roomId: string, playerId: string) => {
+    socketMembership.set(socketId, { roomId, playerId });
+    const pending = socketUserPromise.get(socketId);
+    if (!pending) return;
+    void pending.then((user) => {
+      if (!user) return;
+      let map = roomUsers.get(roomId);
+      if (!map) {
+        map = new Map();
+        roomUsers.set(roomId, map);
+      }
+      map.set(playerId, user);
+    });
+  };
 
   const serializeRoom = (room: Room) => ({
     id: room.id,
@@ -50,6 +92,54 @@ export function setupSocketServer(
           io.to(socketId).emit('game:update', { state: spectatorState, events: publicEvents });
         }
       }
+
+      if (options?.hallOfFame && state.winnerId) {
+        const seq = roomMatchSeq.get(roomId) ?? 1;
+        const matchKey = `${roomId}:${seq}`;
+        if (!settledMatches.has(matchKey)) {
+          settledMatches.add(matchKey);
+          const userMap = roomUsers.get(roomId);
+          const rankedHumans = state.players
+            .filter((p) => !roomManager.isBot(room, p.id) && userMap?.has(p.id))
+            .sort((a, b) => {
+              if (a.id === state.winnerId) return -1;
+              if (b.id === state.winnerId) return 1;
+              if (a.isBankrupt !== b.isBankrupt) return a.isBankrupt ? 1 : -1;
+              if (state.mode === 'logistics' && state.logistics) {
+                const delDiff =
+                  (state.logistics.deliveries[b.id] ?? 0) -
+                  (state.logistics.deliveries[a.id] ?? 0);
+                if (delDiff !== 0) return delDiff;
+                const earnDiff =
+                  (state.logistics.earnings[b.id] ?? 0) -
+                  (state.logistics.earnings[a.id] ?? 0);
+                if (earnDiff !== 0) return earnDiff;
+              }
+              return computeMonopolyNetWorth(state, b.id) - computeMonopolyNetWorth(state, a.id);
+            });
+
+          const participants = rankedHumans.map((p, idx) => {
+            const user = userMap!.get(p.id)!;
+            return {
+              userId: user.id,
+              name: user.displayName,
+              avatarUrl: user.avatarUrl,
+              placement: idx + 1,
+            };
+          });
+
+          if (participants.length >= 2) {
+            void options.hallOfFame
+              .recordMultiplayerElo('monopoly', participants)
+              .then((results) => {
+                if (results.length > 0) {
+                  io.to(roomId).emit('elo:settled', { gameId: 'monopoly', results });
+                }
+              })
+              .catch((err) => console.error('[monopoly] ELO settlement error:', err));
+          }
+        }
+      }
     },
     onTimerTick: (roomId, remainingSeconds, playerId) => {
       io.to(roomId).emit('game:timer', { remainingSeconds, playerId });
@@ -58,11 +148,30 @@ export function setupSocketServer(
       const room = roomManager.getRoom(roomId);
       if (room) {
         io.to(roomId).emit('room:state', serializeRoom(room));
+      } else {
+        roomUsers.delete(roomId);
+        roomMatchSeq.delete(roomId);
       }
     },
   });
 
   io.on('connection', (socket: Socket) => {
+    const verifySocketToken = (token: unknown) => {
+      const clean = typeof token === 'string' ? token.trim() : '';
+      if (!options?.auth || !clean) return;
+      const promise = options.auth.verifyToken(clean).catch(() => null);
+      socketUserPromise.set(socket.id, promise);
+      const member = socketMembership.get(socket.id);
+      if (member) {
+        bindSocketUser(socket.id, member.roomId, member.playerId);
+      }
+    };
+    verifySocketToken(socket.handshake.auth?.accessToken);
+
+    socket.on('auth:identify', (data?: { accessToken?: unknown }) => {
+      verifySocketToken(data?.accessToken);
+    });
+
     const CREATE_COOLDOWN_MS = 2000;
     const JOIN_COOLDOWN_MS = 1000;
     let lastCreateAt = 0;
@@ -91,6 +200,7 @@ export function setupSocketServer(
             data.token,
             socket.id
           );
+          bindSocketUser(socket.id, room.id, playerId);
           socket.join(room.id);
           const serialized = serializeRoom(room);
           io.to(room.id).emit('room:state', serialized);
@@ -140,6 +250,9 @@ export function setupSocketServer(
           return;
         }
 
+        if (result.playerId) {
+          bindSocketUser(socket.id, result.room.id, result.playerId);
+        }
         socket.join(result.room.id);
         const serialized = serializeRoom(result.room);
         io.to(result.room.id).emit('room:state', serialized);
@@ -188,6 +301,9 @@ export function setupSocketServer(
         const result = seat && seat === data.playerId
           ? roomManager.startGame(data.roomId, seat, data.mode === 'classic' ? 'classic' : 'logistics', data.rivalStyle, data.settings)
           : { success: false, error: 'Kết nối này không đại diện cho phòng trưởng.' };
+        if (result.success) {
+          roomMatchSeq.set(data.roomId, (roomMatchSeq.get(data.roomId) ?? 0) + 1);
+        }
         if (callback) callback(result);
       }
     );
@@ -379,6 +495,8 @@ export function setupSocketServer(
 
     // 7. Disconnect
     socket.on('disconnect', () => {
+      socketUserPromise.delete(socket.id);
+      socketMembership.delete(socket.id);
       roomManager.handleDisconnect(socket.id);
     });
   });

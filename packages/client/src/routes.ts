@@ -1,6 +1,7 @@
 export type AppRoute =
   | { kind: 'hub' }
   | { kind: 'admin' }
+  | { kind: 'hall-of-fame'; initialGame?: string }
   | { kind: 'redirect'; to: string }
   | { kind: 'game'; gameId: string };
 
@@ -26,6 +27,11 @@ export function resolveAppRoute(pathname: string, search: string): AppRoute {
 
   if (normalized === '/admin') {
     return { kind: 'admin' };
+  }
+
+  if (normalized === '/hall-of-fame') {
+    const params = new URLSearchParams(search);
+    return { kind: 'hall-of-fame', initialGame: params.get('game') ?? undefined };
   }
 
   for (const [gameId, routePath] of Object.entries(GAME_ROUTE_PATHS)) {

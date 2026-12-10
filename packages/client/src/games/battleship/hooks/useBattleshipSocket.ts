@@ -11,6 +11,7 @@ import type {
 } from '@one-games/battleship-shared';
 import { createShotPlayback, type BattleStrike } from './shotPlayback.js';
 import { battleshipSound } from '../utils/sound.js';
+import { getCurrentAccessToken, onAccessTokenChange } from '../../../auth/supabaseClient';
 
 const SESSION_KEY = 'one_battleship_session';
 
@@ -137,6 +138,7 @@ export function useBattleshipSocket() {
   useEffect(() => {
     const socket = io('/battleship', {
       transports: ['websocket', 'polling'],
+      auth: (cb) => cb({ accessToken: getCurrentAccessToken() ?? undefined }),
     });
     socketRef.current = socket;
 
@@ -209,7 +211,13 @@ export function useBattleshipSocket() {
       if (document.hidden) playback.catchUp();
     };
     document.addEventListener('visibilitychange', visibilityChanged);
+    const unsubAuth = onAccessTokenChange((token) => {
+      if (token && socket.connected) {
+        socket.emit('auth:identify', { accessToken: token });
+      }
+    });
     return () => {
+      unsubAuth();
       document.removeEventListener('visibilitychange', visibilityChanged);
       playback.cancel();
       clearReactions();

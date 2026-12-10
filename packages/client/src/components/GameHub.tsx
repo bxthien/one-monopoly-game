@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Compass, Lock, Radio, ShieldCheck, Users } from 'lucide-react';
+import { ArrowRight, Compass, Lock, Radio, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
 import { LanguageToggle } from './LanguageToggle.js';
 import { AccountMenu } from '../auth/AccountMenu.js';
@@ -11,12 +11,14 @@ interface GameHubProps {
   gamesConfig: Record<string, GameConfigEntry>;
   onSelectGame: (path: string) => void;
   onOpenAdmin: () => void;
+  onOpenHallOfFame: () => void;
 }
 
 export const GameHub: React.FC<GameHubProps> = ({
   gamesConfig,
   onSelectGame,
   onOpenAdmin,
+  onOpenHallOfFame,
 }) => {
   const knocks = useRef<number[]>([]);
   const { pick } = useI18n();
@@ -62,6 +64,22 @@ export const GameHub: React.FC<GameHubProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenHallOfFame}
+              data-testid="hub-hof-btn"
+              className="hub-hof-btn"
+            >
+              <Trophy size={14} />
+              <span className="hidden sm:inline">
+                {pick({
+                  en: 'Hall of Fame',
+                  vi: 'Bảng Danh Vọng',
+                  ko: '명예의 전당',
+                  zh: '荣誉榜',
+                })}
+              </span>
+            </button>
             <AccountMenu variant="hub" />
             <button
               type="button"

@@ -1,0 +1,635 @@
+.hof-shell {
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(225, 0, 122, 0.2), transparent 65%),
+    radial-gradient(ellipse 65% 45% at 85% 15%, rgba(245, 197, 66, 0.14), transparent 60%),
+    linear-gradient(180deg, #07151d 0%, #0a1f2a 55%, #07141b 100%);
+  color: #f1f5f9;
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.hof-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: rgba(7, 21, 29, 0.86);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(148, 198, 205, 0.14);
+}
+
+.hof-header-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  height: 60px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hof-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hof-back-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.hof-back-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.hof-logo {
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: -0.04em;
+  color: #e1007a;
+}
+
+.hof-sep {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.hof-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hof-title-wrap h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.hof-gold-icon {
+  color: #f5c542;
+}
+
+.hof-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hof-main {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 20px 56px;
+}
+
+.hof-hero {
+  text-align: center;
+  max-width: 680px;
+  margin: 0 auto 22px;
+}
+
+.hof-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(245, 197, 66, 0.14);
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.hof-hero h2 {
+  margin: 10px 0 6px;
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.hof-hero p {
+  margin: 0;
+  font-size: 14px;
+  color: #9cb6bf;
+  line-height: 1.5;
+}
+
+/* Per-Game Tab Strip */
+.hof-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 26px;
+}
+
+.hof-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 198, 205, 0.18);
+  background: rgba(15, 36, 48, 0.72);
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.hof-tab:hover {
+  border-color: var(--tab-accent);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.hof-tab.is-active {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.05));
+  border-color: var(--tab-accent);
+  color: #fff;
+  box-shadow: 0 0 0 1px var(--tab-accent), 0 8px 20px -8px var(--tab-accent);
+}
+
+/* Top 3 Olympic Podium */
+.hof-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: end;
+  max-width: 860px;
+  margin: 0 auto 28px;
+}
+
+@media (max-width: 720px) {
+  .hof-podium {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hof-podium-card {
+  position: relative;
+  background: linear-gradient(170deg, rgba(20, 44, 58, 0.92), rgba(10, 24, 33, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  padding: 20px 16px 18px;
+  text-align: center;
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.65);
+}
+
+.hof-podium-card.rank-1 {
+  padding-top: 28px;
+  border-color: rgba(245, 197, 66, 0.55);
+  box-shadow: 0 22px 48px -12px rgba(245, 197, 66, 0.25);
+  transform: translateY(-8px);
+}
+
+.hof-podium-crown {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fde047, #d97706);
+  color: #291500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(245, 197, 66, 0.45);
+}
+
+.hof-podium-rank {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--tier-color);
+  margin-bottom: 10px;
+}
+
+.hof-podium-avatar-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 10px;
+}
+
+.hof-podium-avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid var(--tier-color);
+}
+
+.hof-podium-crest {
+  position: absolute;
+  right: -10px;
+  bottom: -6px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+}
+
+.hof-podium-card h3 {
+  margin: 4px 0 2px;
+  font-size: 16px;
+  font-weight: 850;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hof-podium-tier {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.hof-podium-metric {
+  margin-top: 10px;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+}
+
+.hof-podium-metric strong {
+  font-size: 24px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.hof-podium-metric span {
+  font-size: 11px;
+  color: #94a3b8;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.hof-podium-sub {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #94a3b8;
+}
+
+.hof-medal-row {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Main 2-Column Body */
+.hof-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 980px) {
+  .hof-content-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hof-board-card,
+.hof-side-card {
+  background: rgba(13, 32, 43, 0.84);
+  border: 1px solid rgba(148, 198, 205, 0.16);
+  border-radius: 18px;
+  padding: 18px;
+}
+
+.hof-board-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.hof-board-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 850;
+}
+
+.hof-board-head small {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.hof-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 0;
+  background: #e1007a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.hof-play-btn:hover {
+  background: #c10068;
+}
+
+.hof-empty {
+  text-align: center;
+  padding: 46px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: #9cb6bf;
+}
+
+.hof-empty-icon {
+  color: #f5c542;
+  opacity: 0.75;
+}
+
+.hof-empty strong {
+  color: #f8fafc;
+  font-size: 16px;
+}
+
+.hof-empty p {
+  margin: 0;
+  max-width: 420px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hof-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hof-row {
+  display: grid;
+  grid-template-columns: 42px minmax(140px, 1.4fr) 128px minmax(80px, 1fr) 98px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+@media (max-width: 680px) {
+  .hof-row {
+    grid-template-columns: 34px 1fr auto;
+  }
+  .hof-tier-cell,
+  .hof-badges-cell {
+    display: none;
+  }
+}
+
+.hof-row.is-me {
+  background: rgba(245, 197, 66, 0.1);
+  border-color: rgba(245, 197, 66, 0.45);
+}
+
+.hof-rank-num {
+  font-weight: 900;
+  font-size: 13px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.hof-rank-num.top-1 { color: #fde047; }
+.hof-rank-num.top-2 { color: #e2e8f0; }
+.hof-rank-num.top-3 { color: #e6a56c; }
+
+.hof-player-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hof-row-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.hof-avatar-init {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #e1007a, #831843);
+  color: #fff;
+  font-weight: 900;
+}
+
+.hof-player-text {
+  min-width: 0;
+}
+
+.hof-player-text strong {
+  display: block;
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hof-player-text small {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.hof-tier-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.hof-badges-cell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.hof-metric-cell {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hof-metric-cell strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.hof-metric-cell small {
+  font-size: 10px;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+/* Collectible Medal Icon */
+.hof-medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid;
+  flex-shrink: 0;
+}
+
+.hof-medal.is-locked {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+
+/* Right Side Cards */
+.hof-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hof-side-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.hof-side-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 850;
+}
+
+.hof-me-box {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.hof-me-rank {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.hof-me-score {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+  margin: 2px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hof-me-box small {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.hof-side-note {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #9cb6bf;
+}
+
+.hof-badge-gallery {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.hof-badge-gallery li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.hof-badge-gallery li.is-earned {
+  background: rgba(245, 197, 66, 0.08);
+  border-color: rgba(245, 197, 66, 0.28);
+}
+
+.hof-badge-gallery strong {
+  display: block;
+  font-size: 12.5px;
+}
+
+.hof-badge-gallery small {
+  display: block;
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.hof-tier-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hof-tier-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 10px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  gap: 4px;
+}
+
+.hof-tier-item strong {
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.hof-tier-item small {
+  font-size: 10px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}

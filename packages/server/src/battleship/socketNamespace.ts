@@ -9,6 +9,8 @@ import {
 } from '@one-games/battleship-shared';
 import type { BotDifficulty } from './bot.js';
 import { BattleshipRoom, BattleshipRoomManager } from './roomManager.js';
+import type { SupabaseAuthService, VerifiedUser } from '../auth/supabaseAuth.js';
+import type { HallOfFameService } from '../hallOfFame.js';
 
 const ALLOWED_REACTIONS = new Set(['⚓', '🚢', '💥', '👏', '😂', '🔥']);
 
@@ -32,23 +34,52 @@ function serializeRoom(room: BattleshipRoom) {
 
 export function registerBattleshipSocket(
   io: Server,
-  options?: { isEnabled?: () => boolean }
+  options?: {
+    isEnabled?: () => boolean;
+    auth?: SupabaseAuthService;
+    hallOfFame?: HallOfFameService;
+  }
 ): {
   namespace: Namespace;
   roomManager: BattleshipRoomManager;
 } {
   const nsp = io.of('/battleship');
 
+  const socketUserPromise = new Map<string, Promise<VerifiedUser | null>>();
+  const socketMembership = new Map<string, { roomId: string; playerId: string }>();
+  const roomUsers = new Map<string, Map<string, VerifiedUser>>();
+  const roomMatchSeq = new Map<string, number>();
+  const settledMatches = new Set<string>();
+
+  const bindSocketUser = (socketId: string, roomId: string, playerId: string) => {
+    socketMembership.set(socketId, { roomId, playerId });
+    const pending = socketUserPromise.get(socketId);
+    if (!pending) return;
+    void pending.then((user) => {
+      if (!user) return;
+      let map = roomUsers.get(roomId);
+      if (!map) {
+        map = new Map();
+        roomUsers.set(roomId, map);
+      }
+      map.set(playerId, user);
+    });
+  };
+
   const roomManager = new BattleshipRoomManager({
     onLobbyUpdate: (roomId) => {
       const room = roomManager.getRoom(roomId);
       if (room) {
         nsp.to(roomId).emit('room:state', serializeRoom(room));
+      } else {
+        roomUsers.delete(roomId);
+        roomMatchSeq.delete(roomId);
       }
     },
     onGameInit: (roomId, state) => {
       const room = roomManager.getRoom(roomId);
       if (!room) return;
+      roomMatchSeq.set(roomId, (roomMatchSeq.get(roomId) ?? 0) + 1);
       for (const [socketId, playerId] of room.socketToPlayer) {
         nsp.to(socketId).emit('game:init', { state: projectStateForPlayer(state, playerId) });
       }
@@ -62,6 +93,39 @@ export function registerBattleshipSocket(
           events,
         });
       }
+
+      if (options?.hallOfFame && state.phase === 'GAME_OVER' && state.winnerId) {
+        const seq = roomMatchSeq.get(roomId) ?? 1;
+        const matchKey = `${roomId}:${seq}`;
+        if (!settledMatches.has(matchKey)) {
+          settledMatches.add(matchKey);
+          const userMap = roomUsers.get(roomId);
+          const participants = room.players
+            .filter((p) => !p.isBot)
+            .map((p) => {
+              const user = userMap?.get(p.id);
+              if (!user) return null;
+              return {
+                userId: user.id,
+                name: user.displayName,
+                avatarUrl: user.avatarUrl,
+                placement: p.id === state.winnerId ? 1 : 2,
+              };
+            })
+            .filter((x): x is NonNullable<typeof x> => x !== null);
+
+          if (participants.length >= 2) {
+            void options.hallOfFame
+              .recordMultiplayerElo('battleship', participants)
+              .then((results) => {
+                if (results.length > 0) {
+                  nsp.to(roomId).emit('elo:settled', { gameId: 'battleship', results });
+                }
+              })
+              .catch((err) => console.error('[battleship] ELO settlement error:', err));
+          }
+        }
+      }
     },
     onTimerTick: (roomId, phase, remainingSeconds, playerId) => {
       nsp.to(roomId).emit('game:timer', {
@@ -73,6 +137,22 @@ export function registerBattleshipSocket(
   });
 
   nsp.on('connection', (socket: Socket) => {
+    const verifySocketToken = (token: unknown) => {
+      const clean = typeof token === 'string' ? token.trim() : '';
+      if (!options?.auth || !clean) return;
+      const promise = options.auth.verifyToken(clean).catch(() => null);
+      socketUserPromise.set(socket.id, promise);
+      const member = socketMembership.get(socket.id);
+      if (member) {
+        bindSocketUser(socket.id, member.roomId, member.playerId);
+      }
+    };
+    verifySocketToken(socket.handshake.auth?.accessToken);
+
+    socket.on('auth:identify', (data?: { accessToken?: unknown }) => {
+      verifySocketToken(data?.accessToken);
+    });
+
     socket.on(
       'room:create',
       (
@@ -90,6 +170,7 @@ export function registerBattleshipSocket(
             data?.settings,
             data?.crew
           );
+          bindSocketUser(socket.id, room.id, playerId);
           socket.join(room.id);
           const serialized = serializeRoom(room);
           nsp.to(room.id).emit('room:state', serialized);
@@ -124,6 +205,7 @@ export function registerBattleshipSocket(
               data?.sessionToken,
               data?.crew
             );
+          bindSocketUser(socket.id, room.id, playerId);
           socket.join(room.id);
           const serialized = serializeRoom(room);
           const timerSnapshot = reconnected ? roomManager.getTimerSnapshot(room) : null;
@@ -317,6 +399,8 @@ export function registerBattleshipSocket(
     );
 
     socket.on('disconnect', () => {
+      socketUserPromise.delete(socket.id);
+      socketMembership.delete(socket.id);
       roomManager.handleDisconnect(socket.id);
     });
   });

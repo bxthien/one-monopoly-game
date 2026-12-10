@@ -17,6 +17,32 @@ function makeClient(url: string, anonKey: string): SupabaseClient {
 let clientInstance: SupabaseClient | null =
   buildUrl && buildAnonKey ? makeClient(buildUrl, buildAnonKey) : null;
 
+let currentAccessToken: string | null = null;
+const tokenListeners = new Set<(token: string | null) => void>();
+
+export function setCurrentAccessToken(token: string | null): void {
+  if (currentAccessToken === token) return;
+  currentAccessToken = token;
+  for (const listener of tokenListeners) {
+    try {
+      listener(token);
+    } catch {
+      /* ignore listener error */
+    }
+  }
+}
+
+export function getCurrentAccessToken(): string | null {
+  return currentAccessToken;
+}
+
+export function onAccessTokenChange(listener: (token: string | null) => void): () => void {
+  tokenListeners.add(listener);
+  return () => {
+    tokenListeners.delete(listener);
+  };
+}
+
 export function getSupabaseClient(): SupabaseClient | null {
   return clientInstance;
 }

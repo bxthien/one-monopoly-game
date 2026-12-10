@@ -5,9 +5,13 @@ import {
   type HarborRaceIdentity,
   type HarborRaceRoomOptions,
 } from './roomManager.js';
+import type { SupabaseAuthService, VerifiedUser } from '../auth/supabaseAuth.js';
+import type { HallOfFameService } from '../hallOfFame.js';
 
 interface NamespaceOptions extends HarborRaceRoomOptions {
   isEnabled?: () => boolean;
+  auth?: SupabaseAuthService;
+  hallOfFame?: HallOfFameService;
 }
 
 interface Payload {
@@ -30,8 +34,72 @@ export function registerHarborRaceSocket(io: Server, options: NamespaceOptions =
   roomManager: HarborRaceRoomManager;
 } {
   const namespace = io.of('/harbor-race');
+
+  const socketUserPromise = new Map<string, Promise<VerifiedUser | null>>();
+  const socketMembership = new Map<string, { roomId: string; playerId: string }>();
+  const roomUsers = new Map<string, Map<string, VerifiedUser>>();
+  const settledMatches = new Set<string>();
+
+  const bindSocketUser = (socketId: string, roomId: string, playerId: string) => {
+    socketMembership.set(socketId, { roomId, playerId });
+    const pending = socketUserPromise.get(socketId);
+    if (!pending) return;
+    void pending.then((user) => {
+      if (!user) return;
+      let map = roomUsers.get(roomId);
+      if (!map) {
+        map = new Map();
+        roomUsers.set(roomId, map);
+      }
+      map.set(playerId, user);
+    });
+  };
+
   const roomManager = new HarborRaceRoomManager((room) => {
     broadcast(room.id, 'room:state', room);
+
+    const state = room.state;
+    if (options.hallOfFame && state && state.phase === 'finished' && state.winnerId) {
+      const matchKey = `${room.id}:${room.round}`;
+      if (!settledMatches.has(matchKey)) {
+        settledMatches.add(matchKey);
+        const userMap = roomUsers.get(room.id);
+        const rankedHumans = state.players
+          .filter((p) => !p.isBot && userMap?.has(p.id))
+          .sort((a, b) => {
+            if (a.id === state.winnerId) return -1;
+            if (b.id === state.winnerId) return 1;
+            const dockedA = a.ships.filter((s) => s.progress >= 52).length;
+            const dockedB = b.ships.filter((s) => s.progress >= 52).length;
+            if (dockedB !== dockedA) return dockedB - dockedA;
+            const progA = a.ships.reduce((sum, s) => sum + Math.max(0, s.progress), 0);
+            const progB = b.ships.reduce((sum, s) => sum + Math.max(0, s.progress), 0);
+            if (progB !== progA) return progB - progA;
+            return (b.stats?.knockouts ?? 0) - (a.stats?.knockouts ?? 0);
+          });
+
+        const participants = rankedHumans.map((p, idx) => {
+          const user = userMap!.get(p.id)!;
+          return {
+            userId: user.id,
+            name: user.displayName,
+            avatarUrl: user.avatarUrl,
+            placement: idx + 1,
+          };
+        });
+
+        if (participants.length >= 2) {
+          void options.hallOfFame
+            .recordMultiplayerElo('harbor-race', participants)
+            .then((results) => {
+              if (results.length > 0) {
+                broadcast(room.id, 'elo:settled', { gameId: 'harbor-race', results });
+              }
+            })
+            .catch((err) => console.error('[harbor-race] ELO settlement error:', err));
+        }
+      }
+    }
   }, options);
 
   function broadcast(roomId: string, event: string, payload: unknown): void {
@@ -40,6 +108,22 @@ export function registerHarborRaceSocket(io: Server, options: NamespaceOptions =
   }
 
   namespace.on('connection', (socket: Socket) => {
+    const verifySocketToken = (token: unknown) => {
+      const clean = typeof token === 'string' ? token.trim() : '';
+      if (!options.auth || !clean) return;
+      const promise = options.auth.verifyToken(clean).catch(() => null);
+      socketUserPromise.set(socket.id, promise);
+      const member = socketMembership.get(socket.id);
+      if (member) {
+        bindSocketUser(socket.id, member.roomId, member.playerId);
+      }
+    };
+    verifySocketToken(socket.handshake.auth?.accessToken);
+
+    socket.on('auth:identify', (data?: { accessToken?: unknown }) => {
+      verifySocketToken(data?.accessToken);
+    });
+
     const listen = (name: string, action: (payload: Payload) => unknown) => {
       socket.on(name, (payload: unknown, ack?: (result: unknown) => void) => {
         const respond = typeof ack === 'function' ? ack : undefined;
@@ -57,6 +141,7 @@ export function registerHarborRaceSocket(io: Server, options: NamespaceOptions =
 
     const attach = (identity: HarborRaceIdentity) => {
       const { replacedSocketId, ...credentials } = identity;
+      bindSocketUser(socket.id, identity.roomId, identity.playerId);
       if (replacedSocketId) {
         namespace.to(replacedSocketId).emit('room:replaced', { roomId: identity.roomId });
       }
@@ -88,7 +173,11 @@ export function registerHarborRaceSocket(io: Server, options: NamespaceOptions =
       const sender = roomManager.social(socket.id, roomId, 'quick_chat', messageId);
       broadcast(sender.roomId, 'game:quick_chat', { ...sender, messageId });
     });
-    socket.on('disconnect', () => roomManager.disconnect(socket.id));
+    socket.on('disconnect', () => {
+      socketUserPromise.delete(socket.id);
+      socketMembership.delete(socket.id);
+      roomManager.disconnect(socket.id);
+    });
   });
 
   return { namespace, roomManager };
