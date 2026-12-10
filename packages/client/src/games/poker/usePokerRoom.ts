@@ -14,22 +14,35 @@ import {
   type PokerAction,
   type PublicPokerState,
   type TableOptions,
+  type EloResultEntry,
+  type RankTierId,
 } from '@one-games/poker-shared';
+export interface RoomMemberView {
+  name: string;
+  ready: boolean;
+  bot: BotPersonality | null;
+  connected: boolean;
+  userId?: string | null;
+  avatarUrl?: string | null;
+  elo?: number | null;
+  tier?: RankTierId | null;
+}
 export interface RoomView {
   code: string;
   seat: number;
   host: boolean;
   deadline: number;
-  members: {
-    name: string;
-    ready: boolean;
-    bot: BotPersonality | null;
-    connected: boolean;
-  }[];
+  ranked?: boolean;
+  rankedReason?: 'ok' | 'rebuy_enabled' | 'need_two_signed_in';
+  eloSummary?: EloResultEntry[] | null;
+  members: RoomMemberView[];
   options: TableOptions;
   state: PublicPokerState | null;
 }
-export function usePokerRoom() {
+export function usePokerRoom(
+  accessToken?: string | null,
+  onEloSettled?: () => void,
+) {
   const [solo, setSolo] = useState<PokerState | null>(null),
     [room, setRoom] = useState<RoomView | null>(null),
     [error, setError] = useState(''),
@@ -40,7 +53,10 @@ export function usePokerRoom() {
     at: number;
   } | null>(null);
   const socket = useRef<Socket | null>(null),
-    cool = useRef(0);
+    cool = useRef(0),
+    tokenRef = useRef<string | null>(accessToken ?? null),
+    settledRef = useRef<string>('');
+  tokenRef.current = accessToken ?? null;
   function request(cmd: string, data?: unknown) {
     socket.current?.emit(
       'request',
@@ -63,16 +79,35 @@ export function usePokerRoom() {
       (
         import.meta as ImportMeta & { env?: Record<string, string> }
       ).env?.VITE_SERVER_URL?.replace(/\/$/, '') ?? '';
-    const sk = io(origin + '/poker', { autoConnect: false });
+    const sk = io(origin + '/poker', {
+      autoConnect: false,
+      auth: tokenRef.current ? { accessToken: tokenRef.current } : undefined,
+    });
     socket.current = sk;
-    sk.on('table', setRoom);
+    sk.on('table', (next: RoomView) => {
+      setRoom(next);
+      if (next.eloSummary?.length) {
+        const sig = next.code + ':' + next.eloSummary.map((r) => r.eloAfter).join(',');
+        if (settledRef.current !== sig) {
+          settledRef.current = sig;
+          onEloSettled?.();
+        }
+      }
+    });
     sk.on('reaction', (v) => setReaction({ ...v, at: Date.now() }));
     sk.on('connect_error', () => setError('connection'));
     sk.on('disconnect', () => setError('connection'));
     sk.on('connect', () =>
       sk.emit(
         'request',
-        { cmd: token ? 'join' : cmd, name, code, options, token },
+        {
+          cmd: token ? 'join' : cmd,
+          name,
+          code,
+          options,
+          token,
+          accessToken: tokenRef.current ?? undefined,
+        },
         (res: { ok: boolean; token: string; code: string; error: string }) => {
           if (!res.ok) {
             sk.disconnect();

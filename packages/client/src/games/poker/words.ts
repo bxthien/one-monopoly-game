@@ -95,6 +95,47 @@ const lines = {
   showdown: ['Showdown', 'Ngửa bài', '쇼다운', '摊牌'],
   lobby: ['Lobby', 'Sảnh', '로비', '大厅'],
   settings: ['Appearance', 'Diện mạo', '스타일', '外观'],
+  leaderboard: ['Leaderboard', 'Bảng xếp hạng', '랭킹', '排行榜'],
+  history: ['Match history', 'Lịch sử đấu', '전적', '历史记录'],
+  ranked: ['Ranked ELO', 'Đấu Hạng ELO', '랭크 ELO', '排位 ELO'],
+  unranked: ['Unranked', 'Giao hữu', '친선전', '非排位'],
+  needTwoRanked: [
+    'Need ≥ 2 Google-signed-in players for Ranked ELO',
+    'Cần ≥ 2 người đăng nhập Google để tính điểm ELO',
+    '랭크 ELO는 Google 로그인 2명 이상 필요',
+    '需至少 2 位 Google 登录玩家方可计算排位 ELO',
+  ],
+  rebuyUnranked: [
+    'Rebuy is ON — this table is Unranked',
+    'Đang bật Nạp lại chip — bàn này không tính ELO',
+    '리바이 활성화 — 친선 테이블',
+    '已开启补码 — 本桌不计入排位',
+  ],
+  signInForElo: [
+    'Sign in with Google to earn Ranked ELO & climb the Leaderboard.',
+    'Đăng nhập Google để tham gia bàn Đấu Hạng và leo Bảng Xếp Hạng ELO.',
+    'Google로 로그인해 랭크 ELO와 리더보드에 도전하세요.',
+    '使用 Google 登录即可参与排位 ELO 并冲刺排行榜。',
+  ],
+  rankUp: ['RANK UP!', 'THĂNG HẠNG!', '승급!', '段位晋升!'],
+  noMatches: [
+    'No ranked matches recorded yet.',
+    'Chưa có trận Đấu Hạng nào được ghi nhận.',
+    '아직 랭크 기록이 없습니다.',
+    '暂无排位对局记录。',
+  ],
+  eloResults: [
+    'Ranked ELO Settlement',
+    'Tổng kết điểm ELO',
+    '랭크 ELO 정산',
+    '排位 ELO 结算',
+  ],
+  dupAccount: [
+    'This Google account is already seated at this table.',
+    'Tài khoản Google này đã ngồi trong bàn rồi.',
+    '이 Google 계정은 이미 착석해 있습니다.',
+    '该 Google 账号已在本桌入座。',
+  ],
 } as const;
 const handNames = [
   ['High card', 'Mậu thầu', '하이 카드', '高牌'],

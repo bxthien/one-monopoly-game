@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { ArrowRight, Compass, Lock, Radio, ShieldCheck, Users } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
 import { LanguageToggle } from './LanguageToggle.js';
+import { AccountMenu } from '../auth/AccountMenu.js';
 import { GAME_REGISTRY, getGameIcon } from '../registry.js';
 import type { GameConfigEntry } from './AdminPage.js';
 import './game-hub.css';
@@ -61,6 +62,7 @@ export const GameHub: React.FC<GameHubProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2.5">
+            <AccountMenu variant="hub" />
             <button
               type="button"
               onClick={onOpenAdmin}

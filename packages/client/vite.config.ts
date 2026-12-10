@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { harborOffline } from './harborOffline';
 
 export default defineConfig({
+  envDir: '../..',
   plugins: [react(), harborOffline()],
   server: {
     port: 5173,

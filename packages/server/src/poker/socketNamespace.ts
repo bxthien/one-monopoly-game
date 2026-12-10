@@ -1,25 +1,59 @@
 import type { Server } from 'socket.io';
-import { PokerRooms } from './roomManager.js';
-export function registerPokerSocket(io: Server, isEnabled: () => boolean) {
+import type { SupabaseAuthService } from '../auth/supabaseAuth.js';
+import type { PokerEloStore } from './eloStore.js';
+import { PokerRooms, type MemberAuthInfo } from './roomManager.js';
+
+export interface PokerSocketDeps {
+  auth?: SupabaseAuthService;
+  eloStore?: PokerEloStore;
+}
+
+export function registerPokerSocket(
+  io: Server,
+  isEnabled: () => boolean,
+  deps?: PokerSocketDeps,
+) {
   const ns = io.of('/poker'),
-    manager = new PokerRooms(ns);
+    manager = new PokerRooms(ns, deps?.eloStore);
   ns.use((_s, next) => (isEnabled() ? next() : next(Error('disabled'))));
+
+  const resolveMemberAuth = async (accessToken: unknown): Promise<MemberAuthInfo | null> => {
+    if (!deps?.auth || !deps?.eloStore || typeof accessToken !== 'string' || !accessToken) {
+      return null;
+    }
+    const verified = await deps.auth.verifyToken(accessToken);
+    if (!verified) return null;
+    const summary = await deps.eloStore.ensureProfile(verified);
+    return {
+      userId: summary.userId,
+      displayName: summary.displayName,
+      avatarUrl: summary.avatarUrl,
+      elo: summary.elo,
+      tier: summary.tier,
+    };
+  };
+
   ns.on('connection', (socket) => {
     let code = '';
-    socket.on('request', (msg, ack) => {
+    const handshakeToken = (socket.handshake.auth as Record<string, unknown> | undefined)
+      ?.accessToken;
+
+    socket.on('request', async (msg, ack) => {
       if (typeof ack !== 'function') return;
       try {
         if (!isEnabled()) throw Error('disabled');
         if (msg.cmd === 'create' || msg.cmd === 'join') {
           if (code) throw Error('seat');
+          const auth = await resolveMemberAuth(msg.accessToken ?? handshakeToken);
           const room =
             msg.cmd === 'create'
-              ? manager.create(socket.id, msg.name, msg.options)
+              ? manager.create(socket.id, msg.name, msg.options, auth)
               : manager.join(
                   String(msg.code).toUpperCase(),
                   socket.id,
                   msg.name,
                   msg.token,
+                  auth,
                 );
           code = room.code;
           const m = room.members.find((p) => p.socket === socket.id)!;
