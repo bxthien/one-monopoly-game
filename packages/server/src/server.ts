@@ -70,6 +70,20 @@ async function start() {
   });
 
   // Platform Auth & Profile endpoints (Google via Supabase)
+  app.get('/api/auth/config', async () => {
+    const supabaseUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
+    const supabaseAnonKey = (
+      process.env.VITE_SUPABASE_ANON_KEY ||
+      process.env.SUPABASE_ANON_KEY ||
+      ''
+    ).trim();
+    return {
+      configured: Boolean(supabaseUrl && supabaseAnonKey),
+      supabaseUrl,
+      supabaseAnonKey,
+    };
+  });
+
   app.get('/api/auth/me', async (req) => {
     const token = extractBearerToken(req.headers.authorization);
     const verified = await authService.verifyToken(token);
