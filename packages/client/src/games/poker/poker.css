@@ -980,3 +980,347 @@
 .pr-champion small {
   color: var(--cream);
 }
+
+/* ============================================================================
+   Grand Royale Poker — Ranked ELO, Seat Badges & Leaderboard Styles
+   ============================================================================ */
+.pr-ranked-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f5c542;
+  background: rgba(245, 197, 66, 0.16);
+  border: 1px solid rgba(245, 197, 66, 0.42);
+}
+
+.pr-ranked-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+
+.pr-ranked-pill.is-ranked {
+  background: rgba(245, 197, 66, 0.14);
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  color: #fde68a;
+}
+
+.pr-ranked-pill.is-unranked {
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  color: #cbd5e1;
+}
+
+.pr-ranked-pill span {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.pr-elo-banner,
+.pr-elo-guest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  margin: 8px 0 12px;
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  font-size: 12px;
+}
+
+.pr-elo-banner > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.pr-elo-banner strong {
+  font-size: 14px;
+  color: #fef3c7;
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-elo-banner small {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.pr-elo-guest span {
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.88;
+}
+
+.pr-tier-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-lb-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(212, 175, 55, 0.38);
+  background: rgba(212, 175, 55, 0.14);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pr-lb-link:hover {
+  background: rgba(212, 175, 55, 0.25);
+}
+
+.pr-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.pr-seat-elo {
+  margin-left: 5px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.92;
+}
+
+.pr-member-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pr-elo-results {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(212, 175, 55, 0.28);
+  width: 100%;
+  text-align: left;
+}
+
+.pr-elo-results-head {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #f5c542;
+  margin-bottom: 6px;
+}
+
+.pr-elo-results ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pr-elo-results li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.pr-elo-place {
+  font-weight: 800;
+  color: #fde68a;
+  width: 24px;
+}
+
+.pr-elo-player {
+  flex: 1;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-elo-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-elo-delta {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  min-width: 44px;
+  text-align: right;
+}
+
+.pr-elo-delta.pos {
+  color: #4ade80;
+}
+
+.pr-elo-delta.neg {
+  color: #f87171;
+}
+
+.pr-elo-promo {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(245, 197, 66, 0.22);
+  color: #fde68a;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+/* Leaderboard Modal */
+.pr-lb-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: min(420px, 80vw);
+}
+
+.pr-lb-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.pr-lb-tabs button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pr-lb-tabs button[aria-pressed='true'] {
+  background: rgba(212, 175, 55, 0.2);
+  border-color: rgba(212, 175, 55, 0.5);
+  color: #fde68a;
+}
+
+.pr-lb-empty {
+  text-align: center;
+  padding: 24px 8px;
+  opacity: 0.72;
+  font-size: 13px;
+}
+
+.pr-lb-list,
+.pr-hist-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.pr-lb-list li,
+.pr-hist-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.pr-lb-list li.pr-lb-me {
+  border-color: rgba(245, 197, 66, 0.55);
+  background: rgba(245, 197, 66, 0.1);
+}
+
+.pr-lb-pos {
+  width: 28px;
+  font-weight: 800;
+  color: #fde68a;
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-lb-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.pr-lb-init {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #d91678;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.pr-lb-user {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pr-lb-user b {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pr-lb-user small,
+.pr-hist-list small {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.pr-hist-list li {
+  justify-content: space-between;
+}
+
+.pr-hist-list li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

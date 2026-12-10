@@ -13,7 +13,9 @@
     "@google/model-viewer": "^4.4.0",
     "@one-games/battleship-shared": "*",
     "@one-games/harbor-race-shared": "*",
+    "@one-games/poker-shared": "*",
     "@one-monopoly/shared": "*",
+    "@supabase/supabase-js": "^2.120.0",
     "cannon-es": "^0.20.0",
     "canvas-confetti": "^1.9.3",
     "clsx": "^2.1.1",
@@ -24,8 +26,7 @@
     "react-dom": "^18.3.1",
     "socket.io-client": "^4.8.1",
     "tailwind-merge": "^2.5.5",
-    "three": "^0.183.2",
-    "@one-games/poker-shared": "*"
+    "three": "^0.183.2"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",

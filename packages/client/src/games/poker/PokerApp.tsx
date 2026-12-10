@@ -5,6 +5,7 @@ import {
   BookOpen,
   Crown,
   SlidersHorizontal,
+  Trophy,
   Volume2,
   VolumeX,
   Spade,
@@ -13,12 +14,16 @@ import QRCode from 'qrcode';
 import {
   categories,
   defaults,
+  getRankTier,
   personalities,
   type BotPersonality,
   type CardBackStyle,
+  type EloResultEntry,
   type TableTheme,
 } from '@one-games/poker-shared';
 import { LanguageToggle } from '../../components/LanguageToggle.js';
+import { AccountMenu } from '../../auth/AccountMenu.js';
+import { useAuth, type PlatformProfile } from '../../auth/AuthContext.js';
 import { CustomCard } from './CustomCard.js';
 import { ChipStack } from './ChipStack.js';
 import { PokerTable } from './PokerTable.js';
@@ -64,13 +69,14 @@ export default function PokerApp({
   onBackToHub?: () => void;
 }) {
   const { t, handName } = useWords(),
-    game = usePokerRoom(),
+    auth = useAuth(),
+    game = usePokerRoom(auth.accessToken, () => void auth.refreshProfile()),
     [code, setCode] = useState(
       new URLSearchParams(location.search).get('room') ?? '',
     ),
     [online, setOnline] = useState(!!code);
   const [name, setName] = useState(
-      localStorage.getItem('royale.name') ?? 'Guest',
+      auth.profile?.displayName ?? localStorage.getItem('royale.name') ?? 'Guest',
     ),
     [opts, setOpts] = useState(defaults);
   const [theme, setTheme] = useState<TableTheme>(
@@ -85,9 +91,29 @@ export default function PokerApp({
     [qr, setQr] = useState(''),
     [copied, setCopied] = useState(false);
   const dlg = useRef<HTMLDialogElement>(null),
-    [modal, setModal] = useState<'guide' | 'settings' | 'exit'>('guide');
+    [modal, setModal] = useState<'guide' | 'settings' | 'exit' | 'leaderboard'>('guide'),
+    [lbTab, setLbTab] = useState<'rank' | 'history'>('rank'),
+    [leaderboard, setLeaderboard] = useState<{
+      entries: PlatformProfile[];
+      me: PlatformProfile | null;
+    }>({ entries: [], me: null }),
+    [history, setHistory] = useState<
+      Array<{
+        id: string;
+        roomCode: string;
+        handsPlayed: number;
+        players: EloResultEntry[];
+        createdAt: string;
+      }>
+    >([]),
+    [lbLoading, setLbLoading] = useState(false);
   const room = game.room,
     url = room ? location.origin + '/poker?room=' + room.code : '';
+  useEffect(() => {
+    if (auth.profile?.displayName) {
+      setName(auth.profile.displayName);
+    }
+  }, [auth.profile?.displayName]);
   useEffect(() => {
     if (url) void QRCode.toDataURL(url, { width: 112, margin: 1 }).then(setQr);
   }, [url]);
@@ -98,8 +124,45 @@ export default function PokerApp({
     localStorage.setItem('royale.pro', String(pro));
     localStorage.setItem('royale.mute', mute ? '1' : '0');
   }, [name, theme, back, pro, mute]);
+  async function loadLeaderboard() {
+    setLbLoading(true);
+    try {
+      const origin =
+        (
+          import.meta as ImportMeta & { env?: Record<string, string> }
+        ).env?.VITE_SERVER_URL?.replace(/\/$/, '') ?? '';
+      const headers: Record<string, string> = auth.accessToken
+        ? { Authorization: `Bearer ${auth.accessToken}` }
+        : {};
+      const lbRes = await fetch(`${origin}/api/poker/leaderboard?limit=50`, { headers });
+      if (lbRes.ok) {
+        const data = (await lbRes.json()) as {
+          entries: PlatformProfile[];
+          me: PlatformProfile | null;
+        };
+        setLeaderboard({ entries: data.entries ?? [], me: data.me ?? null });
+      }
+      if (auth.accessToken) {
+        const hRes = await fetch(`${origin}/api/poker/history`, { headers });
+        if (hRes.ok) {
+          const hData = (await hRes.json()) as { matches: typeof history };
+          setHistory(hData.matches ?? []);
+        }
+      } else {
+        setHistory([]);
+      }
+    } catch {
+      /* ignore transient fetch error */
+    } finally {
+      setLbLoading(false);
+    }
+  }
   function open(m: typeof modal) {
     setModal(m);
+    if (m === 'leaderboard') {
+      setLbTab('rank');
+      void loadLeaderboard();
+    }
     dlg.current?.showModal();
   }
   const appearance = (
@@ -149,6 +212,14 @@ export default function PokerApp({
         </div>
         <div className="pr-tools">
           <button
+            aria-label={t('leaderboard')}
+            title={t('leaderboard')}
+            data-testid="poker-leaderboard-btn"
+            onClick={() => open('leaderboard')}
+          >
+            <Trophy size={17} />
+          </button>
+          <button
             aria-label={t('guide')}
             title={t('guide')}
             onClick={() => open('guide')}
@@ -165,12 +236,13 @@ export default function PokerApp({
           >
             {mute ? <VolumeX size={17} /> : <Volume2 size={17} />}
           </button>
+          <AccountMenu variant="poker" />
           <LanguageToggle />
         </div>
       </header>
       {game.error && (
         <p className="pr-error" role="alert">
-          {t('err')}
+          {game.error === 'duplicate_account' ? t('dupAccount') : t('err')}
         </p>
       )}
       {game.state ? (
@@ -186,11 +258,24 @@ export default function PokerApp({
           act={game.action}
           react={game.react}
           reaction={game.reaction}
+          members={room?.members}
+          ranked={room?.ranked}
+          eloSummary={room?.eloSummary}
         />
       ) : room ? (
         <section className="pr-room">
           <small>{t('code')}</small>
           <h1>{room.code}</h1>
+          <div className={'pr-ranked-pill ' + (room.ranked ? 'is-ranked' : 'is-unranked')}>
+            <strong>{room.ranked ? `★ ${t('ranked')}` : t('unranked')}</strong>
+            {!room.ranked && (
+              <span>
+                {room.rankedReason === 'rebuy_enabled'
+                  ? t('rebuyUnranked')
+                  : t('needTwoRanked')}
+              </span>
+            )}
+          </div>
           <div className="pr-share">
             {qr && <img src={qr} width="80" height="80" alt="QR" />}
             <button
@@ -209,7 +294,17 @@ export default function PokerApp({
           <ol>
             {room.members.map((p, j) => (
               <li key={j}>
-                <span>{p.name}</span>
+                <span className="pr-member-name">
+                  {p.name}
+                  {p.elo != null && (
+                    <em
+                      className="pr-seat-elo"
+                      style={{ color: getRankTier(p.elo).color }}
+                    >
+                      {p.elo}
+                    </em>
+                  )}
+                </span>
                 <small>
                   {p.bot ? 'AI' : p.ready ? '✓ ' + t('ready') : t('wait')}
                 </small>
@@ -291,11 +386,49 @@ export default function PokerApp({
             </div>
             <h2>{t(online ? 'online' : 'solo')}</h2>
             <p>{t(online ? 'onlineInfo' : 'soloInfo')}</p>
+            {auth.profile ? (
+              <div className="pr-elo-banner" data-testid="poker-rank-card">
+                <div>
+                  <span
+                    className="pr-tier-badge"
+                    style={{
+                      color: getRankTier(auth.profile.elo).color,
+                      background: getRankTier(auth.profile.elo).bg,
+                    }}
+                  >
+                    {auth.profile.tier.replace('_', ' ').toUpperCase()}
+                  </span>
+                  <strong>{auth.profile.elo} ELO</strong>
+                  <small>
+                    Peak {auth.profile.peakElo} · {auth.profile.wins}W / {auth.profile.gamesPlayed}G
+                  </small>
+                </div>
+                <button
+                  type="button"
+                  className="pr-lb-link"
+                  onClick={() => open('leaderboard')}
+                >
+                  <Trophy size={14} /> {t('leaderboard')}
+                </button>
+              </div>
+            ) : (
+              <div className="pr-elo-guest" data-testid="poker-elo-guest">
+                <span>{t('signInForElo')}</span>
+                <button
+                  type="button"
+                  className="pr-lb-link"
+                  onClick={() => open('leaderboard')}
+                >
+                  <Trophy size={14} /> {t('leaderboard')}
+                </button>
+              </div>
+            )}
             <label className="pr-field">
               {t('name')}
               <input
                 maxLength={20}
                 value={name}
+                disabled={Boolean(auth.profile)}
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
@@ -413,10 +546,109 @@ export default function PokerApp({
                 ? 'guide'
                 : modal === 'settings'
                   ? 'settings'
-                  : 'exit',
+                  : modal === 'leaderboard'
+                    ? 'leaderboard'
+                    : 'exit',
             )}
           </h2>
-          {modal === 'guide' ? (
+          {modal === 'leaderboard' ? (
+            <div className="pr-lb-modal" data-testid="poker-leaderboard-modal">
+              <div className="pr-lb-tabs">
+                <button
+                  type="button"
+                  aria-pressed={lbTab === 'rank'}
+                  onClick={() => setLbTab('rank')}
+                >
+                  <Trophy size={13} /> {t('leaderboard')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={lbTab === 'history'}
+                  onClick={() => setLbTab('history')}
+                >
+                  {t('history')}
+                </button>
+              </div>
+
+              {lbLoading ? (
+                <p className="pr-lb-empty">...</p>
+              ) : lbTab === 'rank' ? (
+                leaderboard.entries.length === 0 ? (
+                  <p className="pr-lb-empty">{t('noMatches')}</p>
+                ) : (
+                  <ol className="pr-lb-list">
+                    {leaderboard.entries.map((entry, idx) => {
+                      const tier = getRankTier(entry.elo);
+                      const isMe = auth.profile?.userId === entry.userId;
+                      return (
+                        <li
+                          key={entry.userId}
+                          className={isMe ? 'pr-lb-me' : undefined}
+                        >
+                          <span className="pr-lb-pos">#{entry.rank ?? idx + 1}</span>
+                          {entry.avatarUrl ? (
+                            <img
+                              src={entry.avatarUrl}
+                              alt={entry.displayName}
+                              className="pr-lb-avatar"
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <span className="pr-lb-avatar pr-lb-init">
+                              {entry.displayName.slice(0, 1).toUpperCase()}
+                            </span>
+                          )}
+                          <span className="pr-lb-user">
+                            <b>{entry.displayName}</b>
+                            <small>
+                              {entry.wins}W / {entry.gamesPlayed}G
+                            </small>
+                          </span>
+                          <span
+                            className="pr-tier-badge"
+                            style={{ color: tier.color, background: tier.bg }}
+                          >
+                            {entry.elo}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                )
+              ) : history.length === 0 ? (
+                <p className="pr-lb-empty">{t('noMatches')}</p>
+              ) : (
+                <ol className="pr-hist-list">
+                  {history.map((m) => {
+                    const mine = m.players.find(
+                      (p) => p.userId === auth.profile?.userId,
+                    );
+                    return (
+                      <li key={m.id}>
+                        <div>
+                          <b>
+                            #{mine?.placement ?? '—'} · Room {m.roomCode}
+                          </b>
+                          <small>
+                            {m.handsPlayed} {t('hand')} · {m.players.length}P
+                          </small>
+                        </div>
+                        {mine && (
+                          <span
+                            className={
+                              'pr-elo-delta ' + (mine.delta >= 0 ? 'pos' : 'neg')
+                            }
+                          >
+                            {mine.delta >= 0 ? `+${mine.delta}` : mine.delta} ELO
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </div>
+          ) : modal === 'guide' ? (
             <ol>
               {[...categories].reverse().map((v, j) => (
                 <li key={v}>

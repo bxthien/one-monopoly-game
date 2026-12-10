@@ -4,14 +4,17 @@ import {
   computeSidePots,
   equity,
   evaluate,
+  getRankTier,
   type CardBackStyle,
+  type EloResultEntry,
   type PublicPokerState,
   type PokerAction,
 } from '@one-games/poker-shared';
 import { CustomCard } from './CustomCard.js';
-import { Crown } from 'lucide-react';
+import { Crown, Sparkles } from 'lucide-react';
 import { ChipStack, SeatChips } from './ChipStack.js';
 import { ActionBar } from './ActionBar.js';
+import type { RoomMemberView } from './usePokerRoom.js';
 import { useWords } from './words.js';
 import { sound } from './pokerAudio.js';
 export function PokerTable({
@@ -26,6 +29,9 @@ export function PokerTable({
   host,
   react,
   reaction,
+  members,
+  ranked,
+  eloSummary,
 }: {
   s: PublicPokerState;
   i: number;
@@ -38,6 +44,9 @@ export function PokerTable({
   host: boolean;
   react: (t: string) => void;
   reaction: { seat: number; text: string; at: number } | null;
+  members?: RoomMemberView[];
+  ranked?: boolean;
+  eloSummary?: EloResultEntry[] | null;
 }) {
   const { t, handName } = useWords(),
     [now, setNow] = useState(Date.now),
@@ -136,6 +145,7 @@ export function PokerTable({
       <div className="pr-tablehead">
         <span>
           {t('hand')} <b>{String(s.hand).padStart(2, '0')}</b>
+          {ranked && <em className="pr-ranked-tag">★ {t('ranked')}</em>}
         </span>
         <strong>{t(s.phase === 'turn' ? 'turnStreet' : s.phase)}</strong>
         <span>
@@ -272,10 +282,29 @@ export function PokerTable({
                     } as React.CSSProperties
                   }
                 >
-                  {p.name.slice(0, 1).toUpperCase()}
+                  {members?.[j]?.avatarUrl ? (
+                    <img
+                      src={members[j].avatarUrl!}
+                      alt={p.name}
+                      className="pr-avatar-img"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    p.name.slice(0, 1).toUpperCase()
+                  )}
                 </i>
                 <span>
-                  <b>{p.name}</b>
+                  <b>
+                    {p.name}
+                    {members?.[j]?.elo != null && (
+                      <em
+                        className="pr-seat-elo"
+                        style={{ color: getRankTier(members[j].elo!).color }}
+                      >
+                        {members[j].elo}
+                      </em>
+                    )}
+                  </b>
                   <em>{p.chips.toLocaleString()}</em>
                 </span>
                 <small>
@@ -354,6 +383,37 @@ export function PokerTable({
                   {t('won')} {champion.wins} · {t('big')} {champion.biggest} ·{' '}
                   {t('best')} {handName(Math.floor(champion.best / 15 ** 5))}
                 </small>
+                {eloSummary && eloSummary.length > 0 && (
+                  <div className="pr-elo-results" data-testid="poker-elo-summary">
+                    <div className="pr-elo-results-head">{t('eloResults')}</div>
+                    <ul>
+                      {eloSummary.map((r) => {
+                        const tier = getRankTier(r.eloAfter);
+                        return (
+                          <li key={r.userId}>
+                            <span className="pr-elo-place">#{r.placement}</span>
+                            <span className="pr-elo-player">{r.name}</span>
+                            <span className="pr-elo-val" style={{ color: tier.color }}>
+                              {r.eloBefore} → <b>{r.eloAfter}</b>
+                            </span>
+                            <span
+                              className={
+                                'pr-elo-delta ' + (r.delta >= 0 ? 'pos' : 'neg')
+                              }
+                            >
+                              {r.delta >= 0 ? `+${r.delta}` : r.delta}
+                            </span>
+                            {r.promoted && (
+                              <span className="pr-elo-promo">
+                                <Sparkles size={11} /> {t('rankUp')}
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
             {host && !champ && (

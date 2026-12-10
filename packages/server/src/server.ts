@@ -11,6 +11,12 @@ import { registerPokerSocket } from './poker/socketNamespace.js';
 import { GameConfigStore } from './gameConfig.js';
 import { registerHarborRaceSocket } from './harbor-race/socketNamespace.js';
 import { injectShareMeta, resolveRequestOrigin, resolveShareMeta } from './ogMeta.js';
+import {
+  createSupabaseAuthService,
+  extractBearerToken,
+  loadLocalEnv,
+} from './auth/supabaseAuth.js';
+import { createPokerEloStore } from './poker/eloStore.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -33,11 +39,20 @@ function getLocalIpAddress(): string {
 }
 
 async function start() {
+  loadLocalEnv([
+    path.resolve(__dirname, '../../..'),
+    path.resolve(__dirname, '..'),
+  ]);
+
   const app = fastify({ logger: true });
   const adminKey = process.env.ADMIN_KEY || 'one-admin';
   const gamesConfigPath =
     process.env.GAMES_CONFIG_PATH || path.resolve(__dirname, '../data/games-config.json');
+  const pokerEloPath =
+    process.env.POKER_ELO_PATH || path.resolve(__dirname, '../data/poker-elo.json');
   const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance', 'poker'], gamesConfigPath);
+  const authService = createSupabaseAuthService();
+  const pokerEloStore = createPokerEloStore(authService.client, pokerEloPath);
 
   await app.register(fastifyCors, {
     origin: '*',
@@ -52,6 +67,63 @@ async function start() {
   // Public game availability config
   app.get('/api/games', async () => {
     return { games: gameConfigStore.getAll() };
+  });
+
+  // Platform Auth & Profile endpoints (Google via Supabase)
+  app.get('/api/auth/me', async (req) => {
+    const token = extractBearerToken(req.headers.authorization);
+    const verified = await authService.verifyToken(token);
+    if (!verified) {
+      return {
+        authenticated: false,
+        authEnabled: authService.enabled,
+        profile: null,
+      };
+    }
+    const profile = await pokerEloStore.ensureProfile(verified);
+    return {
+      authenticated: true,
+      authEnabled: authService.enabled,
+      profile,
+    };
+  });
+
+  app.patch<{ Body: { displayName?: string } }>('/api/auth/profile', async (req, reply) => {
+    const token = extractBearerToken(req.headers.authorization);
+    const verified = await authService.verifyToken(token);
+    if (!verified) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+    try {
+      await pokerEloStore.ensureProfile(verified);
+      const profile = await pokerEloStore.updateDisplayName(
+        verified.id,
+        String(req.body?.displayName ?? ''),
+      );
+      return { profile };
+    } catch (err) {
+      return reply.code(400).send({
+        error: err instanceof Error ? err.message : 'invalid_name',
+      });
+    }
+  });
+
+  // Poker ELO Leaderboard & Match History endpoints
+  app.get<{ Querystring: { limit?: string } }>('/api/poker/leaderboard', async (req) => {
+    const token = extractBearerToken(req.headers.authorization);
+    const verified = await authService.verifyToken(token);
+    const limit = Number(req.query?.limit) || 50;
+    return pokerEloStore.getLeaderboard(limit, verified?.id ?? null);
+  });
+
+  app.get('/api/poker/history', async (req, reply) => {
+    const token = extractBearerToken(req.headers.authorization);
+    const verified = await authService.verifyToken(token);
+    if (!verified) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+    const matches = await pokerEloStore.getPlayerHistory(verified.id, 20);
+    return { matches };
   });
 
   // Admin game toggle endpoints
@@ -157,7 +229,13 @@ async function start() {
   const { io } = setupSocketServer(app.server, {
     isEnabled: () => gameConfigStore.isEnabled('monopoly'),
   });
-  app.server.once('close', registerPokerSocket(io, () => gameConfigStore.isEnabled('poker')));
+  app.server.once(
+    'close',
+    registerPokerSocket(io, () => gameConfigStore.isEnabled('poker'), {
+      auth: authService,
+      eloStore: pokerEloStore,
+    }),
+  );
   registerBattleshipSocket(io, {
     isEnabled: () => gameConfigStore.isEnabled('battleship'),
   });
