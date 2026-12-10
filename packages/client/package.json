@@ -26,7 +26,8 @@
     "react-dom": "^18.3.1",
     "socket.io-client": "^4.8.1",
     "tailwind-merge": "^2.5.5",
-    "three": "^0.183.2"
+    "three": "^0.183.2",
+    "@one-games/manifest-shared": "*"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",

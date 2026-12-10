@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run build:shared && npm run build:battleship-shared && npm run build:harbor-race-shared && npm run build:poker-shared && npm run build:client",
+  "buildCommand": "npm run build:shared && npm run build:battleship-shared && npm run build:harbor-race-shared && npm run build:poker-shared && npm run build:manifest-shared && npm run build:client",
   "outputDirectory": "packages/client/dist",
   "installCommand": "npm install",
   "headers": [

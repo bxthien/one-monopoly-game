@@ -54,6 +54,7 @@ interface HallPayload {
 const TAB_ORDER = [
   'all',
   'poker',
+  'manifest',
   'monopoly',
   'battleship',
   'harbor-race',

@@ -24,6 +24,12 @@ const GAME_SHARE_META: Record<string, Omit<ShareMeta, 'canonicalPath'>> = {
     imagePath: '/images/og/hub.jpg',
     imageAlt: 'ONE Maritime Games — 3D Maritime Arcade & Board Games Hub',
   },
+  manifest: {
+    title: 'ONE Manifest — Bài Hàng Hải',
+    description: 'Chọn hải tuyến, đổi chiều dòng chảy và hô ONE! Đấu bài hàng hải 2–6 người cùng bạn bè hoặc bot.',
+    imagePath: '/images/og/manifest.jpg',
+    imageAlt: 'ONE Manifest maritime playing cards on a nautical chart table',
+  },
   monopoly: {
     title: 'ONE Monopoly — Cờ Tỷ Phú Hàng Hải 3D',
     description:
@@ -77,6 +83,7 @@ const GAME_SHARE_META: Record<string, Omit<ShareMeta, 'canonicalPath'>> = {
 
 const ROUTE_TO_GAME: Record<string, string> = {
   '/': 'hub',
+  '/manifest': 'manifest',
   '/hall-of-fame': 'hall-of-fame',
   '/monopoly': 'monopoly',
   '/battleship': 'battleship',

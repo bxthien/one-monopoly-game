@@ -7,6 +7,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setupSocketServer } from './socketServer.js';
 import { registerBattleshipSocket } from './battleship/socketNamespace.js';
+import { registerManifestSocket } from './manifest/socketNamespace.js';
 import { registerPokerSocket } from './poker/socketNamespace.js';
 import { GameConfigStore } from './gameConfig.js';
 import { registerHarborRaceSocket } from './harbor-race/socketNamespace.js';
@@ -57,7 +58,7 @@ async function start() {
     process.env.POKER_ELO_PATH || path.resolve(__dirname, '../data/poker-elo.json');
   const hallOfFamePath =
     process.env.HALL_OF_FAME_PATH || path.resolve(__dirname, '../data/hall-of-fame.json');
-  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance', 'poker'], gamesConfigPath);
+  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance', 'poker', 'manifest'], gamesConfigPath);
   const authService = createSupabaseAuthService();
   const pokerEloStore = createPokerEloStore(authService.client, pokerEloPath);
   const hallOfFame = new HallOfFameService(authService.client, hallOfFamePath, pokerEloPath);
@@ -299,6 +300,9 @@ async function start() {
       eloStore: pokerEloStore,
     }),
   );
+  app.server.once('close', registerManifestSocket(io, {
+    isEnabled: () => gameConfigStore.isEnabled('manifest'), auth: authService, hallOfFame,
+  }));
   registerBattleshipSocket(io, {
     isEnabled: () => gameConfigStore.isEnabled('battleship'),
     auth: authService,

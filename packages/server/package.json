@@ -19,7 +19,8 @@
     "@one-monopoly/shared": "*",
     "@supabase/supabase-js": "^2.120.0",
     "fastify": "^5.2.0",
-    "socket.io": "^4.8.1"
+    "socket.io": "^4.8.1",
+    "@one-games/manifest-shared": "*"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
