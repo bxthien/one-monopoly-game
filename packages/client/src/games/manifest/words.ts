@@ -175,6 +175,31 @@ const lines = {
   stock: ['Draw pile', 'Chồng bài rút', '뽑기 더미', '牌库'],
   cw: ['Clockwise', 'Thuận chiều', '시계 방향', '顺时针'],
   ccw: ['Counterclockwise', 'Ngược chiều', '반시계 방향', '逆时针'],
+  leaderboard: ['Leaderboard', 'Bảng xếp hạng', '리더보드', '排行榜'],
+  myRank: ['Your Manifest Rank', 'Hạng Manifest của bạn', '내 매니페스트 랭크', '你的舱单段位'],
+  elo: ['ELO', 'ELO', 'ELO', 'ELO'],
+  rankUp: ['Rank Promoted!', 'Thăng hạng mới!', '티어 승급!', '段位晋升！'],
+  wins: ['Wins', 'Thắng', '승', '胜'],
+  games: ['Games', 'Trận', '경기', '场'],
+  unranked: [
+    'Starting at 1200 ELO · Play 1 ranked room to enter the board',
+    'Khởi đầu 1200 ELO · Chơi 1 ván xếp hạng để lên bảng',
+    '1200 ELO 시작 · 랭크전 1판 완료 시 순위 등록',
+    '起始 1200 ELO · 完成 1 局排位即可上榜',
+  ],
+  signInRanked: [
+    'Sign in with Google to earn ELO & badges',
+    'Đăng nhập Google để tích điểm ELO & huy hiệu',
+    'Google 로그인으로 ELO와 배지를 획득하세요',
+    '使用 Google 登录即可积累 ELO 与勋章',
+  ],
+  openHall: ['Full Hall of Fame', 'Mở Bảng Danh Vọng', '명예의 전당 열기', '查看完整荣誉殿堂'],
+  noEntries: [
+    'No ranked matches recorded yet. Be the first captain on the board!',
+    'Chưa có trận xếp hạng nào. Hãy là thuyền trưởng đầu tiên ghi danh!',
+    '아직 랭크 기록이 없습니다. 첫 번째 선장이 되어보세요!',
+    '暂无排位记录，成为首位登榜船长！',
+  ],
 } as const;
 export type Word = keyof typeof lines;
 export function useWords() {

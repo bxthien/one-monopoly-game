@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowUpRight,
   SlidersHorizontal,
+  Trophy,
   Users,
   Copy,
   Plus,
@@ -12,9 +13,13 @@ import {
   type ManifestRules,
   type BotLevel,
 } from '@one-games/manifest-shared';
+import { DEFAULT_ELO, getRankTier } from '@one-games/poker-shared';
 import { useAuth } from '../../auth/AuthContext.js';
+import { useI18n } from '../../i18n/I18nContext.js';
+import { TIER_META, TierCrest } from '../../components/RankBadges.js';
 import { useWords } from './words.js';
 import type { useManifestRoom } from './useManifestRoom.js';
+import type { ManifestHallEntry } from './ManifestApp.js';
 type Controller = ReturnType<typeof useManifestRoom>;
 function Rules({
   rules,
@@ -70,8 +75,17 @@ function Rules({
     </details>
   );
 }
-export function ManifestLobby({ ctl }: { ctl: Controller }) {
+export function ManifestLobby({
+  ctl,
+  myStanding,
+  onOpenLeaderboard,
+}: {
+  ctl: Controller;
+  myStanding?: ManifestHallEntry | null;
+  onOpenLeaderboard?: () => void;
+}) {
   const t = useWords(),
+    { lang } = useI18n(),
     auth = useAuth(),
     r = ctl.table,
     [code, setCode] = useState(
@@ -84,6 +98,8 @@ export function ManifestLobby({ ctl }: { ctl: Controller }) {
     [rules, setRules] = useState({ ...defaultRules }),
     [copied, setCopied] = useState(false);
   const player = name.trim() || auth.profile?.displayName || t('guest');
+  const myElo = myStanding?.elo ?? DEFAULT_ELO;
+  const myTier = myStanding?.tier ?? getRankTier(myElo).id;
   const bots = (
     <label>
       {t('bot')}
@@ -137,9 +153,19 @@ export function ManifestLobby({ ctl }: { ctl: Controller }) {
             <ol className="mf-list">
               {r.members.map((p, i) => (
                 <li key={i}>
-                  <Users size={16} />
+                  {p.ranked ? (
+                    <TierCrest tier={p.tier} size={20} />
+                  ) : (
+                    <Users size={16} />
+                  )}
                   <b>{p.name}</b>
-                  <small>{p.bot ? t(p.bot) : p.ranked ? 'ELO' : '●'}</small>
+                  <small className={p.ranked ? 'mf-member-rank' : ''}>
+                    {p.bot
+                      ? t(p.bot)
+                      : p.ranked
+                        ? `${p.elo ?? DEFAULT_ELO} ${t('elo')}`
+                        : '●'}
+                  </small>
                   {r.host && p.bot && (
                     <button
                       aria-label={t('remove')}
@@ -224,7 +250,14 @@ export function ManifestLobby({ ctl }: { ctl: Controller }) {
               onClick={() =>
                 online
                   ? ctl.connect('create', player, code, rules)
-                  : ctl.start(player, rules, n, level, auth.profile?.avatarUrl)
+                  : ctl.start(
+                      player,
+                      rules,
+                      n,
+                      level,
+                      auth.profile?.avatarUrl,
+                      auth.profile ? { elo: myElo, tier: myTier } : null,
+                    )
               }
             >
               {t(online ? 'create' : 'start')} <ArrowUpRight />
@@ -248,7 +281,41 @@ export function ManifestLobby({ ctl }: { ctl: Controller }) {
             )}
           </>
         )}
-        {(online || r) && <small>{t('ranked')}</small>}
+        {auth.profile ? (
+          <button
+            type="button"
+            className="mf-rank-card"
+            onClick={onOpenLeaderboard}
+          >
+            <TierCrest tier={myTier} size={26} />
+            <div>
+              <strong>
+                {myElo} {t('elo')} · {TIER_META[myTier].name[lang]}
+              </strong>
+              <small>
+                {myStanding
+                  ? `#${myStanding.rank} · ${myStanding.wins} ${t('wins')} / ${myStanding.gamesPlayed} ${t('games')}`
+                  : t('unranked')}
+              </small>
+            </div>
+            <Trophy size={15} />
+          </button>
+        ) : (
+          (online || r) && (
+            <div className="mf-rank-guest">
+              <small>{t('ranked')}</small>
+              {auth.configured && (
+                <button
+                  type="button"
+                  className="mf-rank-signin"
+                  onClick={() => void auth.signInWithGoogle()}
+                >
+                  {t('signInRanked')}
+                </button>
+              )}
+            </div>
+          )
+        )}
       </section>
     </div>
   );
