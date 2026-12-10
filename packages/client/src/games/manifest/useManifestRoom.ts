@@ -16,10 +16,22 @@ import {
   getCurrentAccessToken,
   onAccessTokenChange,
 } from '../../auth/supabaseClient.js';
+export interface ManifestEloDelta {
+  seat: number;
+  userId: string;
+  name: string;
+  placement: number;
+  eloBefore: number;
+  eloAfter: number;
+  delta: number;
+  tierBefore: RankTierId;
+  tierAfter: RankTierId;
+}
 interface Member {
   name: string;
   bot: BotLevel | null;
   avatar: string | null;
+  elo: number | null;
   tier: RankTierId;
   ranked: boolean;
   connected: boolean;
@@ -33,11 +45,14 @@ export interface Table {
   deadline: number;
   voted: boolean;
   votes: number;
+  eloResults: ManifestEloDelta[] | null;
   members: Member[];
   game: ProjectedManifestState | null;
 }
 const seed = () => crypto.getRandomValues(new Uint32Array(1))[0];
-export function useManifestRoom() {
+export function useManifestRoom(onEloSettled?: () => void) {
+  const onEloRef = useRef(onEloSettled);
+  onEloRef.current = onEloSettled;
   const [room, setRoom] = useState<Table | null>(null),
     [solo, setSolo] = useState<ManifestState | null>(null),
     [crew, setCrew] = useState<Member[]>([]),
@@ -85,6 +100,9 @@ export function useManifestRoom() {
     socket.on('table', (v) => {
       setRoom(v);
       setBusy(false);
+    });
+    socket.on('elo:settled', () => {
+      onEloRef.current?.();
     });
     socket.on('social', (v) => setSignal({ ...v, at: Date.now() }));
     socket.on('disconnect', () => setError('offline'));
@@ -163,6 +181,7 @@ export function useManifestRoom() {
     n: number,
     level: BotLevel,
     avatar: string | null = null,
+    playerRank?: { elo: number; tier: RankTierId } | null,
   ) {
     leave();
     setCrew(
@@ -170,8 +189,9 @@ export function useManifestRoom() {
         name: i ? ['', 'Mika', 'An', 'Rio', 'Sora', 'Min'][i] : name,
         bot: i ? level : null,
         avatar: i ? null : avatar,
-        tier: 'bronze',
-        ranked: false,
+        elo: i ? null : (playerRank?.elo ?? null),
+        tier: i ? 'bronze' : (playerRank?.tier ?? 'bronze'),
+        ranked: !i && !!playerRank,
         connected: true,
       })),
     );
@@ -231,6 +251,7 @@ export function useManifestRoom() {
         deadline: clock,
         votes: 0,
         voted: false,
+        eloResults: null,
         members: crew,
         game: project(solo, 0),
       }

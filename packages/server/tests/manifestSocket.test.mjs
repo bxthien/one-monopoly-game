@@ -123,6 +123,14 @@ test(
         await wait(() => views.every((v) => v.game.revision > g.revision));
       }
       assert.equal(settled.length, 1);
+      if (!round) {
+        await wait(() => Array.isArray(views[0].eloResults) && views[0].eloResults.length === 2);
+        const winnerDelta = views[0].eloResults.find((e) => e.placement === 1);
+        const loserDelta = views[0].eloResults.find((e) => e.placement === 2);
+        assert.ok(winnerDelta && winnerDelta.delta > 0 && winnerDelta.eloAfter > 1200);
+        assert.ok(loserDelta && loserDelta.delta < 0 && loserDelta.eloAfter < 1200);
+        assert.equal(views[0].members[winnerDelta.seat].elo, winnerDelta.eloAfter);
+      }
       const ranks = await hall.getHallOfFame('manifest');
       assert.equal(ranks.totalRankedPlayers, 2);
       assert(ranks.entries.every((p) => p.gamesPlayed === 1));
@@ -138,6 +146,7 @@ test(
         assert.equal(views[0].game.phase, 'finished');
         await req(b, 'vote');
         await wait(() => views.every((v) => v.match === 2));
+        assert.equal(views[0].eloResults, null);
       }
     }
   },

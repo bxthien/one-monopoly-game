@@ -6,6 +6,7 @@ import {
   Radio,
   RotateCw,
   RotateCcw,
+  Sparkles,
   Trophy,
 } from 'lucide-react';
 import {
@@ -13,7 +14,8 @@ import {
   type ManifestCard as Card,
   type CardColor,
 } from '@one-games/manifest-shared';
-import { TierCrest } from '../../components/RankBadges.js';
+import { TIER_META, TierCrest } from '../../components/RankBadges.js';
+import { useI18n } from '../../i18n/I18nContext.js';
 import { ManifestCard, inks, emblems } from './ManifestCard.js';
 import { signals, useWords, type Word } from './words.js';
 import type { useManifestRoom } from './useManifestRoom.js';
@@ -44,12 +46,33 @@ const positions: Record<number, number[][]> = {
     [88, 52],
   ],
 };
-export function ManifestTable({ ctl }: { ctl: Controller }) {
+export function ManifestTable({
+  ctl,
+  onOpenLeaderboard,
+}: {
+  ctl: Controller;
+  onOpenLeaderboard?: () => void;
+}) {
   const t = useWords(),
+    { lang } = useI18n(),
     r = ctl.table!,
     g = r.game!,
     me = r.seat,
     players = r.members;
+  const eloBySeat = new Map((r.eloResults ?? []).map((e) => [e.seat, e]));
+  const myEloResult = eloBySeat.get(me);
+  const tierRankOrder = [
+    'bronze',
+    'silver',
+    'gold',
+    'platinum',
+    'diamond',
+    'grand_royale',
+  ];
+  const promoted =
+    myEloResult &&
+    tierRankOrder.indexOf(myEloResult.tierAfter) >
+      tierRankOrder.indexOf(myEloResult.tierBefore);
   const [pending, setPending] = useState<Card | null>(null),
     [social, setSocial] = useState(false),
     [now, setNow] = useState(Date.now);
@@ -152,6 +175,9 @@ export function ManifestTable({ ctl }: { ctl: Controller }) {
             >
               {avatar(j)}
               <b>{p.name}</b>
+              {p.ranked && p.elo !== null && (
+                <span className="mf-seat-elo">{p.elo}</span>
+              )}
               <div className="mf-count">
                 <i aria-hidden>
                   {Array.from({ length: Math.min(4, g.counts[j]) }, (_, n) => (
@@ -254,6 +280,15 @@ export function ManifestTable({ ctl }: { ctl: Controller }) {
               }
             </h2>
           </div>
+          {promoted && myEloResult && (
+            <div className="mf-rankup">
+              <Sparkles size={15} />
+              <TierCrest tier={myEloResult.tierAfter} size={20} />
+              <span>
+                {t('rankUp')} {TIER_META[myEloResult.tierAfter].name[lang]}
+              </span>
+            </div>
+          )}
           <table>
             <thead>
               <tr>
@@ -261,30 +296,70 @@ export function ManifestTable({ ctl }: { ctl: Controller }) {
                 <th>{t('seats')}</th>
                 <th>{t('penalty')}</th>
                 <th>{t('points')}</th>
+                {r.eloResults && r.eloResults.length > 0 && <th>{t('elo')}</th>}
               </tr>
             </thead>
             <tbody>
-              {g.standings.map((j, n) => (
-                <tr key={j}>
-                  <td>{n + 1}</td>
-                  <td>{players[j].name}</td>
-                  <td>{g.penalties?.[j]}</td>
-                  <td>{g.scores[j]}</td>
-                </tr>
-              ))}
+              {g.standings.map((j, n) => {
+                const res = eloBySeat.get(j);
+                return (
+                  <tr key={j}>
+                    <td>{n + 1}</td>
+                    <td>
+                      <span className="mf-res-name">
+                        {players[j].ranked && (
+                          <TierCrest
+                            tier={res?.tierAfter ?? players[j].tier}
+                            size={18}
+                          />
+                        )}
+                        {players[j].name}
+                      </span>
+                    </td>
+                    <td>{g.penalties?.[j]}</td>
+                    <td>{g.scores[j]}</td>
+                    {r.eloResults && r.eloResults.length > 0 && (
+                      <td>
+                        {res ? (
+                          <span className="mf-elo-cell">
+                            <b>{res.eloAfter}</b>
+                            <em
+                              className={
+                                'mf-delta ' + (res.delta >= 0 ? 'up' : 'down')
+                              }
+                            >
+                              {res.delta >= 0 ? '+' + res.delta : res.delta}
+                            </em>
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          {(g.phase === 'finished' || r.host) && (
-            <button
-              className="mf-primary"
-              disabled={r.voted}
-              onClick={ctl.next}
-            >
-              {t(g.phase === 'round' ? 'next' : r.code ? 'rematch' : 'again')}{' '}
-              {r.code && g.phase === 'finished' ? r.votes : ''}
-              <ArrowRight size={16} />
-            </button>
-          )}
+          <div className="mf-result-actions">
+            {(g.phase === 'finished' || r.host) && (
+              <button
+                className="mf-primary"
+                disabled={r.voted}
+                onClick={ctl.next}
+              >
+                {t(g.phase === 'round' ? 'next' : r.code ? 'rematch' : 'again')}{' '}
+                {r.code && g.phase === 'finished' ? r.votes : ''}
+                <ArrowRight size={16} />
+              </button>
+            )}
+            {g.phase === 'finished' && onOpenLeaderboard && (
+              <button type="button" onClick={onOpenLeaderboard}>
+                <Trophy size={15} />
+                {t('leaderboard')}
+              </button>
+            )}
+          </div>
         </section>
       ) : (
         <section className="mf-dock">
@@ -302,7 +377,11 @@ export function ManifestTable({ ctl }: { ctl: Controller }) {
             {avatar(me)}
             <div>
               <small>
-                {players[me].name} · {t('hand')} · {g.hand.length}
+                {players[me].name}
+                {players[me].ranked && players[me].elo !== null
+                  ? ` · ${players[me].elo} ${t('elo')}`
+                  : ''}{' '}
+                · {t('hand')} · {g.hand.length}
               </small>
               <h2>
                 {myTurn ? t('turn') : t('waiting') + ' ' + players[g.turn].name}
@@ -460,10 +539,12 @@ export function Choice({
   label,
   children,
   close,
+  wide,
 }: {
   label: string;
   children: React.ReactNode;
   close: () => void;
+  wide?: boolean;
 }) {
   const ref = React.useRef<HTMLDialogElement>(null);
   const t = useWords();
@@ -472,7 +553,7 @@ export function Choice({
   }, []);
   return (
     <dialog
-      className="mf-dialog"
+      className={'mf-dialog' + (wide ? ' wide' : '')}
       ref={ref}
       aria-label={label}
       onCancel={close}

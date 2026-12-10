@@ -25,9 +25,21 @@ interface Member {
   socket: string | null;
   bot: BotLevel | null;
   user: VerifiedUser | null;
+  elo: number | null;
   tier: RankTierId;
   grace?: NodeJS.Timeout;
   lastSocial: number;
+}
+export interface ManifestEloDelta {
+  seat: number;
+  userId: string;
+  name: string;
+  placement: number;
+  eloBefore: number;
+  eloAfter: number;
+  delta: number;
+  tierBefore: RankTierId;
+  tierAfter: RankTierId;
 }
 interface Room {
   code: string;
@@ -40,6 +52,7 @@ interface Room {
   catchTimer?: NodeJS.Timeout;
   voted: Set<string>;
   entrants: (VerifiedUser | null)[];
+  eloResults: ManifestEloDelta[] | null;
   match: number;
 }
 const seed = () => randomInt(0x100000000);
@@ -78,6 +91,7 @@ export class ManifestRooms {
       token: randomUUID(),
       bot,
       user: null,
+      elo: null,
       tier: 'bronze',
       lastSocial: 0,
     };
@@ -98,6 +112,7 @@ export class ManifestRooms {
       game: null,
       voted: new Set(),
       entrants: [],
+      eloResults: null,
       deadline: 0,
       match: 0,
     };
@@ -124,14 +139,19 @@ export class ManifestRooms {
     const m = r.members.find((x) => x.socket === id);
     if (!m) return;
     m.user = user;
+    m.elo = null;
     m.tier = 'bronze';
     if (user) {
       m.name = user.displayName;
-      const info = await this.hall
-        ?.getHallOfFame('manifest', 1, user.id)
-        .catch(() => null);
-      if (m.user !== user || m.socket !== id) return;
-      m.tier = info?.me?.tier ?? getRankTier(DEFAULT_ELO).id;
+      if (user.google) {
+        const info = await this.hall
+          ?.getHallOfFame('manifest', 1, user.id)
+          .catch(() => null);
+        if (m.user !== user || m.socket !== id) return;
+        const elo = info?.me?.elo ?? DEFAULT_ELO;
+        m.elo = elo;
+        m.tier = info?.me?.tier ?? getRankTier(elo).id;
+      }
     }
     this.publish(r);
   }
@@ -147,11 +167,13 @@ export class ManifestRooms {
           deadline: r.deadline,
           votes: r.voted.size,
           voted: r.voted.has(m.token),
+          eloResults: r.eloResults,
           members: r.members.map((p) => ({
             name: p.name,
             bot: p.bot,
             connected: !!p.socket,
             avatar: p.user?.avatarUrl ?? null,
+            elo: p.elo,
             tier: p.tier,
             ranked: !!p.user?.google,
           })),
@@ -161,10 +183,12 @@ export class ManifestRooms {
   }
   private settle(r: Room, s: ManifestState) {
     const used = new Set<string>();
+    const seatByUserId = new Map<string, number>();
     const players = computeStandings(s).flatMap((i, rank) => {
       const u = r.entrants[i];
       if (!u?.google || used.has(u.id) || r.members[i].bot) return [];
       used.add(u.id);
+      seatByUserId.set(u.id, i);
       return [
         {
           userId: u.id,
@@ -174,10 +198,43 @@ export class ManifestRooms {
         },
       ];
     });
-    if (players.length >= 2)
+    if (players.length >= 2 && this.hall) {
+      const matchSeq = r.match;
       void this.hall
-        ?.recordMultiplayerElo('manifest', players)
+        .recordMultiplayerElo('manifest', players)
+        .then((results) => {
+          if (!results.length || r.match !== matchSeq || !this.rooms.has(r.code))
+            return;
+          r.eloResults = results.map((entry) => ({
+            seat: seatByUserId.get(entry.userId) ?? -1,
+            userId: entry.userId,
+            name: entry.name,
+            placement: entry.placement,
+            eloBefore: entry.eloBefore,
+            eloAfter: entry.eloAfter,
+            delta: entry.delta,
+            tierBefore: getRankTier(entry.eloBefore).id,
+            tierAfter: entry.tierAfter,
+          }));
+          for (const entry of results) {
+            const seat = seatByUserId.get(entry.userId);
+            if (seat !== undefined && r.members[seat]?.user?.id === entry.userId) {
+              r.members[seat].elo = entry.eloAfter;
+              r.members[seat].tier = entry.tierAfter;
+            }
+          }
+          for (const p of r.members) {
+            if (p.socket) {
+              this.ns.to(p.socket).emit('elo:settled', {
+                gameId: 'manifest',
+                results,
+              });
+            }
+          }
+          this.publish(r);
+        })
         .catch((e) => console.error('[manifest] settlement', e));
+    }
   }
   update(r: Room, s: ManifestState) {
     const old = r.game,
@@ -225,6 +282,7 @@ export class ManifestRooms {
   private begin(r: Room) {
     r.match++;
     r.game = null;
+    r.eloResults = null;
     r.voted.clear();
     r.entrants = r.members.map((m) => m.user);
     this.update(
