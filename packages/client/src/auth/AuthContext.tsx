@@ -6,9 +6,9 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import type { Session } from '@supabase/supabase-js';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { RankTierId } from '@one-games/poker-shared';
-import { isSupabaseConfigured, supabase } from './supabaseClient.js';
+import { getSupabaseClient, initSupabaseClient } from './supabaseClient.js';
 
 export interface PlatformProfile {
   userId: string;
@@ -56,11 +56,13 @@ function apiBase(): string {
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [sbClient, setSbClient] = useState<SupabaseClient | null>(() => getSupabaseClient());
+  const [loading, setLoading] = useState<boolean>(true);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<PlatformProfile | null>(null);
   const [error, setError] = useState<string>('');
 
+  const configured = Boolean(sbClient);
   const accessToken = session?.access_token ?? null;
 
   const fetchProfile = useCallback(async (token: string | null) => {
@@ -92,14 +94,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  // Fallback for Docker/Render deployments where env vars are injected at runtime instead of Vite build time
   useEffect(() => {
-    if (!supabase) {
-      setLoading(false);
-      return;
-    }
+    if (sbClient) return;
+    let active = true;
+    void fetch(`${apiBase()}/api/auth/config`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg: { supabaseUrl?: string; supabaseAnonKey?: string } | null) => {
+        if (!active) return;
+        if (cfg?.supabaseUrl && cfg?.supabaseAnonKey) {
+          const initialized = initSupabaseClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+          setSbClient(initialized);
+        } else {
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sbClient]);
+
+  useEffect(() => {
+    if (!sbClient) return;
     let active = true;
 
-    void supabase.auth.getSession().then(({ data }) => {
+    void sbClient.auth.getSession().then(({ data }) => {
       if (!active) return;
       const nextSession = data.session ?? null;
       setSession(nextSession);
@@ -107,7 +129,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       void fetchProfile(nextSession?.access_token ?? null);
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: sub } = sbClient.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
       setSession(nextSession);
       setError('');
@@ -118,32 +140,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [fetchProfile]);
+  }, [sbClient, fetchProfile]);
 
   const signInWithGoogle = useCallback(async () => {
     setError('');
-    if (!supabase) {
+    if (!sbClient) {
       setError('supabase_not_configured');
       return;
     }
     const redirectTo = window.location.origin + window.location.pathname + window.location.search;
-    const { error: authErr } = await supabase.auth.signInWithOAuth({
+    const { error: authErr } = await sbClient.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo },
     });
     if (authErr) {
       setError(authErr.message);
     }
-  }, []);
+  }, [sbClient]);
 
   const signOut = useCallback(async () => {
     setError('');
-    if (supabase) {
-      await supabase.auth.signOut();
+    if (sbClient) {
+      await sbClient.auth.signOut();
     }
     setSession(null);
     setProfile(null);
-  }, []);
+  }, [sbClient]);
 
   const updateDisplayName = useCallback(
     async (nextName: string): Promise<boolean> => {
@@ -182,7 +204,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const value = useMemo<AuthContextValue>(
     () => ({
-      configured: isSupabaseConfigured,
+      configured,
       loading,
       session,
       accessToken,
@@ -194,6 +216,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       refreshProfile,
     }),
     [
+      configured,
       loading,
       session,
       accessToken,

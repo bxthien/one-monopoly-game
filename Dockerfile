@@ -26,6 +26,12 @@ COPY packages/poker-shared/ ./packages/poker-shared/
 COPY packages/server/ ./packages/server/
 COPY packages/client/ ./packages/client/
 
+# Optional build-time public Supabase config (runtime /api/auth/config also supported)
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+ENV VITE_SUPABASE_URL=$VITE_SUPABASE_URL
+ENV VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY
+
 # Build all packages (shared, server, client)
 RUN npm run build
 
