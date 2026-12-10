@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { GameAction, GameEvent, type GameSettings, GameState, getReactionWireKey, isValidReaction, REACTION_ITEMS, VesselToken, type FreightRivalStyle } from '@one-monopoly/shared';
 import { getLocale, isSupportedLanguage, locales, type Language } from '../i18n/locales/index.js';
+import { getCurrentAccessToken, onAccessTokenChange } from '../auth/supabaseClient';
 
 function getCurrentLang(): Language {
   try {
@@ -133,6 +134,7 @@ export function useSocket() {
     const socket = io(serverUrl, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
+      auth: (cb) => cb({ accessToken: getCurrentAccessToken() ?? undefined }),
     });
     socketRef.current = socket;
     let reactionSequence = 0;
@@ -292,7 +294,14 @@ export function useSocket() {
       setErrorMsg(kickedMessages[lang]);
     });
 
+    const unsubAuth = onAccessTokenChange((token) => {
+      if (token && socket.connected) {
+        socket.emit('auth:identify', { accessToken: token });
+      }
+    });
+
     return () => {
+      unsubAuth();
       document.removeEventListener('visibilitychange', clearHiddenReactions);
       clearTimeout(rollTimerRef.current);
       socket.disconnect();

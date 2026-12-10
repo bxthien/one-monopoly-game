@@ -33,6 +33,8 @@ import {
   X,
 } from 'lucide-react';
 import { LanguageToggle } from '../../components/LanguageToggle.js';
+import { useAuth } from '../../auth/AuthContext.js';
+import { submitSoloHallScore } from '../../auth/hallScore.js';
 import { useI18n } from '../../i18n/I18nContext.js';
 import type { GameComponentProps } from '../../registry.js';
 import {
@@ -114,6 +116,7 @@ const TIER_ICONS = [House, Store, Building2, Crown] as const;
 
 export default function HarborStack({ onBackToHub }: GameComponentProps) {
   const { lang } = useI18n();
+  const { accessToken } = useAuth();
   const t = harborWords(lang);
 
   const [city, setCity] = useState<CityProgress>(readPort);
@@ -253,6 +256,9 @@ export default function HarborStack({ onBackToHub }: GameComponentProps) {
       audio.arrive();
     }
     save(nextProgress);
+    if (nextProgress.bestPopulation > 0) {
+      void submitSoloHallScore(accessToken, 'harbor-stack', nextProgress.bestPopulation);
+    }
     setArrival({
       plot,
       tier: builtTier,

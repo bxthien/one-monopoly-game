@@ -25,6 +25,8 @@ import {
   X,
 } from 'lucide-react';
 import { LanguageToggle } from '../../components/LanguageToggle.js';
+import { useAuth } from '../../auth/AuthContext.js';
+import { submitSoloHallScore } from '../../auth/hallScore.js';
 import { useI18n } from '../../i18n/I18nContext.js';
 import type { GameComponentProps } from '../../registry.js';
 import { CargoAudio } from './audio.js';
@@ -117,6 +119,7 @@ export default function CargoBalance({ onBackToHub }: GameComponentProps) {
   const [game, setGame] = useState<CargoGame | null>(null);
   const [snapshot, setSnapshot] = useState<CargoSnapshot | null>(null);
   const [serial, setSerial] = useState(0);
+  const { accessToken } = useAuth();
   const [best, setBest] = useState(savedBest),
     bestRef = useRef(best);
   const [sound, setSound] = useState(() => stored(soundKey) !== 'off');
@@ -214,6 +217,9 @@ export default function CargoBalance({ onBackToHub }: GameComponentProps) {
   }, [game, aiTurn, phase, seat, drops, paused]);
   useEffect(() => {
     if (phase !== 'over') return;
+    if (snapshot?.mode === 'solo' && snapshot.score > 0) {
+      void submitSoloHallScore(accessToken, 'cargo-balance', snapshot.score);
+    }
     const timer = window.setTimeout(() => setModal((previous) => previous ?? 'result'), 850);
     return () => clearTimeout(timer);
   }, [phase, game]);

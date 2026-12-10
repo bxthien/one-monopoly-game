@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { CaptureStyle, RaceOptions, RaceState } from '@one-games/harbor-race-shared';
 import type { Key } from './words.js';
+import { getCurrentAccessToken, onAccessTokenChange } from '../../auth/supabaseClient';
 
 export type RoomMember = {
   id: string;
@@ -124,7 +125,10 @@ export function useRaceRoom(inviteCode: string) {
         /\/$/,
         '',
       ) || '';
-    const socket = io(origin + '/harbor-race', { autoConnect: false });
+    const socket = io(origin + '/harbor-race', {
+      autoConnect: false,
+      auth: (cb) => cb({ accessToken: getCurrentAccessToken() ?? undefined }),
+    });
     ref.current = socket;
     socket.on('connect', async () => {
       setConnected(true);
@@ -190,7 +194,13 @@ export function useRaceRoom(inviteCode: string) {
       session.current = saved;
       connect();
     }
+    const unsubAuth = onAccessTokenChange((token) => {
+      if (token && ref.current?.connected) {
+        ref.current.emit('auth:identify', { accessToken: token });
+      }
+    });
     return () => {
+      unsubAuth();
       ref.current?.removeAllListeners();
       ref.current?.disconnect();
       ref.current = null;

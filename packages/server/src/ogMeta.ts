@@ -66,10 +66,18 @@ const GAME_SHARE_META: Record<string, Omit<ShareMeta, 'canonicalPath'>> = {
     imagePath: '/images/og/cargo-balance.jpg',
     imageAlt: 'ONE Cargo Balance — 3D Maritime Physics Stacking',
   },
+  'hall-of-fame': {
+    title: 'Bảng Danh Vọng — ONE Maritime Games',
+    description:
+      'Vinh danh những cao thủ hàng đầu, bậc hạng ELO, kỷ lục điểm số và bộ sưu tập huy hiệu qua từng trò chơi.',
+    imagePath: '/images/og/hub.jpg',
+    imageAlt: 'ONE Maritime Games — Hall of Fame & Badges',
+  },
 };
 
 const ROUTE_TO_GAME: Record<string, string> = {
   '/': 'hub',
+  '/hall-of-fame': 'hall-of-fame',
   '/monopoly': 'monopoly',
   '/battleship': 'battleship',
   '/harbor-race': 'harbor-race',

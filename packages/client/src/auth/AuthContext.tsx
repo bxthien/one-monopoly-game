@@ -8,7 +8,11 @@ import React, {
 } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import type { RankTierId } from '@one-games/poker-shared';
-import { getSupabaseClient, initSupabaseClient } from './supabaseClient.js';
+import {
+  getSupabaseClient,
+  initSupabaseClient,
+  setCurrentAccessToken,
+} from './supabaseClient.js';
 
 export interface PlatformProfile {
   userId: string;
@@ -64,6 +68,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const configured = Boolean(sbClient);
   const accessToken = session?.access_token ?? null;
+  setCurrentAccessToken(accessToken);
 
   const fetchProfile = useCallback(async (token: string | null) => {
     if (!token) {

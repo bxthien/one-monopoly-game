@@ -22,6 +22,7 @@ import {
   type TableTheme,
 } from '@one-games/poker-shared';
 import { LanguageToggle } from '../../components/LanguageToggle.js';
+import { TierCrest } from '../../components/RankBadges.js';
 import { AccountMenu } from '../../auth/AccountMenu.js';
 import { useAuth, type PlatformProfile } from '../../auth/AuthContext.js';
 import { CustomCard } from './CustomCard.js';
@@ -389,6 +390,7 @@ export default function PokerApp({
             {auth.profile ? (
               <div className="pr-elo-banner" data-testid="poker-rank-card">
                 <div>
+                  <TierCrest tier={auth.profile.tier} size={28} />
                   <span
                     className="pr-tier-badge"
                     style={{
@@ -604,6 +606,7 @@ export default function PokerApp({
                               {entry.wins}W / {entry.gamesPlayed}G
                             </small>
                           </span>
+                          <TierCrest tier={tier.id} size={24} />
                           <span
                             className="pr-tier-badge"
                             style={{ color: tier.color, background: tier.bg }}

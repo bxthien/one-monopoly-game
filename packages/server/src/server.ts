@@ -17,6 +17,11 @@ import {
   loadLocalEnv,
 } from './auth/supabaseAuth.js';
 import { createPokerEloStore } from './poker/eloStore.js';
+import {
+  HallOfFameService,
+  isSoloGame,
+  isValidHallFilter,
+} from './hallOfFame.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,9 +55,12 @@ async function start() {
     process.env.GAMES_CONFIG_PATH || path.resolve(__dirname, '../data/games-config.json');
   const pokerEloPath =
     process.env.POKER_ELO_PATH || path.resolve(__dirname, '../data/poker-elo.json');
+  const hallOfFamePath =
+    process.env.HALL_OF_FAME_PATH || path.resolve(__dirname, '../data/hall-of-fame.json');
   const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance', 'poker'], gamesConfigPath);
   const authService = createSupabaseAuthService();
   const pokerEloStore = createPokerEloStore(authService.client, pokerEloPath);
+  const hallOfFame = new HallOfFameService(authService.client, hallOfFamePath, pokerEloPath);
 
   await app.register(fastifyCors, {
     origin: '*',
@@ -139,6 +147,45 @@ async function start() {
     const matches = await pokerEloStore.getPlayerHistory(verified.id, 20);
     return { matches };
   });
+
+  // Multi-game Hall of Fame & Solo High-Score submission
+  app.get<{ Querystring: { game?: string; limit?: string } }>(
+    '/api/hall-of-fame',
+    async (req, reply) => {
+      const gameParam = String(req.query?.game ?? 'all').trim();
+      if (!isValidHallFilter(gameParam)) {
+        return reply.code(400).send({ error: 'invalid_game' });
+      }
+      const token = extractBearerToken(req.headers.authorization);
+      const verified = await authService.verifyToken(token);
+      const limit = Number(req.query?.limit) || 50;
+      return hallOfFame.getHallOfFame(gameParam, limit, verified?.id ?? null);
+    },
+  );
+
+  app.post<{ Body: { gameId?: string; score?: number } }>(
+    '/api/hall-of-fame/score',
+    async (req, reply) => {
+      const token = extractBearerToken(req.headers.authorization);
+      const verified = await authService.verifyToken(token);
+      if (!verified) {
+        return reply.code(401).send({ error: 'unauthorized' });
+      }
+      const gameId = String(req.body?.gameId ?? '');
+      const score = Number(req.body?.score ?? 0);
+      if (!isSoloGame(gameId)) {
+        return reply.code(400).send({ error: 'invalid_solo_game' });
+      }
+      try {
+        const result = await hallOfFame.submitSoloScore(verified, gameId, score);
+        return { ok: true, ...result };
+      } catch (err) {
+        return reply.code(400).send({
+          error: err instanceof Error ? err.message : 'invalid_score',
+        });
+      }
+    },
+  );
 
   // Admin game toggle endpoints
   app.get('/api/admin/games', async (req, reply) => {
@@ -242,6 +289,8 @@ async function start() {
   // Setup Socket.io on Fastify's raw http server
   const { io } = setupSocketServer(app.server, {
     isEnabled: () => gameConfigStore.isEnabled('monopoly'),
+    auth: authService,
+    hallOfFame,
   });
   app.server.once(
     'close',
@@ -252,9 +301,13 @@ async function start() {
   );
   registerBattleshipSocket(io, {
     isEnabled: () => gameConfigStore.isEnabled('battleship'),
+    auth: authService,
+    hallOfFame,
   });
   const { roomManager: harborRaceRooms } = registerHarborRaceSocket(io, {
     isEnabled: () => gameConfigStore.isEnabled('harbor-race'),
+    auth: authService,
+    hallOfFame,
   });
   app.server.once('close', () => harborRaceRooms.disposeAll());
 

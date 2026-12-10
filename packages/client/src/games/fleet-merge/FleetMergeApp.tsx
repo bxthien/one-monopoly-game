@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../../auth/AuthContext.js';
+import { submitSoloHallScore } from '../../auth/hallScore.js';
 import {
   Anchor,
   ArrowDown,
@@ -138,6 +140,7 @@ function Chart({ game, play, turn }: { game: Game; play: Playback | null; turn: 
 }
 export default function FleetMergeApp({ onBackToHub }: GameComponentProps) {
   const { lang } = useI18n(),
+    { accessToken } = useAuth(),
     t = fleetWords[lang];
   const [game, setGame] = useState(initial),
     ref = useRef(game);
@@ -161,6 +164,11 @@ export default function FleetMergeApp({ onBackToHub }: GameComponentProps) {
   const end = status(game),
     modal = !!confirm || end !== 'active',
     isChart = chart || failed;
+  useEffect(() => {
+    if (end !== 'active' && game.voyage.score > 0) {
+      void submitSoloHallScore(accessToken, 'fleet-merge', game.voyage.score);
+    }
+  }, [end]);
   const commit = useCallback((next: Game, event: Playback | null) => {
     ref.current = next;
     play.current = event;

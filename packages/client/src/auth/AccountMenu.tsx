@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, LogOut, Pencil, Trophy } from 'lucide-react';
+import { Check, ChevronDown, LogOut, Pencil } from 'lucide-react';
 import { getRankTier } from '@one-games/poker-shared';
 import { useI18n } from '../i18n/I18nContext.js';
+import { TierCrest } from '../components/RankBadges.js';
 import { useAuth } from './AuthContext.js';
 import './account-menu.css';
 
@@ -202,7 +203,7 @@ export const AccountMenu: React.FC<{ variant?: 'hub' | 'poker' }> = ({ variant =
                 </div>
               )}
               <div className="acct-tier-line" style={{ color: tier.color }}>
-                <Trophy size={12} />
+                <TierCrest tier={tier.id} size={18} />
                 <span>
                   Poker · {TIER_LABELS[tier.id]} ({auth.profile.elo} ELO)
                 </span>
