@@ -1,5 +1,5 @@
 import React, { lazy } from 'react';
-import { Spade, Anchor, Container, Flag, Layers3, Scale, Ship } from 'lucide-react';
+import { Tickets, Spade, Anchor, Container, Flag, Layers3, Scale, Ship } from 'lucide-react';
 import { GAME_ROUTE_PATHS } from './routes.js';
 import type { Language } from './i18n/locales/index.js';
 
@@ -10,7 +10,7 @@ export interface GameComponentProps {
 export interface GameRegistryEntry {
   id: string;
   path: string;
-  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge' | 'cargo-balance' | 'poker';
+  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge' | 'cargo-balance' | 'poker' | 'manifest';
   hidden?: boolean;
   backgroundImage: string;
   accentColor: string;
@@ -24,6 +24,15 @@ export interface GameRegistryEntry {
 }
 
 export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
+  {
+    id: 'manifest', path: GAME_ROUTE_PATHS.manifest, icon: 'manifest',
+    accentColor: '#f34d9c', accentGlow:'rgba(225,0,122,.34)', backgroundImage:'/images/manifest-cover.webp',
+    badge:'2–6', title:{en:'ONE Manifest',vi:'ONE Manifest',ko:'ONE 매니페스트',zh:'ONE 海运舱单'},
+    subtitle:{en:'Match a shipping lane, reverse the tide and call ONE!',vi:'Đánh lá cùng tuyến, đảo chiều hải lưu và hô ONE!',ko:'항로를 맞추고 조류를 뒤집으며 ONE을 외치세요!',zh:'匹配航线，逆转洋流，喊出 ONE！'},
+    meta:{en:'Maritime card game',vi:'Bài hàng hải',ko:'해양 카드 게임',zh:'航海卡牌'},
+    highlights:{en:['108 cards','Ranked rooms'],vi:['108 lá bài','Phòng xếp hạng'],ko:['108장','랭크 룸'],zh:['108张牌','排位房间']},
+    Component: lazy(() => import('./games/manifest/ManifestApp.js')),
+  },
   {
     id: 'poker', path: GAME_ROUTE_PATHS.poker, hidden: true, icon: 'poker', backgroundImage: '', accentColor: '#d4af37', accentGlow: '#715e28', badge: '2–6',
     title: { en:'Grand Royale Poker', vi:'Grand Royale Poker', ko:'그랜드 로열 포커', zh:'皇家贵宾扑克' },
@@ -208,6 +217,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
 ];
 
 export function getGameIcon(icon: GameRegistryEntry['icon']) {
+  if (icon === 'manifest') return Tickets;
   if (icon === 'poker') return Spade;
   if (icon === 'cargo-balance') return Scale;
   if (icon === 'fleet-merge') return Layers3;

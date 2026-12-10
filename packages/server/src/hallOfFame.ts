@@ -10,7 +10,7 @@ import {
 } from '@one-games/poker-shared';
 import type { VerifiedUser } from './auth/supabaseAuth.js';
 
-export type EloGameId = 'poker' | 'monopoly' | 'battleship' | 'harbor-race';
+export type EloGameId = 'poker' | 'monopoly' | 'battleship' | 'harbor-race' | 'manifest';
 export type SoloGameId = 'fleet-merge' | 'harbor-stack' | 'cargo-balance';
 export type GameId = EloGameId | SoloGameId;
 export type HallFilterId = 'all' | GameId;
@@ -56,6 +56,7 @@ export const ELO_GAMES: readonly EloGameId[] = [
   'monopoly',
   'battleship',
   'harbor-race',
+  'manifest',
 ];
 
 export const SOLO_GAMES: readonly SoloGameId[] = [

@@ -4,6 +4,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 export interface VerifiedUser {
   id: string;
+  google?: boolean;
   email: string | null;
   displayName: string;
   avatarUrl: string | null;
@@ -115,6 +116,7 @@ export function createSupabaseAuthService(options?: {
 
       const verified: VerifiedUser = {
         id: u.id,
+        google: u.app_metadata?.provider === 'google' || u.identities?.some(identity => identity.provider === 'google') === true,
         email: u.email ?? null,
         displayName,
         avatarUrl,
