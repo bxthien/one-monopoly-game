@@ -10,6 +10,7 @@ import { registerBattleshipSocket } from './battleship/socketNamespace.js';
 import { registerPokerSocket } from './poker/socketNamespace.js';
 import { GameConfigStore } from './gameConfig.js';
 import { registerHarborRaceSocket } from './harbor-race/socketNamespace.js';
+import { injectShareMeta, resolveRequestOrigin, resolveShareMeta } from './ogMeta.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -97,33 +98,58 @@ async function start() {
 
   // Serve Client Build (if exists)
   const clientDistPath = path.resolve(__dirname, '../../client/dist');
+  const indexHtmlPath = path.join(clientDistPath, 'index.html');
   if (fs.existsSync(clientDistPath)) {
+    const cachedIndexHtml = fs.existsSync(indexHtmlPath)
+      ? fs.readFileSync(indexHtmlPath, 'utf-8')
+      : null;
+
+    const sendSpaHtml = (req: { url: string; headers: Record<string, string | string[] | undefined>; protocol?: string }, reply: any) => {
+      if (!cachedIndexHtml) {
+        return reply
+          .header('Cache-Control', 'no-cache, no-store, must-revalidate')
+          .sendFile('index.html');
+      }
+      const origin = resolveRequestOrigin(req.headers, req.protocol || 'http');
+      const meta = resolveShareMeta(req.url, origin);
+      const html = injectShareMeta(cachedIndexHtml, meta);
+      return reply
+        .type('text/html; charset=utf-8')
+        .header('Cache-Control', 'no-cache, no-store, must-revalidate')
+        .send(html);
+    };
+
     await app.register(fastifyStatic, {
       root: clientDistPath,
       prefix: '/',
+      index: false,
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('index.html')) {
           res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        } else if (filePath.endsWith('.webmanifest')) {
+          res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+          res.setHeader('Cache-Control', 'public, max-age=3600');
         } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         }
       },
     });
 
+    app.get('/', (req, reply) => sendSpaHtml(req, reply));
+
     app.setNotFoundHandler((req, reply) => {
       const urlPath = req.url.split('?')[0];
       if (
         urlPath.startsWith('/assets/') ||
         urlPath.startsWith('/images/') ||
+        urlPath.startsWith('/icons/') ||
         urlPath.startsWith('/models/') ||
         urlPath.startsWith('/api/') ||
-        /\.(js|mjs|css|map|png|jpg|jpeg|webp|svg|ico|glb|woff2?)$/i.test(urlPath)
+        /\.(js|mjs|css|map|png|jpg|jpeg|webp|svg|ico|glb|woff2?|webmanifest)$/i.test(urlPath)
       ) {
         return reply.code(404).send({ error: 'Not Found' });
       }
-      return reply
-        .header('Cache-Control', 'no-cache, no-store, must-revalidate')
-        .sendFile('index.html');
+      return sendSpaHtml(req, reply);
     });
   }
 
