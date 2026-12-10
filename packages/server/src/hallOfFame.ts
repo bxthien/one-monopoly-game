@@ -516,6 +516,7 @@ export class HallOfFameService {
       this.hasBestScoreColumn = false;
       throw new Error('migration_002_required');
     }
+    this.hasBestScoreColumn = true;
 
     const prevBest = existing?.best_score ?? 0;
     const nextBest = Math.max(prevBest, score);
