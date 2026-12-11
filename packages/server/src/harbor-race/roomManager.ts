@@ -341,6 +341,38 @@ export class HarborRaceRoomManager {
     this.publishRoom(room.id);
   }
 
+  listAdminRooms() {
+    return Array.from(this.rooms.values()).map((room) => {
+      const players = room.players.map((p) => ({
+        name: p.name,
+        isBot: p.isBot,
+        isOnline: Boolean(p.socketId) || p.isBot,
+      }));
+      const status: 'lobby' | 'playing' | 'finished' = !room.state
+        ? 'lobby'
+        : room.state.phase === 'finished'
+          ? 'finished'
+          : 'playing';
+      return {
+        gameId: 'harbor-race' as const,
+        roomId: room.id,
+        status,
+        humanCount: players.filter((p) => !p.isBot).length,
+        botCount: players.filter((p) => p.isBot).length,
+        spectatorCount: 0,
+        players,
+      };
+    });
+  }
+
+  forceCloseRoom(roomId: string): boolean {
+    const clean = roomId.trim().toUpperCase();
+    const room = this.rooms.get(clean);
+    if (!room) return false;
+    this.dispose(room);
+    return true;
+  }
+
   disposeAll(): void {
     for (const room of this.rooms.values()) this.dispose(room);
   }

@@ -19,10 +19,18 @@ import {
 } from './auth/supabaseAuth.js';
 import { createPokerEloStore } from './poker/eloStore.js';
 import {
+  ALL_GAMES,
   HallOfFameService,
   isSoloGame,
   isValidHallFilter,
+  type GameId,
 } from './hallOfFame.js';
+import {
+  createAdminAuthenticator,
+  type AdminRoomSummary,
+} from './admin/adminAuth.js';
+import type { PokerRooms } from './poker/roomManager.js';
+import type { ManifestRooms } from './manifest/roomManager.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,6 +58,7 @@ async function start() {
     path.resolve(__dirname, '..'),
   ]);
 
+  const serverStartedAt = Date.now();
   const app = fastify({ logger: true });
   const adminKey = process.env.ADMIN_KEY || 'one-admin';
   const gamesConfigPath =
@@ -60,12 +69,13 @@ async function start() {
     process.env.HALL_OF_FAME_PATH || path.resolve(__dirname, '../data/hall-of-fame.json');
   const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance', 'poker', 'manifest'], gamesConfigPath);
   const authService = createSupabaseAuthService();
+  const adminAuth = createAdminAuthenticator({ adminKey, authService });
   const pokerEloStore = createPokerEloStore(authService.client, pokerEloPath);
   const hallOfFame = new HallOfFameService(authService.client, hallOfFamePath, pokerEloPath);
 
   await app.register(fastifyCors, {
     origin: '*',
-    methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   });
 
   // Health check route
@@ -188,20 +198,92 @@ async function start() {
     },
   );
 
+  // Mutable references populated once Socket.IO namespaces are registered below
+  let getLiveAdminOverview: () => { onlineSockets: number; rooms: AdminRoomSummary[] } = () => ({
+    onlineSockets: 0,
+    rooms: [],
+  });
+  let forceCloseAnyRoom: (gameId: string, roomId: string) => boolean = () => false;
+
+  // Admin session check (supports both Google Admin via ADMIN_EMAILS & fallback x-admin-key)
+  app.get('/api/admin/session', async (req) => {
+    return adminAuth.authenticate(req.headers);
+  });
+
+  // Admin live server overview, services & active rooms
+  app.get('/api/admin/overview', async (req, reply) => {
+    const authRes = await adminAuth.authenticate(req.headers);
+    if (!authRes.authorized) {
+      return reply.code(401).send({ error: 'Unauthorized admin access' });
+    }
+    const live = getLiveAdminOverview();
+    const mem = process.memoryUsage();
+    const roomsByGame: Record<string, number> = {
+      monopoly: 0,
+      battleship: 0,
+      'harbor-race': 0,
+      poker: 0,
+      manifest: 0,
+    };
+    for (const r of live.rooms) {
+      roomsByGame[r.gameId] = (roomsByGame[r.gameId] ?? 0) + 1;
+    }
+    return {
+      auth: authRes,
+      server: {
+        uptimeSeconds: Math.floor((Date.now() - serverStartedAt) / 1000),
+        startedAt: new Date(serverStartedAt).toISOString(),
+        nodeVersion: process.version,
+        memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+        memoryHeapUsedMb: Math.round(mem.heapUsed / (1024 * 1024)),
+        memoryHeapTotalMb: Math.round(mem.heapTotal / (1024 * 1024)),
+        onlineSockets: live.onlineSockets,
+        totalActiveRooms: live.rooms.length,
+        roomsByGame,
+      },
+      services: {
+        supabaseConfigured: Boolean(authService.client),
+        storageMode: authService.client ? 'supabase' : 'local',
+        googleAuthEnabled: authService.enabled,
+        googleAdminConfigured: adminAuth.googleAdminConfigured,
+        adminEmailsCount: adminAuth.adminEmailsCount,
+      },
+      games: gameConfigStore.getAll(),
+      rooms: live.rooms,
+    };
+  });
+
   // Admin game toggle endpoints
   app.get('/api/admin/games', async (req, reply) => {
-    const provided = String(req.headers['x-admin-key'] ?? '');
-    if (provided !== adminKey) {
+    const authRes = await adminAuth.authenticate(req.headers);
+    if (!authRes.authorized) {
       return reply.code(401).send({ error: 'Invalid admin key' });
     }
     return { games: gameConfigStore.getAll() };
   });
 
+  app.post<{ Body: { enabled?: boolean } }>(
+    '/api/admin/games/bulk',
+    async (req, reply) => {
+      const authRes = await adminAuth.authenticate(req.headers);
+      if (!authRes.authorized) {
+        return reply.code(401).send({ error: 'Unauthorized admin access' });
+      }
+      if (typeof req.body?.enabled !== 'boolean') {
+        return reply.code(400).send({ error: 'Body must include boolean enabled' });
+      }
+      for (const id of Object.keys(gameConfigStore.getAll())) {
+        gameConfigStore.setEnabled(id, req.body.enabled);
+      }
+      return { games: gameConfigStore.getAll() };
+    },
+  );
+
   app.patch<{ Params: { gameId: string }; Body: { enabled?: boolean } }>(
     '/api/admin/games/:gameId',
     async (req, reply) => {
-      const provided = String(req.headers['x-admin-key'] ?? '');
-      if (provided !== adminKey) {
+      const authRes = await adminAuth.authenticate(req.headers);
+      if (!authRes.authorized) {
         return reply.code(401).send({ error: 'Invalid admin key' });
       }
       const { gameId } = req.params;
@@ -217,6 +299,91 @@ async function start() {
         });
       }
     }
+  );
+
+  // Admin force-close stuck room
+  app.delete<{ Params: { gameId: string; roomId: string } }>(
+    '/api/admin/rooms/:gameId/:roomId',
+    async (req, reply) => {
+      const authRes = await adminAuth.authenticate(req.headers);
+      if (!authRes.authorized) {
+        return reply.code(401).send({ error: 'Unauthorized admin access' });
+      }
+      const closed = forceCloseAnyRoom(req.params.gameId, req.params.roomId);
+      if (!closed) {
+        return reply.code(404).send({ error: 'Room not found' });
+      }
+      return { ok: true, gameId: req.params.gameId, roomId: req.params.roomId };
+    },
+  );
+
+  // Admin Hall of Fame & ELO rating management
+  app.get<{ Querystring: { game?: string; search?: string } }>(
+    '/api/admin/ratings',
+    async (req, reply) => {
+      const authRes = await adminAuth.authenticate(req.headers);
+      if (!authRes.authorized) {
+        return reply.code(401).send({ error: 'Unauthorized admin access' });
+      }
+      const gameParam = String(req.query?.game ?? 'all').trim();
+      if (!isValidHallFilter(gameParam)) {
+        return reply.code(400).send({ error: 'invalid_game' });
+      }
+      const ratings = await hallOfFame.adminListRatings(
+        gameParam,
+        String(req.query?.search ?? ''),
+      );
+      return { ratings, storageMode: authService.client ? 'supabase' : 'local' };
+    },
+  );
+
+  app.patch<{
+    Body: { userId?: string; gameId?: string; elo?: number; bestScore?: number; reset?: boolean };
+  }>('/api/admin/ratings', async (req, reply) => {
+    const authRes = await adminAuth.authenticate(req.headers);
+    if (!authRes.authorized) {
+      return reply.code(401).send({ error: 'Unauthorized admin access' });
+    }
+    const userId = String(req.body?.userId ?? '').trim();
+    const gameId = String(req.body?.gameId ?? '').trim() as GameId;
+    if (!userId || !(ALL_GAMES as readonly string[]).includes(gameId)) {
+      return reply.code(400).send({ error: 'invalid_target' });
+    }
+    try {
+      await hallOfFame.adminUpdateRating(userId, gameId, {
+        elo: req.body?.elo,
+        bestScore: req.body?.bestScore,
+        reset: req.body?.reset,
+      });
+      return { ok: true };
+    } catch (err) {
+      return reply.code(400).send({
+        error: err instanceof Error ? err.message : 'update_failed',
+      });
+    }
+  });
+
+  app.delete<{ Body: { userId?: string; gameId?: string } }>(
+    '/api/admin/ratings',
+    async (req, reply) => {
+      const authRes = await adminAuth.authenticate(req.headers);
+      if (!authRes.authorized) {
+        return reply.code(401).send({ error: 'Unauthorized admin access' });
+      }
+      const userId = String(req.body?.userId ?? '').trim();
+      const gameId = String(req.body?.gameId ?? '').trim() as GameId;
+      if (!userId || !(ALL_GAMES as readonly string[]).includes(gameId)) {
+        return reply.code(400).send({ error: 'invalid_target' });
+      }
+      try {
+        await hallOfFame.adminDeleteRating(userId, gameId);
+        return { ok: true };
+      } catch (err) {
+        return reply.code(400).send({
+          error: err instanceof Error ? err.message : 'delete_failed',
+        });
+      }
+    },
   );
 
   // Network info for LAN multiplayer
@@ -265,6 +432,12 @@ async function start() {
           res.setHeader('Cache-Control', 'public, max-age=3600');
         } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
           res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (
+          filePath.includes(`${path.sep}images${path.sep}`) ||
+          filePath.includes(`${path.sep}models${path.sep}`) ||
+          filePath.includes(`${path.sep}icons${path.sep}`)
+        ) {
+          res.setHeader('Cache-Control', 'public, max-age=86400');
         }
       },
     });
@@ -288,22 +461,32 @@ async function start() {
   }
 
   // Setup Socket.io on Fastify's raw http server
-  const { io } = setupSocketServer(app.server, {
+  const { io, roomManager: monopolyRooms } = setupSocketServer(app.server, {
     isEnabled: () => gameConfigStore.isEnabled('monopoly'),
     auth: authService,
     hallOfFame,
   });
+  let pokerRooms: PokerRooms | null = null;
   app.server.once(
     'close',
     registerPokerSocket(io, () => gameConfigStore.isEnabled('poker'), {
       auth: authService,
       eloStore: pokerEloStore,
+      onManager: (m) => {
+        pokerRooms = m;
+      },
     }),
   );
+  let manifestRooms: ManifestRooms | null = null;
   app.server.once('close', registerManifestSocket(io, {
-    isEnabled: () => gameConfigStore.isEnabled('manifest'), auth: authService, hallOfFame,
+    isEnabled: () => gameConfigStore.isEnabled('manifest'),
+    auth: authService,
+    hallOfFame,
+    onManager: (m) => {
+      manifestRooms = m;
+    },
   }));
-  registerBattleshipSocket(io, {
+  const { roomManager: battleshipRooms } = registerBattleshipSocket(io, {
     isEnabled: () => gameConfigStore.isEnabled('battleship'),
     auth: authService,
     hallOfFame,
@@ -314,6 +497,97 @@ async function start() {
     hallOfFame,
   });
   app.server.once('close', () => harborRaceRooms.disposeAll());
+
+  getLiveAdminOverview = () => {
+    const rooms: AdminRoomSummary[] = [
+      ...monopolyRooms.listAdminRooms(),
+      ...battleshipRooms.listAdminRooms(),
+      ...harborRaceRooms.listAdminRooms(),
+    ];
+    if (pokerRooms) {
+      for (const r of pokerRooms.rooms.values()) {
+        const players = r.members.map((m) => ({
+          name: m.name,
+          isBot: Boolean(m.bot),
+          isOnline: Boolean(m.socket) || Boolean(m.bot),
+        }));
+        const status: 'lobby' | 'playing' | 'finished' =
+          !r.state || r.state.phase === 'lobby'
+            ? 'lobby'
+            : r.eloSettled
+              ? 'finished'
+              : 'playing';
+        rooms.push({
+          gameId: 'poker',
+          roomId: r.code,
+          status,
+          humanCount: players.filter((p) => !p.isBot).length,
+          botCount: players.filter((p) => p.isBot).length,
+          spectatorCount: 0,
+          players,
+        });
+      }
+    }
+    if (manifestRooms) {
+      for (const r of manifestRooms.rooms.values()) {
+        const players = r.members.map((m) => ({
+          name: m.name,
+          isBot: Boolean(m.bot),
+          isOnline: Boolean(m.socket) || Boolean(m.bot),
+        }));
+        const status: 'lobby' | 'playing' | 'finished' = !r.game
+          ? 'lobby'
+          : r.game.phase === 'finished'
+            ? 'finished'
+            : 'playing';
+        rooms.push({
+          gameId: 'manifest',
+          roomId: r.code,
+          status,
+          humanCount: players.filter((p) => !p.isBot).length,
+          botCount: players.filter((p) => p.isBot).length,
+          spectatorCount: 0,
+          players,
+        });
+      }
+    }
+    const onlineSockets = io.engine?.clientsCount ?? 0;
+    return { onlineSockets, rooms };
+  };
+
+  forceCloseAnyRoom = (gameId, roomId) => {
+    const clean = roomId.trim().toUpperCase();
+    if (gameId === 'monopoly') {
+      const closed = monopolyRooms.forceCloseRoom(clean);
+      if (closed) io.to(clean).emit('room:kicked');
+      return closed;
+    }
+    if (gameId === 'battleship') {
+      return battleshipRooms.forceCloseRoom(clean);
+    }
+    if (gameId === 'harbor-race') {
+      return harborRaceRooms.forceCloseRoom(clean);
+    }
+    if (gameId === 'poker' && pokerRooms) {
+      const room = pokerRooms.rooms.get(clean);
+      if (!room) return false;
+      for (const m of room.members) {
+        if (m.socket) io.of('/poker').to(m.socket).emit('replaced');
+      }
+      pokerRooms.dispose(room);
+      return true;
+    }
+    if (gameId === 'manifest' && manifestRooms) {
+      const room = manifestRooms.rooms.get(clean);
+      if (!room) return false;
+      for (const m of room.members) {
+        if (m.socket) io.of('/manifest').to(m.socket).emit('replaced');
+      }
+      manifestRooms.dispose(room);
+      return true;
+    }
+    return false;
+  };
 
   const PORT = Number(process.env.PORT) || 3000;
   const HOST = process.env.HOST || '0.0.0.0';

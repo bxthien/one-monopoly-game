@@ -6,6 +6,7 @@ import { PokerRooms, type MemberAuthInfo } from './roomManager.js';
 export interface PokerSocketDeps {
   auth?: SupabaseAuthService;
   eloStore?: PokerEloStore;
+  onManager?: (manager: PokerRooms) => void;
 }
 
 export function registerPokerSocket(
@@ -15,6 +16,7 @@ export function registerPokerSocket(
 ) {
   const ns = io.of('/poker'),
     manager = new PokerRooms(ns, deps?.eloStore);
+  deps?.onManager?.(manager);
   ns.use((_s, next) => (isEnabled() ? next() : next(Error('disabled'))));
 
   const resolveMemberAuth = async (accessToken: unknown): Promise<MemberAuthInfo | null> => {

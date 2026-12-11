@@ -11,10 +11,12 @@ export function registerManifestSocket(
       HallOfFameService,
       'recordMultiplayerElo' | 'getHallOfFame'
     >;
+    onManager?: (manager: ManifestRooms) => void;
   },
 ) {
   const ns = io.of('/manifest'),
     rooms = new ManifestRooms(ns, options.hallOfFame);
+  options.onManager?.(rooms);
   ns.on('connection', (s) => {
     let code = '',
       identity = verify(s.handshake.auth?.accessToken);

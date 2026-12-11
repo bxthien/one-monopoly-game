@@ -194,6 +194,42 @@ export class RoomManager {
     return this.rooms.size;
   }
 
+  public listAdminRooms() {
+    this.cleanupStaleRooms();
+    return Array.from(this.rooms.values()).map((room) => {
+      const players = room.players.map((p) => ({
+        name: p.name,
+        isBot: this.isBot(room, p.id),
+        isOnline: p.isOnline,
+      }));
+      const status: 'lobby' | 'playing' | 'finished' = !room.isGameStarted
+        ? 'lobby'
+        : room.gameState?.winnerId
+          ? 'finished'
+          : 'playing';
+      return {
+        gameId: 'monopoly' as const,
+        roomId: room.id,
+        status,
+        humanCount: players.filter((p) => !p.isBot).length,
+        botCount: players.filter((p) => p.isBot).length,
+        spectatorCount: room.spectators.size,
+        players,
+      };
+    });
+  }
+
+  public forceCloseRoom(roomId: string): boolean {
+    const clean = roomId.trim().toUpperCase();
+    const room = this.rooms.get(clean);
+    if (!room) return false;
+    room.timer?.stop();
+    room.timer = null;
+    this.clearBotTimer(room);
+    this.rooms.delete(clean);
+    return true;
+  }
+
   public getRoom(roomId: string): Room | undefined {
     return this.rooms.get(roomId.toUpperCase());
   }
