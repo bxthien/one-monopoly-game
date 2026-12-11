@@ -404,6 +404,37 @@ export class BattleshipRoomManager {
     return { phase: 'BATTLE', remainingSeconds, playerId: active.id };
   }
 
+  listAdminRooms() {
+    return Array.from(this.rooms.values()).map((room) => {
+      const players = room.players.map((p) => ({
+        name: p.name,
+        isBot: p.isBot,
+        isOnline: p.isOnline,
+      }));
+      const status: 'lobby' | 'playing' | 'finished' = !room.isGameStarted
+        ? 'lobby'
+        : room.gameState?.phase === 'GAME_OVER'
+          ? 'finished'
+          : 'playing';
+      return {
+        gameId: 'battleship' as const,
+        roomId: room.id,
+        status,
+        humanCount: players.filter((p) => !p.isBot).length,
+        botCount: players.filter((p) => p.isBot).length,
+        spectatorCount: 0,
+        players,
+      };
+    });
+  }
+
+  forceCloseRoom(roomId: string): boolean {
+    const clean = roomId.trim().toUpperCase();
+    if (!this.rooms.has(clean)) return false;
+    this.deleteRoom(clean);
+    return true;
+  }
+
   disposeAll(): void {
     for (const roomId of Array.from(this.rooms.keys())) {
       this.deleteRoom(roomId);

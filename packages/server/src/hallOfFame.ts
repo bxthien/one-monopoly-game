@@ -684,4 +684,206 @@ export class HallOfFameService {
 
     return results;
   }
+
+  /** Admin: list raw per-game ratings across all users (supports game filter & search). */
+  async adminListRatings(
+    filter: HallFilterId = 'all',
+    search = '',
+  ): Promise<
+    Array<{
+      userId: string;
+      displayName: string;
+      avatarUrl: string | null;
+      gameId: GameId;
+      metricMode: 'elo' | 'score';
+      elo: number;
+      peakElo: number;
+      bestScore: number;
+      gamesPlayed: number;
+      wins: number;
+      streak: number;
+      tier: RankTierId;
+    }>
+  > {
+    const rows = await this.fetchAllRatings();
+    const q = search.trim().toLowerCase();
+    return rows
+      .filter((r) => (filter === 'all' ? true : r.gameId === filter))
+      .filter((r) =>
+        !q
+          ? true
+          : r.displayName.toLowerCase().includes(q) ||
+            r.userId.toLowerCase().includes(q),
+      )
+      .map((r) => {
+        const solo = isSoloGame(r.gameId);
+        return {
+          userId: r.userId,
+          displayName: r.displayName,
+          avatarUrl: r.avatarUrl,
+          gameId: r.gameId,
+          metricMode: (solo ? 'score' : 'elo') as 'elo' | 'score',
+          elo: r.elo,
+          peakElo: r.peakElo,
+          bestScore: r.bestScore,
+          gamesPlayed: r.gamesPlayed,
+          wins: r.wins,
+          streak: r.streak,
+          tier: solo
+            ? soloScoreToTier(r.gameId as SoloGameId, r.bestScore)
+            : getRankTier(r.elo).id,
+        };
+      })
+      .sort((a, b) => {
+        if (a.metricMode === 'score' && b.metricMode === 'score') {
+          return b.bestScore - a.bestScore;
+        }
+        return b.elo - a.elo || b.bestScore - a.bestScore;
+      });
+  }
+
+  /** Admin: update or reset a player's ELO / best score for a specific game. */
+  async adminUpdateRating(
+    userId: string,
+    gameId: GameId,
+    patch: { elo?: number; bestScore?: number; reset?: boolean },
+  ): Promise<{ ok: boolean }> {
+    const cleanUserId = userId.trim();
+    if (!cleanUserId || !(ALL_GAMES as readonly string[]).includes(gameId)) {
+      throw new Error('invalid_target');
+    }
+
+    const solo = isSoloGame(gameId);
+    const nextElo = patch.reset
+      ? DEFAULT_ELO
+      : patch.elo !== undefined
+        ? Math.max(100, Math.min(4000, Math.round(patch.elo)))
+        : undefined;
+    const nextBestScore = patch.reset
+      ? 0
+      : patch.bestScore !== undefined
+        ? Math.max(
+            0,
+            Math.min(
+              solo ? SOLO_MAX_SANE_SCORE[gameId as SoloGameId] : 2_000_000,
+              Math.round(patch.bestScore),
+            ),
+          )
+        : undefined;
+
+    if (!this.sb) {
+      const data = this.readLocal();
+      const key = `${cleanUserId}:${gameId}`;
+      const prev = data.ratings[key];
+      if (prev) {
+        if (patch.reset) {
+          prev.elo = DEFAULT_ELO;
+          prev.peakElo = DEFAULT_ELO;
+          prev.bestScore = 0;
+          prev.gamesPlayed = 0;
+          prev.wins = 0;
+          prev.streak = 0;
+        } else {
+          if (nextElo !== undefined) {
+            prev.elo = nextElo;
+            prev.peakElo = Math.max(prev.peakElo, nextElo);
+          }
+          if (nextBestScore !== undefined) {
+            prev.bestScore = nextBestScore;
+          }
+        }
+        this.saveLocal(data);
+      }
+
+      if (gameId === 'poker' && this.pokerFallbackPath && fs.existsSync(this.pokerFallbackPath)) {
+        try {
+          const pData = JSON.parse(fs.readFileSync(this.pokerFallbackPath, 'utf-8'));
+          const p = pData?.profiles?.[cleanUserId];
+          if (p) {
+            if (patch.reset) {
+              p.elo = DEFAULT_ELO;
+              p.peakElo = DEFAULT_ELO;
+              p.gamesPlayed = 0;
+              p.wins = 0;
+              p.podiums = 0;
+              p.streak = 0;
+              p.tier = getRankTier(DEFAULT_ELO).id;
+            } else if (nextElo !== undefined) {
+              p.elo = nextElo;
+              p.peakElo = Math.max(p.peakElo ?? DEFAULT_ELO, nextElo);
+              p.tier = getRankTier(nextElo).id;
+            }
+            fs.writeFileSync(this.pokerFallbackPath, JSON.stringify(pData, null, 2), 'utf-8');
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      return { ok: true };
+    }
+
+    const updateFields: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (patch.reset) {
+      updateFields.elo = DEFAULT_ELO;
+      updateFields.peak_elo = DEFAULT_ELO;
+      updateFields.games_played = 0;
+      updateFields.wins = 0;
+      updateFields.podiums = 0;
+      updateFields.streak = 0;
+      if (this.hasBestScoreColumn) updateFields.best_score = 0;
+    } else {
+      if (nextElo !== undefined) {
+        updateFields.elo = nextElo;
+        updateFields.peak_elo = nextElo;
+      }
+      if (nextBestScore !== undefined && this.hasBestScoreColumn) {
+        updateFields.best_score = nextBestScore;
+      }
+    }
+
+    const { error } = await this.sb
+      .from('game_ratings')
+      .update(updateFields)
+      .eq('user_id', cleanUserId)
+      .eq('game_id', gameId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  }
+
+  /** Admin: permanently delete a player's rating record for a specific game (e.g. test data cleanup). */
+  async adminDeleteRating(userId: string, gameId: GameId): Promise<{ ok: boolean }> {
+    const cleanUserId = userId.trim();
+    if (!cleanUserId || !(ALL_GAMES as readonly string[]).includes(gameId)) {
+      throw new Error('invalid_target');
+    }
+
+    if (!this.sb) {
+      const data = this.readLocal();
+      delete data.ratings[`${cleanUserId}:${gameId}`];
+      this.saveLocal(data);
+
+      if (gameId === 'poker' && this.pokerFallbackPath && fs.existsSync(this.pokerFallbackPath)) {
+        try {
+          const pData = JSON.parse(fs.readFileSync(this.pokerFallbackPath, 'utf-8'));
+          if (pData?.profiles?.[cleanUserId]) {
+            delete pData.profiles[cleanUserId];
+            fs.writeFileSync(this.pokerFallbackPath, JSON.stringify(pData, null, 2), 'utf-8');
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      return { ok: true };
+    }
+
+    const { error } = await this.sb
+      .from('game_ratings')
+      .delete()
+      .eq('user_id', cleanUserId)
+      .eq('game_id', gameId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  }
 }
