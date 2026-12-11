@@ -4,6 +4,7 @@ import { ArrowRight, Check, Copy, Grid2X2, Ship, UsersRound } from 'lucide-react
 import type { BattleshipSettings, CrewId } from '@one-games/battleship-shared';
 import type { BattleshipRoomView } from '../hooks/useBattleshipSocket.js';
 import { useBattleshipText } from '../i18n/battleshipTranslations.js';
+import { useDefaultPlayerName } from '../../../auth/useDefaultPlayerName.js';
 
 import { CrewBadge, CrewPicker } from './CrewBadge.js';
 
@@ -46,7 +47,7 @@ export const BattleshipLobby: React.FC<BattleshipLobbyProps> = ({
 }) => {
   const { pick } = useBattleshipText();
   const [mode, setMode] = useState<'solo' | 'host' | 'join'>(initialRoomCode ? 'join' : 'solo');
-  const [playerName, setPlayerName] = useState('Captain ONE');
+  const [playerName, setPlayerName] = useDefaultPlayerName('Captain ONE');
   const [roomCodeInput, setRoomCodeInput] = useState(initialRoomCode);
   const [botDifficulty, setBotDifficulty] = useState<'cadet' | 'captain'>('captain');
   const [copiedLink, setCopiedLink] = useState(false);

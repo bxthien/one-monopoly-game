@@ -203,6 +203,90 @@ async function start() {
     },
   );
 
+  // Public Live Waiting Rooms for Game Hub (excludes hidden Poker; only open lobbies with available seats)
+  const PUBLIC_ROOM_MAX_PLAYERS: Record<string, number> = {
+    monopoly: 4,
+    battleship: 2,
+    'harbor-race': 4,
+    manifest: 6,
+  };
+
+  app.get('/api/rooms/public', async () => {
+    const live = getLiveAdminOverview();
+    const rooms = live.rooms
+      .filter((r) => {
+        if (r.gameId === 'poker') return false;
+        if (!gameConfigStore.isEnabled(r.gameId)) return false;
+        if (r.status !== 'lobby') return false;
+        if (r.humanCount < 1) return false;
+        const maxPlayers = PUBLIC_ROOM_MAX_PLAYERS[r.gameId] ?? 4;
+        return r.players.length < maxPlayers;
+      })
+      .map((r) => {
+        const host = r.players.find((p) => !p.isBot) ?? r.players[0];
+        const maxPlayers = PUBLIC_ROOM_MAX_PLAYERS[r.gameId] ?? 4;
+        return {
+          gameId: r.gameId,
+          roomId: r.roomId,
+          hostName: host?.name ?? 'Captain',
+          playerCount: r.players.length,
+          maxPlayers,
+          humanCount: r.humanCount,
+          botCount: r.botCount,
+          joinPath: `/${r.gameId}?room=${encodeURIComponent(r.roomId)}`,
+        };
+      });
+    return {
+      onlineSockets: live.onlineSockets,
+      rooms,
+    };
+  });
+
+  // Public Player Search & Player Profile endpoints (view own profile or any other player's profile)
+  app.get<{ Querystring: { q?: string; limit?: string } }>(
+    '/api/players/search',
+    async (req) => {
+      const q = String(req.query?.q ?? '').trim();
+      const limit = Number(req.query?.limit) || 16;
+      const players = await hallOfFame.searchPlayers(q, limit);
+      return { players };
+    },
+  );
+
+  app.get('/api/profile/me', async (req, reply) => {
+    const token = extractBearerToken(req.headers.authorization);
+    const verified = await authService.verifyToken(token);
+    if (!verified) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+    await pokerEloStore.ensureProfile(verified);
+    const payload = await hallOfFame.getPlayerProfile(verified.id, verified.id);
+    if (!payload) {
+      return reply.code(404).send({ error: 'profile_not_found' });
+    }
+    return payload;
+  });
+
+  app.get<{ Params: { userId: string } }>(
+    '/api/profile/:userId',
+    async (req, reply) => {
+      const targetId = String(req.params.userId ?? '').trim();
+      if (!targetId) {
+        return reply.code(400).send({ error: 'invalid_user_id' });
+      }
+      const token = extractBearerToken(req.headers.authorization);
+      const verified = await authService.verifyToken(token);
+      if (verified && verified.id === targetId) {
+        await pokerEloStore.ensureProfile(verified);
+      }
+      const payload = await hallOfFame.getPlayerProfile(targetId, verified?.id ?? null);
+      if (!payload) {
+        return reply.code(404).send({ error: 'profile_not_found' });
+      }
+      return payload;
+    },
+  );
+
   // Mutable references populated once Socket.IO namespaces are registered below
   let getLiveAdminOverview: () => { onlineSockets: number; rooms: AdminRoomSummary[] } = () => ({
     onlineSockets: 0,

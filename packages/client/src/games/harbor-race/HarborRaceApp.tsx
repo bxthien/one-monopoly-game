@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useDefaultPlayerName } from '../../auth/useDefaultPlayerName.js';
 import {
   Anchor,
   ArrowLeft,
@@ -105,7 +106,9 @@ export function HarborRaceApp({ onBackToHub }: { onBackToHub?: () => void }) {
   const [pane, setPane] = useState<'solo' | 'online'>(inviteCode ? 'online' : 'solo');
   const [onlineAction, setOnlineAction] = useState<'new' | 'join'>(inviteCode ? 'join' : 'new');
   const [code, setCode] = useState(inviteCode);
-  const [name, setName] = useState(() => readStored<string>('one-harbor-race-name-v1', ''));
+  const [name, setName] = useDefaultPlayerName(() =>
+    readStored<string>('one-harbor-race-name-v1', ''),
+  );
   const [options, setOptions] = useState<RaceOptions>({ ...DEFAULT_OPTIONS });
   const [count, setCount] = useState(2);
   const [captureStyle, setCaptureStyle] = useState<CaptureStyle>(() =>

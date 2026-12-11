@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, LogOut, Pencil } from 'lucide-react';
+import { Check, ChevronDown, LogOut, Pencil, UserRound } from 'lucide-react';
 import { getRankTier } from '@one-games/poker-shared';
 import { useI18n } from '../i18n/I18nContext.js';
 import { TierCrest } from '../components/RankBadges.js';
@@ -225,6 +225,20 @@ export const AccountMenu: React.FC<{ variant?: 'hub' | 'poker' }> = ({ variant =
               <b>{auth.profile.wins}</b>
             </div>
           </div>
+
+          <button
+            type="button"
+            className="acct-signout"
+            style={{ marginBottom: 6, color: '#99f6e4', borderColor: 'rgba(45, 212, 191, 0.35)' }}
+            onClick={() => {
+              setOpen(false);
+              window.history.pushState(null, '', '/profile');
+              window.dispatchEvent(new PopStateEvent('popstate'));
+            }}
+          >
+            <UserRound size={14} />
+            <span>{pick({ en: 'My Profile', vi: 'Hồ sơ của tôi', ko: '내 프로필', zh: '我的档案' })}</span>
+          </button>
 
           <button
             type="button"

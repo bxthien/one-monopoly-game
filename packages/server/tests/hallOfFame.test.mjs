@@ -308,6 +308,21 @@ test('Monthly seasons reset fresh to 1200 ELO / 0 score each month while All-Tim
     assert.equal(allFleet.entries.length, 2);
     assert.equal(allFleet.entries[0].displayName, 'Alice');
     assert.equal(allFleet.entries[0].bestScore, 9500);
+
+    // Player Search & Public Profile (viewing another player's profile + badge progress + recent match history)
+    const searchBob = await service.searchPlayers('bo', 10);
+    assert.equal(searchBob.length, 1);
+    assert.equal(searchBob[0].userId, 'u2');
+
+    const bobProfile = await service.getPlayerProfile('u2', 'u1');
+    assert.ok(bobProfile);
+    assert.equal(bobProfile.isSelf, false);
+    assert.equal(bobProfile.profile.displayName, 'Bob');
+    assert.equal(bobProfile.overall.gamesActive, 2);
+    assert.ok(bobProfile.badgeProgress.length === 6);
+    const grandAdmiral = bobProfile.badgeProgress.find((b) => b.id === 'grand_admiral');
+    assert.equal(grandAdmiral?.earned, true);
+    assert.ok(bobProfile.recentMatches.length >= 3); // 2 manifest matches + 1 fleet-merge run
   } finally {
     if (fs.existsSync(tmpHall)) fs.unlinkSync(tmpHall);
     if (fs.existsSync(tmpPoker)) fs.unlinkSync(tmpPoker);

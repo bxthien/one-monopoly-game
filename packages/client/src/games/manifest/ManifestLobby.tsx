@@ -15,6 +15,7 @@ import {
 } from '@one-games/manifest-shared';
 import { DEFAULT_ELO, getRankTier } from '@one-games/poker-shared';
 import { useAuth } from '../../auth/AuthContext.js';
+import { useDefaultPlayerName } from '../../auth/useDefaultPlayerName.js';
 import { useI18n } from '../../i18n/I18nContext.js';
 import { TIER_META, TierCrest } from '../../components/RankBadges.js';
 import { useWords } from './words.js';
@@ -92,7 +93,7 @@ export function ManifestLobby({
       new URLSearchParams(location.search).get('room') ?? '',
     ),
     [online, setOnline] = useState(!!code),
-    [name, setName] = useState(''),
+    [name, setName] = useDefaultPlayerName(''),
     [n, setN] = useState(4),
     [level, setLevel] = useState<BotLevel>('admiral'),
     [rules, setRules] = useState({ ...defaultRules }),

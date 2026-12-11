@@ -1,0 +1,602 @@
+/* ============================================================================
+ * ONE Maritime Games — Captain Profile Page (/profile & /profile/:userId)
+ * ============================================================================ */
+
+.prof-shell {
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse 70% 45% at 15% -8%, rgba(45, 212, 191, 0.14), transparent 65%),
+    radial-gradient(ellipse 65% 40% at 88% 0%, rgba(225, 0, 122, 0.14), transparent 60%),
+    linear-gradient(180deg, #06101d 0%, #09182c 55%, #06101c 100%);
+  color: #edf4ff;
+  display: flex;
+  flex-direction: column;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.prof-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: rgba(6, 16, 29, 0.84);
+  border-bottom: 1px solid rgba(148, 179, 214, 0.16);
+}
+
+.prof-header-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.prof-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.prof-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 179, 214, 0.22);
+  background: rgba(14, 30, 52, 0.72);
+  color: #dbeafe;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.prof-back-btn:hover {
+  border-color: rgba(45, 212, 191, 0.55);
+  color: #fff;
+}
+
+.prof-brand h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 850;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.prof-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.prof-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 22px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* ── Player Lookup / Switcher Bar ── */
+.prof-finder {
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: linear-gradient(155deg, rgba(14, 32, 56, 0.88), rgba(8, 20, 38, 0.92));
+  border: 1px solid rgba(148, 179, 214, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.prof-finder-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prof-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+
+.prof-search-wrap svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #7c97b8;
+  pointer-events: none;
+}
+
+.prof-search-wrap input {
+  width: 100%;
+  padding: 9px 12px 9px 36px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 179, 214, 0.24);
+  background: rgba(6, 16, 30, 0.85);
+  color: #f8fafc;
+  font-size: 13px;
+  outline: none;
+}
+.prof-search-wrap input:focus {
+  border-color: #2dd4bf;
+}
+
+.prof-self-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  background: rgba(13, 148, 136, 0.2);
+  color: #99f6e4;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.prof-self-btn:hover {
+  background: rgba(13, 148, 136, 0.34);
+  color: #fff;
+}
+
+.prof-roster {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.prof-roster-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 179, 214, 0.2);
+  background: rgba(9, 22, 40, 0.78);
+  color: #dbeafe;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.prof-roster-chip:hover {
+  border-color: rgba(245, 197, 66, 0.55);
+  color: #fff;
+}
+.prof-roster-chip.is-active {
+  border-color: rgba(45, 212, 191, 0.7);
+  background: rgba(13, 148, 136, 0.24);
+  color: #ccfbf1;
+}
+.prof-roster-chip img,
+.prof-roster-init {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.prof-roster-init {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(225, 0, 122, 0.28);
+  color: #fbcfe8;
+}
+.prof-roster-chip small {
+  color: #f5c542;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Hero Profile Banner ── */
+.prof-hero {
+  border-radius: 20px;
+  padding: 24px;
+  background:
+    radial-gradient(ellipse 65% 80% at 88% 20%, rgba(245, 197, 66, 0.14), transparent 65%),
+    linear-gradient(155deg, rgba(16, 36, 66, 0.92), rgba(9, 21, 40, 0.96));
+  border: 1px solid rgba(148, 179, 214, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.prof-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.prof-avatar-box {
+  position: relative;
+  flex-shrink: 0;
+}
+.prof-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 2px solid rgba(245, 197, 66, 0.65);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+}
+.prof-avatar-init {
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #e1007a, #8b0a50);
+  color: #fff;
+  border: 2px solid rgba(245, 197, 66, 0.65);
+}
+.prof-avatar-crest {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  background: #081527;
+  border-radius: 999px;
+  padding: 3px;
+  border: 1px solid rgba(245, 197, 66, 0.4);
+}
+
+.prof-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.prof-name-row h2 {
+  margin: 0;
+  font-size: clamp(20px, 3vw, 28px);
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: -0.02em;
+}
+.prof-you-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(45, 212, 191, 0.18);
+  border: 1px solid rgba(45, 212, 191, 0.45);
+  color: #99f6e4;
+}
+
+.prof-meta-line {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: #93acc9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.prof-edit-form {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.prof-edit-form input {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(45, 212, 191, 0.6);
+  background: rgba(6, 16, 30, 0.9);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.prof-hero-stats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.prof-stat-pill {
+  padding: 10px 14px;
+  border-radius: 13px;
+  background: rgba(6, 16, 31, 0.62);
+  border: 1px solid rgba(148, 179, 214, 0.16);
+  min-width: 96px;
+}
+.prof-stat-pill small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #829dbb;
+}
+.prof-stat-pill strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.prof-share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(245, 197, 66, 0.42);
+  background: rgba(245, 197, 66, 0.14);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.prof-share-btn:hover {
+  background: rgba(245, 197, 66, 0.25);
+}
+
+/* ── Section Panels ── */
+.prof-section {
+  border-radius: 18px;
+  padding: 20px;
+  background: linear-gradient(160deg, rgba(14, 31, 56, 0.88), rgba(8, 20, 38, 0.94));
+  border: 1px solid rgba(148, 179, 214, 0.18);
+}
+
+.prof-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.prof-section-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 850;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── 8-Game Breakdown Grid ── */
+.prof-games-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.prof-game-card {
+  border-radius: 14px;
+  padding: 14px;
+  background: rgba(6, 16, 31, 0.65);
+  border: 1px solid rgba(148, 179, 214, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.prof-game-card.is-unplayed {
+  opacity: 0.66;
+}
+.prof-game-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.prof-game-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.prof-game-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.prof-game-score strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 900;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.prof-game-score small {
+  font-size: 11px;
+  color: #88a4c2;
+}
+.prof-game-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 179, 214, 0.12);
+  font-size: 11px;
+  color: #93acc9;
+}
+.prof-month-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  background: rgba(245, 197, 66, 0.14);
+  color: #fde68a;
+}
+
+/* ── Two-Column Bottom (Badge Progress + Recent Matches) ── */
+.prof-bottom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 16px;
+}
+
+.prof-badge-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.prof-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(6, 16, 31, 0.56);
+  border: 1px solid rgba(148, 179, 214, 0.12);
+}
+.prof-badge-row.is-earned {
+  background: rgba(245, 197, 66, 0.08);
+  border-color: rgba(245, 197, 66, 0.34);
+}
+.prof-badge-body {
+  flex: 1;
+  min-width: 0;
+}
+.prof-badge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.prof-badge-head strong {
+  color: #fff;
+}
+.prof-badge-head span {
+  font-size: 11px;
+  font-weight: 800;
+  color: #93acc9;
+  font-variant-numeric: tabular-nums;
+}
+.prof-badge-row.is-earned .prof-badge-head span {
+  color: #fde68a;
+}
+.prof-badge-desc {
+  margin: 2px 0 6px;
+  font-size: 11.5px;
+  color: #829dbb;
+}
+.prof-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 179, 214, 0.14);
+  overflow: hidden;
+}
+.prof-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2dd4bf, #f5c542);
+}
+
+/* ── Recent Match History Timeline ── */
+.prof-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prof-hist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: rgba(6, 16, 31, 0.56);
+  border: 1px solid rgba(148, 179, 214, 0.12);
+}
+.prof-hist-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.prof-hist-left strong {
+  display: block;
+  font-size: 13px;
+  color: #f8fafc;
+}
+.prof-hist-left small {
+  font-size: 11px;
+  color: #7d9ab9;
+}
+.prof-hist-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.prof-delta {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.prof-delta.up {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+.prof-delta.down {
+  background: rgba(244, 63, 94, 0.18);
+  color: #fda4af;
+}
+.prof-delta.solo {
+  background: rgba(45, 212, 191, 0.16);
+  color: #99f6e4;
+}
+
+.prof-empty-box {
+  text-align: center;
+  padding: 36px 20px;
+  color: #8ba5c4;
+  font-size: 13.5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 1020px) {
+  .prof-games-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .prof-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .prof-games-grid {
+    grid-template-columns: 1fr;
+  }
+  .prof-hero {
+    padding: 18px;
+  }
+}

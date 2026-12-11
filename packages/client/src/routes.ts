@@ -2,6 +2,7 @@ export type AppRoute =
   | { kind: 'hub' }
   | { kind: 'admin' }
   | { kind: 'hall-of-fame'; initialGame?: string }
+  | { kind: 'profile'; userId?: string }
   | { kind: 'redirect'; to: string }
   | { kind: 'game'; gameId: string };
 
@@ -33,6 +34,15 @@ export function resolveAppRoute(pathname: string, search: string): AppRoute {
   if (normalized === '/hall-of-fame') {
     const params = new URLSearchParams(search);
     return { kind: 'hall-of-fame', initialGame: params.get('game') ?? undefined };
+  }
+
+  if (normalized === '/profile') {
+    return { kind: 'profile' };
+  }
+
+  if (normalized.startsWith('/profile/')) {
+    const rawId = normalized.slice('/profile/'.length).trim();
+    return { kind: 'profile', userId: rawId ? decodeURIComponent(rawId) : undefined };
   }
 
   for (const [gameId, routePath] of Object.entries(GAME_ROUTE_PATHS)) {

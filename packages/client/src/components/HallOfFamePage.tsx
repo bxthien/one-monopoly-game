@@ -95,7 +95,8 @@ export const HallOfFamePage: React.FC<{
   initialGame?: string;
   onBackToHub: () => void;
   onOpenGame: (path: string) => void;
-}> = ({ initialGame, onBackToHub, onOpenGame }) => {
+  onOpenProfile?: (userId?: string) => void;
+}> = ({ initialGame, onBackToHub, onOpenGame, onOpenProfile }) => {
   const { lang, pick } = useI18n();
   const auth = useAuth();
   const [selectedGame, setSelectedGame] = useState<string>(() =>
@@ -349,7 +350,9 @@ export const HallOfFamePage: React.FC<{
                 <article
                   key={entry.userId}
                   className={`hof-podium-card rank-${entry.rank}`}
-                  style={{ '--tier-color': tierInfo.color, '--tier-glow': tierInfo.glow } as React.CSSProperties}
+                  style={{ '--tier-color': tierInfo.color, '--tier-glow': tierInfo.glow, cursor: onOpenProfile ? 'pointer' : undefined } as React.CSSProperties}
+                  onClick={() => onOpenProfile?.(entry.userId)}
+                  title={pick({ en: 'View captain profile', vi: 'Xem hồ sơ thuyền trưởng', ko: '선장 프로필 보기', zh: '查看船长档案' })}
                 >
                   {isFirst && (
                     <span className="hof-podium-crown">
@@ -462,7 +465,13 @@ export const HallOfFamePage: React.FC<{
                   const tierInfo = TIER_META[e.tier];
                   const isMe = auth.profile?.userId === e.userId;
                   return (
-                    <li key={e.userId} className={`hof-row ${isMe ? 'is-me' : ''}`}>
+                    <li
+                      key={e.userId}
+                      className={`hof-row ${isMe ? 'is-me' : ''}`}
+                      style={onOpenProfile ? { cursor: 'pointer' } : undefined}
+                      onClick={() => onOpenProfile?.(e.userId)}
+                      title={pick({ en: 'View captain profile', vi: 'Xem hồ sơ thuyền trưởng', ko: '선장 프로필 보기', zh: '查看船长档案' })}
+                    >
                       <span className={`hof-rank-num ${e.rank <= 3 ? `top-${e.rank}` : ''}`}>
                         #{e.rank}
                       </span>

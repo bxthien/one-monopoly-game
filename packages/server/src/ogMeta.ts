@@ -79,12 +79,20 @@ const GAME_SHARE_META: Record<string, Omit<ShareMeta, 'canonicalPath'>> = {
     imagePath: '/images/og/hub.jpg',
     imageAlt: 'ONE Maritime Games — Hall of Fame & Badges',
   },
+  profile: {
+    title: 'Hồ Sơ Thuyền Trưởng — ONE Maritime Games',
+    description:
+      'Xem bậc hạng ELO 8 trò chơi, tiến độ huy hiệu và lịch sử đấu của các thuyền trưởng trên ONE Maritime Games.',
+    imagePath: '/images/og/hub.jpg',
+    imageAlt: 'ONE Maritime Games — Captain Profile',
+  },
 };
 
 const ROUTE_TO_GAME: Record<string, string> = {
   '/': 'hub',
   '/manifest': 'manifest',
   '/hall-of-fame': 'hall-of-fame',
+  '/profile': 'profile',
   '/monopoly': 'monopoly',
   '/battleship': 'battleship',
   '/harbor-race': 'harbor-race',

@@ -11,6 +11,9 @@ const AdminPage = lazy(() =>
 const HallOfFamePage = lazy(() =>
   import('./components/HallOfFamePage.js').then((m) => ({ default: m.HallOfFamePage }))
 );
+const ProfilePage = lazy(() =>
+  import('./components/ProfilePage.js').then((m) => ({ default: m.ProfilePage }))
+);
 
 function readRoute(): AppRoute {
   return resolveAppRoute(window.location.pathname, window.location.search);
@@ -58,6 +61,11 @@ export const App: React.FC = () => {
         lang === 'vi'
           ? 'Bảng Danh Vọng — ONE Maritime Games'
           : 'Hall of Fame — ONE Maritime Games';
+    } else if (route.kind === 'profile') {
+      document.title =
+        lang === 'vi'
+          ? 'Hồ Sơ Thuyền Trưởng — ONE Maritime Games'
+          : 'Captain Profile — ONE Maritime Games';
     } else if (route.kind === 'game') {
       const entry = GAME_REGISTRY.find((g) => g.id === route.gameId);
       document.title = entry
@@ -114,6 +122,27 @@ export const App: React.FC = () => {
           initialGame={route.initialGame}
           onBackToHub={() => navigate('/')}
           onOpenGame={(path) => navigate(path)}
+          onOpenProfile={(uid) => navigate(uid ? `/profile/${encodeURIComponent(uid)}` : '/profile')}
+        />
+      </Suspense>
+    );
+  }
+
+  if (route.kind === 'profile') {
+    return (
+      <Suspense
+        fallback={
+          <div className="min-h-screen flex items-center justify-center bg-[#06101d] text-slate-300 text-sm font-semibold">
+            Loading Captain Profile...
+          </div>
+        }
+      >
+        <ProfilePage
+          targetUserId={route.userId}
+          onBackToHub={() => navigate('/')}
+          onOpenHallOfFame={() => navigate('/hall-of-fame')}
+          onOpenGame={(path) => navigate(path)}
+          onSelectUser={(uid) => navigate(uid ? `/profile/${encodeURIComponent(uid)}` : '/profile')}
         />
       </Suspense>
     );
@@ -162,6 +191,7 @@ export const App: React.FC = () => {
       onSelectGame={(path) => navigate(path)}
       onOpenAdmin={() => navigate('/admin')}
       onOpenHallOfFame={() => navigate('/hall-of-fame')}
+      onOpenProfile={(uid) => navigate(uid ? `/profile/${encodeURIComponent(uid)}` : '/profile')}
     />
   );
 };
