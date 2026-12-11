@@ -76,6 +76,14 @@ export class PokerRooms {
   constructor(
     private ns: Namespace,
     private eloStore?: PokerEloStore,
+    private onMonthlyElo?: (
+      participants: Array<{
+        userId: string;
+        name: string;
+        avatarUrl?: string | null;
+        placement: number;
+      }>,
+    ) => Promise<unknown>,
   ) {}
 
   member(
@@ -261,6 +269,10 @@ export class PokerRooms {
         avatarUrl: entry.member.avatarUrl,
         placement: currentPlacement,
       };
+    });
+
+    void this.onMonthlyElo?.(participants).catch(() => {
+      /* keep table playable even if monthly persistence fails transiently */
     });
 
     void this.eloStore

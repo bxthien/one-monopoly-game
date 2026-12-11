@@ -44,11 +44,37 @@ export interface HallEntry {
 
 export interface HallOfFameResponse {
   game: HallFilterId;
+  season: 'all' | string;
+  currentSeason: string;
+  availableSeasons: string[];
+  monthlyReady: boolean;
   metricMode: 'elo' | 'score' | 'prestige';
   storage: 'supabase' | 'local';
   entries: HallEntry[];
   me: HallEntry | null;
   totalRankedPlayers: number;
+}
+
+const SEASON_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** Returns current season key 'YYYY-MM' (defaults to UTC+7 Vietnam time so resets happen at 00:00 on the 1st). */
+export function getCurrentSeasonKey(now = new Date()): string {
+  const offsetHours = Number(process.env.SEASON_TZ_OFFSET_HOURS ?? 7);
+  const shifted = new Date(now.getTime() + (Number.isFinite(offsetHours) ? offsetHours : 7) * 3_600_000);
+  const year = shifted.getUTCFullYear();
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+export function isValidSeasonFilter(raw: string): boolean {
+  return raw === 'all' || raw === 'current' || SEASON_KEY_RE.test(raw);
+}
+
+export function resolveSeasonFilter(raw?: string | null, now = new Date()): 'all' | string {
+  const clean = (raw ?? 'all').trim();
+  if (!clean || clean === 'all') return 'all';
+  if (clean === 'current') return getCurrentSeasonKey(now);
+  return SEASON_KEY_RE.test(clean) ? clean : 'all';
 }
 
 export const ELO_GAMES: readonly EloGameId[] = [
@@ -155,10 +181,12 @@ interface LocalHallFile {
     { userId: string; displayName: string; avatarUrl: string | null }
   >;
   ratings: Record<string, RawRatingRow>; // key = `${userId}:${gameId}`
+  monthlyRatings: Record<string, RawRatingRow>; // key = `${seasonKey}:${userId}:${gameId}`
 }
 
 export class HallOfFameService {
   private hasBestScoreColumn = true;
+  private hasMonthlyTable = true;
 
   constructor(
     private sb: SupabaseClient | null,
@@ -167,12 +195,13 @@ export class HallOfFameService {
   ) {}
 
   private readLocal(): LocalHallFile {
-    const out: LocalHallFile = { profiles: {}, ratings: {} };
+    const out: LocalHallFile = { profiles: {}, ratings: {}, monthlyRatings: {} };
     try {
       if (fs.existsSync(this.localFilePath)) {
-        const parsed = JSON.parse(fs.readFileSync(this.localFilePath, 'utf-8')) as LocalHallFile;
+        const parsed = JSON.parse(fs.readFileSync(this.localFilePath, 'utf-8')) as Partial<LocalHallFile>;
         if (parsed?.profiles) out.profiles = parsed.profiles;
         if (parsed?.ratings) out.ratings = parsed.ratings;
+        if (parsed?.monthlyRatings) out.monthlyRatings = parsed.monthlyRatings;
       }
     } catch {
       /* ignore */
@@ -279,13 +308,97 @@ export class HallOfFameService {
       });
   }
 
+  private async fetchMonthlyRatings(seasonKey: string): Promise<RawRatingRow[]> {
+    if (!this.sb) {
+      const local = this.readLocal();
+      const prefix = `${seasonKey}:`;
+      return Object.entries(local.monthlyRatings)
+        .filter(([k, r]) => k.startsWith(prefix) && (r.gamesPlayed > 0 || r.bestScore > 0))
+        .map(([, r]) => r);
+    }
+
+    const res = await this.sb
+      .from('game_ratings_monthly')
+      .select(
+        'user_id, game_id, elo, peak_elo, best_score, games_played, wins, streak, profiles!inner(display_name, avatar_url)',
+      )
+      .eq('season_key', seasonKey)
+      .gt('games_played', 0)
+      .limit(500);
+
+    if (res.error) {
+      if (/game_ratings_monthly|does not exist|schema cache/i.test(res.error.message)) {
+        this.hasMonthlyTable = false;
+      }
+      return [];
+    }
+    this.hasMonthlyTable = true;
+    if (!res.data) return [];
+
+    return res.data
+      .filter((row: any) => (ALL_GAMES as readonly string[]).includes(row.game_id))
+      .map((row: any) => {
+        const prof = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+        return {
+          userId: row.user_id,
+          displayName: prof?.display_name ?? 'Player',
+          avatarUrl: prof?.avatar_url ?? null,
+          gameId: row.game_id as GameId,
+          elo: row.elo ?? DEFAULT_ELO,
+          peakElo: row.peak_elo ?? DEFAULT_ELO,
+          bestScore: row.best_score ?? 0,
+          gamesPlayed: row.games_played ?? 0,
+          wins: row.wins ?? 0,
+          streak: row.streak ?? 0,
+        };
+      });
+  }
+
+  private async listAvailableSeasons(currentSeason: string): Promise<string[]> {
+    const set = new Set<string>([currentSeason]);
+    if (!this.sb) {
+      const local = this.readLocal();
+      for (const k of Object.keys(local.monthlyRatings)) {
+        const season = k.split(':')[0];
+        if (SEASON_KEY_RE.test(season)) set.add(season);
+      }
+      return Array.from(set).sort().reverse();
+    }
+
+    const res = await this.sb
+      .from('game_ratings_monthly')
+      .select('season_key')
+      .gt('games_played', 0)
+      .limit(500);
+    if (res.error) {
+      if (/game_ratings_monthly|does not exist|schema cache/i.test(res.error.message)) {
+        this.hasMonthlyTable = false;
+      }
+      return Array.from(set).sort().reverse();
+    }
+    this.hasMonthlyTable = true;
+    for (const row of res.data ?? []) {
+      if (typeof row?.season_key === 'string' && SEASON_KEY_RE.test(row.season_key)) {
+        set.add(row.season_key);
+      }
+    }
+    return Array.from(set).sort().reverse();
+  }
+
   async getHallOfFame(
     filter: HallFilterId,
     limit = 50,
     viewerUserId?: string | null,
+    rawSeason: string = 'all',
   ): Promise<HallOfFameResponse> {
     const safeLimit = Math.max(1, Math.min(100, limit));
-    const rows = await this.fetchAllRatings();
+    const currentSeason = getCurrentSeasonKey();
+    const season = resolveSeasonFilter(rawSeason);
+    const [rows, availableSeasons] = await Promise.all([
+      season === 'all' ? this.fetchAllRatings() : this.fetchMonthlyRatings(season),
+      this.listAvailableSeasons(currentSeason),
+    ]);
+    const monthlyReady = !this.sb || this.hasMonthlyTable;
 
     // Count how many distinct games each user has active records in (for Grand Admiral badge)
     const activeGamesByUser = new Map<string, Set<GameId>>();
@@ -386,6 +499,10 @@ export class HallOfFameService {
 
       return {
         game: 'all',
+        season,
+        currentSeason,
+        availableSeasons,
+        monthlyReady,
         metricMode: 'prestige',
         storage: this.sb ? 'supabase' : 'local',
         entries: sorted.slice(0, safeLimit),
@@ -443,6 +560,10 @@ export class HallOfFameService {
 
     return {
       game: filter,
+      season,
+      currentSeason,
+      availableSeasons,
+      monthlyReady,
       metricMode,
       storage: this.sb ? 'supabase' : 'local',
       entries: filtered.slice(0, safeLimit),
@@ -455,6 +576,7 @@ export class HallOfFameService {
     user: VerifiedUser,
     gameId: SoloGameId,
     rawScore: number,
+    seasonKey: string = getCurrentSeasonKey(),
   ): Promise<{ bestScore: number; gamesPlayed: number; tier: RankTierId; isNewBest: boolean }> {
     const score = Math.max(0, Math.min(SOLO_MAX_SANE_SCORE[gameId], Math.round(rawScore)));
     if (!Number.isFinite(score) || score <= 0) {
@@ -487,6 +609,25 @@ export class HallOfFameService {
         wins: isNewBest ? (prev?.wins ?? 0) + 1 : (prev?.wins ?? 0),
         streak: isNewBest ? (prev?.streak ?? 0) + 1 : 0,
       };
+
+      // Dual-write independent monthly season high score
+      const mKey = `${seasonKey}:${user.id}:${gameId}`;
+      const mPrev = data.monthlyRatings[mKey];
+      const mNextBest = Math.max(mPrev?.bestScore ?? 0, score);
+      const mIsNewBest = score > (mPrev?.bestScore ?? 0);
+      data.monthlyRatings[mKey] = {
+        userId: user.id,
+        displayName: data.profiles[user.id].displayName,
+        avatarUrl: data.profiles[user.id].avatarUrl,
+        gameId,
+        elo: DEFAULT_ELO,
+        peakElo: DEFAULT_ELO,
+        bestScore: mNextBest,
+        gamesPlayed: (mPrev?.gamesPlayed ?? 0) + 1,
+        wins: mIsNewBest ? (mPrev?.wins ?? 0) + 1 : (mPrev?.wins ?? 0),
+        streak: mIsNewBest ? (mPrev?.streak ?? 0) + 1 : 0,
+      };
+
       this.saveLocal(data);
       return {
         bestScore: nextBest,
@@ -523,6 +664,7 @@ export class HallOfFameService {
     const nextBest = Math.max(prevBest, score);
     const isNewBest = score > prevBest;
     const gamesPlayed = (existing?.games_played ?? 0) + 1;
+    const nowIso = new Date().toISOString();
 
     await this.sb.from('game_ratings').upsert(
       {
@@ -535,10 +677,49 @@ export class HallOfFameService {
         wins: (existing?.wins ?? 0) + (isNewBest ? 1 : 0),
         podiums: 0,
         streak: isNewBest ? (existing?.streak ?? 0) + 1 : 0,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       },
       { onConflict: 'user_id,game_id' },
     );
+
+    // Dual-write independent monthly season high score (resilient if migration 003 not yet applied)
+    try {
+      const { data: mExisting, error: mErr } = await this.sb
+        .from('game_ratings_monthly')
+        .select('best_score, games_played, wins, streak')
+        .eq('season_key', seasonKey)
+        .eq('user_id', user.id)
+        .eq('game_id', gameId)
+        .maybeSingle();
+      if (mErr) {
+        if (/game_ratings_monthly|does not exist|schema cache/i.test(mErr.message)) {
+          this.hasMonthlyTable = false;
+        }
+      } else {
+        this.hasMonthlyTable = true;
+        const mPrevBest = mExisting?.best_score ?? 0;
+        const mNextBest = Math.max(mPrevBest, score);
+        const mIsNewBest = score > mPrevBest;
+        await this.sb.from('game_ratings_monthly').upsert(
+          {
+            season_key: seasonKey,
+            user_id: user.id,
+            game_id: gameId,
+            elo: DEFAULT_ELO,
+            peak_elo: DEFAULT_ELO,
+            best_score: mNextBest,
+            games_played: (mExisting?.games_played ?? 0) + 1,
+            wins: (mExisting?.wins ?? 0) + (mIsNewBest ? 1 : 0),
+            podiums: 0,
+            streak: mIsNewBest ? (mExisting?.streak ?? 0) + 1 : 0,
+            updated_at: nowIso,
+          },
+          { onConflict: 'season_key,user_id,game_id' },
+        );
+      }
+    } catch {
+      /* keep all-time submission resilient */
+    }
 
     return {
       bestScore: nextBest,
@@ -546,6 +727,142 @@ export class HallOfFameService {
       tier: soloScoreToTier(gameId, nextBest),
       isNewBest,
     };
+  }
+
+  /**
+   * Records an independent monthly seasonal ELO match into game_ratings_monthly (Option 1:
+   * each month YYYY-MM starts fresh at 1200 ELO while All-Time ELO accumulates forever).
+   */
+  async recordMonthlyMultiplayerElo(
+    gameId: EloGameId,
+    rawParticipants: Array<{
+      userId: string;
+      name: string;
+      avatarUrl?: string | null;
+      placement: number;
+    }>,
+    seasonKey: string = getCurrentSeasonKey(),
+  ): Promise<EloResultEntry[]> {
+    const seen = new Set<string>();
+    const unique = rawParticipants.filter((p) => {
+      if (!p.userId || seen.has(p.userId)) return false;
+      seen.add(p.userId);
+      return true;
+    });
+    if (unique.length < 2) return [];
+
+    if (!this.sb) {
+      const data = this.readLocal();
+      const enriched = unique.map((p) => {
+        if (!data.profiles[p.userId]) {
+          data.profiles[p.userId] = {
+            userId: p.userId,
+            displayName: p.name,
+            avatarUrl: p.avatarUrl ?? null,
+          };
+        }
+        const mKey = `${seasonKey}:${p.userId}:${gameId}`;
+        const prev = data.monthlyRatings[mKey];
+        return {
+          ...p,
+          name: data.profiles[p.userId].displayName,
+          avatarUrl: data.profiles[p.userId].avatarUrl,
+          elo: prev?.elo ?? DEFAULT_ELO,
+          gamesPlayed: prev?.gamesPlayed ?? 0,
+        };
+      });
+
+      const results = calculateMultiplayerElo(enriched).sort(
+        (a, b) => a.placement - b.placement,
+      );
+
+      for (const r of results) {
+        const mKey = `${seasonKey}:${r.userId}:${gameId}`;
+        const prev = data.monthlyRatings[mKey];
+        const won = r.placement === 1;
+        data.monthlyRatings[mKey] = {
+          userId: r.userId,
+          displayName: r.name,
+          avatarUrl: r.avatarUrl,
+          gameId,
+          elo: r.eloAfter,
+          peakElo: Math.max(prev?.peakElo ?? DEFAULT_ELO, r.eloAfter),
+          bestScore: prev?.bestScore ?? 0,
+          gamesPlayed: (prev?.gamesPlayed ?? 0) + 1,
+          wins: (prev?.wins ?? 0) + (won ? 1 : 0),
+          streak: won ? Math.max(0, prev?.streak ?? 0) + 1 : Math.min(0, prev?.streak ?? 0) - 1,
+        };
+      }
+      this.saveLocal(data);
+      return results;
+    }
+
+    try {
+      const enriched = await Promise.all(
+        unique.map(async (p) => {
+          const { data: prof } = await this.sb!
+            .from('profiles')
+            .select('display_name, avatar_url')
+            .eq('id', p.userId)
+            .maybeSingle();
+          const { data: rating, error: selErr } = await this.sb!
+            .from('game_ratings_monthly')
+            .select('elo, peak_elo, games_played, wins, podiums, streak')
+            .eq('season_key', seasonKey)
+            .eq('user_id', p.userId)
+            .eq('game_id', gameId)
+            .maybeSingle();
+          if (selErr && /game_ratings_monthly|does not exist|schema cache/i.test(selErr.message)) {
+            this.hasMonthlyTable = false;
+            throw new Error('monthly_table_missing');
+          }
+          this.hasMonthlyTable = true;
+          return {
+            ...p,
+            name: prof?.display_name ?? p.name,
+            avatarUrl: prof?.avatar_url ?? p.avatarUrl ?? null,
+            elo: rating?.elo ?? DEFAULT_ELO,
+            peakElo: rating?.peak_elo ?? DEFAULT_ELO,
+            gamesPlayed: rating?.games_played ?? 0,
+            wins: rating?.wins ?? 0,
+            podiums: rating?.podiums ?? 0,
+            streak: rating?.streak ?? 0,
+          };
+        }),
+      );
+
+      const results = calculateMultiplayerElo(enriched).sort(
+        (a, b) => a.placement - b.placement,
+      );
+      const byId = new Map(enriched.map((e) => [e.userId, e]));
+      const nowIso = new Date().toISOString();
+
+      await Promise.all(
+        results.map(async (r) => {
+          const prev = byId.get(r.userId)!;
+          const won = r.placement === 1;
+          const podium = r.placement <= Math.min(3, Math.ceil(results.length / 2));
+          await this.sb!.from('game_ratings_monthly').upsert(
+            {
+              season_key: seasonKey,
+              user_id: r.userId,
+              game_id: gameId,
+              elo: r.eloAfter,
+              peak_elo: Math.max(prev.peakElo, r.eloAfter),
+              games_played: prev.gamesPlayed + 1,
+              wins: prev.wins + (won ? 1 : 0),
+              podiums: prev.podiums + (podium ? 1 : 0),
+              streak: won ? Math.max(0, prev.streak) + 1 : Math.min(0, prev.streak) - 1,
+              updated_at: nowIso,
+            },
+            { onConflict: 'season_key,user_id,game_id' },
+          );
+        }),
+      );
+      return results;
+    } catch {
+      return [];
+    }
   }
 
   /**
@@ -561,6 +878,7 @@ export class HallOfFameService {
       avatarUrl?: string | null;
       placement: number;
     }>,
+    seasonKey: string = getCurrentSeasonKey(),
   ): Promise<EloResultEntry[]> {
     // Deduplicate by userId (prevents same Google account farming itself)
     const seen = new Set<string>();
@@ -614,6 +932,7 @@ export class HallOfFameService {
         };
       }
       this.saveLocal(data);
+      await this.recordMonthlyMultiplayerElo(gameId, unique, seasonKey);
       return results;
     }
 
@@ -682,6 +1001,7 @@ export class HallOfFameService {
       }),
     );
 
+    await this.recordMonthlyMultiplayerElo(gameId, unique, seasonKey);
     return results;
   }
 

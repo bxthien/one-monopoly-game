@@ -23,6 +23,7 @@ import {
   HallOfFameService,
   isSoloGame,
   isValidHallFilter,
+  isValidSeasonFilter,
   type GameId,
 } from './hallOfFame.js';
 import {
@@ -159,18 +160,22 @@ async function start() {
     return { matches };
   });
 
-  // Multi-game Hall of Fame & Solo High-Score submission
-  app.get<{ Querystring: { game?: string; limit?: string } }>(
+  // Multi-game Hall of Fame & Solo High-Score submission (All-Time + Monthly Seasons)
+  app.get<{ Querystring: { game?: string; season?: string; limit?: string } }>(
     '/api/hall-of-fame',
     async (req, reply) => {
       const gameParam = String(req.query?.game ?? 'all').trim();
       if (!isValidHallFilter(gameParam)) {
         return reply.code(400).send({ error: 'invalid_game' });
       }
+      const seasonParam = String(req.query?.season ?? 'all').trim();
+      if (!isValidSeasonFilter(seasonParam)) {
+        return reply.code(400).send({ error: 'invalid_season' });
+      }
       const token = extractBearerToken(req.headers.authorization);
       const verified = await authService.verifyToken(token);
       const limit = Number(req.query?.limit) || 50;
-      return hallOfFame.getHallOfFame(gameParam, limit, verified?.id ?? null);
+      return hallOfFame.getHallOfFame(gameParam, limit, verified?.id ?? null, seasonParam);
     },
   );
 
@@ -472,6 +477,7 @@ async function start() {
     registerPokerSocket(io, () => gameConfigStore.isEnabled('poker'), {
       auth: authService,
       eloStore: pokerEloStore,
+      hallOfFame,
       onManager: (m) => {
         pokerRooms = m;
       },

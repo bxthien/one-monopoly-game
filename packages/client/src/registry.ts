@@ -25,12 +25,42 @@ export interface GameRegistryEntry {
 
 export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
   {
-    id: 'manifest', path: GAME_ROUTE_PATHS.manifest, icon: 'manifest',
-    accentColor: '#f34d9c', accentGlow:'rgba(225,0,122,.34)', backgroundImage:'/images/manifest-cover.webp',
-    badge:'2–6', title:{en:'ONE Manifest',vi:'ONE Manifest',ko:'ONE 매니페스트',zh:'ONE 海运舱单'},
-    subtitle:{en:'Match a shipping lane, reverse the tide and call ONE!',vi:'Đánh lá cùng tuyến, đảo chiều hải lưu và hô ONE!',ko:'항로를 맞추고 조류를 뒤집으며 ONE을 외치세요!',zh:'匹配航线，逆转洋流，喊出 ONE！'},
-    meta:{en:'Maritime card game',vi:'Bài hàng hải',ko:'해양 카드 게임',zh:'航海卡牌'},
-    highlights:{en:['108 cards','Ranked rooms'],vi:['108 lá bài','Phòng xếp hạng'],ko:['108장','랭크 룸'],zh:['108张牌','排位房间']},
+    id: 'manifest',
+    path: GAME_ROUTE_PATHS.manifest,
+    icon: 'manifest',
+    accentColor: '#f34d9c',
+    accentGlow: 'rgba(225, 0, 122, 0.34)',
+    backgroundImage: '/images/manifest-cover.webp',
+    badge: {
+      en: '2–6 Players • UNO',
+      vi: '2–6 người chơi • UNO',
+      ko: '2–6인 • UNO',
+      zh: '2–6 人 • UNO',
+    },
+    title: {
+      en: 'ONE Manifest',
+      vi: 'ONE Manifest',
+      ko: 'ONE 매니페스트',
+      zh: 'ONE 海运舱单',
+    },
+    subtitle: {
+      en: 'Maritime UNO Card Duel — Match shipping lanes, stack +2/+4 penalties, reverse tides & call ONE!',
+      vi: 'Bài UNO Hàng Hải — Đánh lá cùng hải tuyến, cộng dồn phạt +2/+4, đảo chiều hải lưu & hô ONE!',
+      ko: '해양 UNO 카드 대전 — 항로를 맞추고 +2/+4 벌칙 누적, 조류 역전과 ONE 외치기!',
+      zh: '海运 UNO 卡牌对决 — 匹配航线、叠加 +2/+4 罚牌、逆转洋流并喊出 ONE！',
+    },
+    meta: {
+      en: 'Quick Round & Race to 200 • Ranked ELO & AI Crew',
+      vi: 'Một ván & Đua 200 điểm • PvP Xếp hạng ELO & Đấu Bot',
+      ko: '단판 & 200점 레이스 • 랭크 ELO & AI 대전',
+      zh: '单局与 200 分竞赛 • 排位 ELO 与 AI 对战',
+    },
+    highlights: {
+      en: ['108-Card Deck', 'Stack +2/+4', 'Ranked ELO'],
+      vi: ['Bộ bài 108 lá', 'Cộng dồn +2/+4', 'Xếp hạng ELO'],
+      ko: ['108장 커스텀 덱', '+2/+4 누적', 'ELO 랭크전'],
+      zh: ['108张定制牌', '+2/+4 叠加', '排位 ELO'],
+    },
     Component: lazy(() => import('./games/manifest/ManifestApp.js')),
   },
   {

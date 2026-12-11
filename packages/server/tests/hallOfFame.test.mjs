@@ -244,3 +244,72 @@ test('Battleship socket automatically settles ranked ELO when two Google-authent
     if (fs.existsSync(tmpPoker)) fs.unlinkSync(tmpPoker);
   }
 });
+
+test('Monthly seasons reset fresh to 1200 ELO / 0 score each month while All-Time keeps accumulating', async () => {
+  const tmpHall = path.join(os.tmpdir(), `hof-monthly-${Date.now()}.json`);
+  const tmpPoker = path.join(os.tmpdir(), `hof-monthly-poker-${Date.now()}.json`);
+  const service = new HallOfFameService(null, tmpHall, tmpPoker);
+
+  try {
+    const alice = { id: 'u1', google: true, email: 'a@x.com', displayName: 'Alice', avatarUrl: null };
+    const bob = { id: 'u2', google: true, email: 'b@x.com', displayName: 'Bob', avatarUrl: null };
+
+    // November 2026: Alice wins Manifest + scores 9500 in Fleet Merge
+    await service.recordMultiplayerElo(
+      'manifest',
+      [
+        { userId: 'u1', name: 'Alice', avatarUrl: null, placement: 1 },
+        { userId: 'u2', name: 'Bob', avatarUrl: null, placement: 2 },
+      ],
+      '2026-11',
+    );
+    await service.submitSoloScore(alice, 'fleet-merge', 9500, '2026-11');
+
+    // December 2026: Bob wins Manifest (starts fresh from 1200 in 2026-12!) + scores 4200 in Fleet Merge
+    await service.recordMultiplayerElo(
+      'manifest',
+      [
+        { userId: 'u2', name: 'Bob', avatarUrl: null, placement: 1 },
+        { userId: 'u1', name: 'Alice', avatarUrl: null, placement: 2 },
+      ],
+      '2026-12',
+    );
+    await service.submitSoloScore(bob, 'fleet-merge', 4200, '2026-12');
+
+    // Check November archive
+    const novManifest = await service.getHallOfFame('manifest', 10, 'u1', '2026-11');
+    assert.equal(novManifest.season, '2026-11');
+    assert.equal(novManifest.entries[0].displayName, 'Alice');
+    assert.ok(novManifest.entries[0].elo > 1200);
+    assert.equal(novManifest.entries[0].gamesPlayed, 1);
+
+    // Check December season (independent reset — Bob is #1, Alice has 0 Fleet Merge in Dec)
+    const decManifest = await service.getHallOfFame('manifest', 10, 'u2', '2026-12');
+    assert.equal(decManifest.season, '2026-12');
+    assert.equal(decManifest.entries[0].displayName, 'Bob');
+    assert.ok(decManifest.entries[0].elo > 1200);
+    assert.equal(decManifest.entries[0].gamesPlayed, 1);
+    assert.ok(decManifest.availableSeasons.includes('2026-11'));
+    assert.ok(decManifest.availableSeasons.includes('2026-12'));
+
+    const decFleet = await service.getHallOfFame('fleet-merge', 10, 'u2', '2026-12');
+    assert.equal(decFleet.entries.length, 1);
+    assert.equal(decFleet.entries[0].displayName, 'Bob');
+    assert.equal(decFleet.entries[0].bestScore, 4200);
+
+    // Check All-Time: both matches accumulated (2 gamesPlayed each) and both Solo scores kept
+    const allManifest = await service.getHallOfFame('manifest', 10, 'u1', 'all');
+    assert.equal(allManifest.season, 'all');
+    assert.equal(allManifest.entries.length, 2);
+    assert.equal(allManifest.entries[0].gamesPlayed, 2);
+    assert.equal(allManifest.entries[1].gamesPlayed, 2);
+
+    const allFleet = await service.getHallOfFame('fleet-merge', 10, 'u1', 'all');
+    assert.equal(allFleet.entries.length, 2);
+    assert.equal(allFleet.entries[0].displayName, 'Alice');
+    assert.equal(allFleet.entries[0].bestScore, 9500);
+  } finally {
+    if (fs.existsSync(tmpHall)) fs.unlinkSync(tmpHall);
+    if (fs.existsSync(tmpPoker)) fs.unlinkSync(tmpPoker);
+  }
+});
