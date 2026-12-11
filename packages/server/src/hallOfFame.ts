@@ -44,11 +44,37 @@ export interface HallEntry {
 
 export interface HallOfFameResponse {
   game: HallFilterId;
+  season: 'all' | string;
+  currentSeason: string;
+  availableSeasons: string[];
+  monthlyReady: boolean;
   metricMode: 'elo' | 'score' | 'prestige';
   storage: 'supabase' | 'local';
   entries: HallEntry[];
   me: HallEntry | null;
   totalRankedPlayers: number;
+}
+
+const SEASON_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** Returns current season key 'YYYY-MM' (defaults to UTC+7 Vietnam time so resets happen at 00:00 on the 1st). */
+export function getCurrentSeasonKey(now = new Date()): string {
+  const offsetHours = Number(process.env.SEASON_TZ_OFFSET_HOURS ?? 7);
+  const shifted = new Date(now.getTime() + (Number.isFinite(offsetHours) ? offsetHours : 7) * 3_600_000);
+  const year = shifted.getUTCFullYear();
+  const month = String(shifted.getUTCMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+export function isValidSeasonFilter(raw: string): boolean {
+  return raw === 'all' || raw === 'current' || SEASON_KEY_RE.test(raw);
+}
+
+export function resolveSeasonFilter(raw?: string | null, now = new Date()): 'all' | string {
+  const clean = (raw ?? 'all').trim();
+  if (!clean || clean === 'all') return 'all';
+  if (clean === 'current') return getCurrentSeasonKey(now);
+  return SEASON_KEY_RE.test(clean) ? clean : 'all';
 }
 
 export const ELO_GAMES: readonly EloGameId[] = [
@@ -149,16 +175,98 @@ interface RawRatingRow {
   streak: number;
 }
 
+export interface MatchHistoryEntry {
+  id: string;
+  userId: string;
+  gameId: GameId;
+  metricMode: 'elo' | 'score';
+  placement: number | null;
+  playersCount: number;
+  eloBefore: number | null;
+  eloAfter: number | null;
+  delta: number | null;
+  score: number | null;
+  createdAt: string;
+}
+
+export interface PlayerBadgeProgress {
+  id: AchievementBadgeId;
+  earned: boolean;
+  current: number;
+  target: number;
+  unit: 'rank' | 'streak' | 'games' | 'winrate' | 'elo' | 'games_active';
+}
+
+export interface PlayerGameStat {
+  gameId: GameId;
+  metricMode: 'elo' | 'score';
+  rank: number | null;
+  elo: number;
+  peakElo: number;
+  bestScore: number;
+  gamesPlayed: number;
+  wins: number;
+  streak: number;
+  tier: RankTierId;
+  monthlyRank: number | null;
+  monthlyElo: number | null;
+  monthlyBestScore: number | null;
+  monthlyGames: number;
+  monthlyWins: number;
+}
+
+export interface PlayerProfilePayload {
+  profile: {
+    userId: string;
+    displayName: string;
+    avatarUrl: string | null;
+    joinedAt: string | null;
+  };
+  isSelf: boolean;
+  currentSeason: string;
+  historyReady: boolean;
+  overall: {
+    rank: number | null;
+    prestige: number;
+    tier: RankTierId;
+    totalGames: number;
+    totalWins: number;
+    winRate: number;
+    bestStreak: number;
+    gamesActive: number;
+    badges: AchievementBadgeId[];
+  };
+  badgeProgress: PlayerBadgeProgress[];
+  games: PlayerGameStat[];
+  recentMatches: MatchHistoryEntry[];
+}
+
+export interface PlayerSearchSummary {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+  rank: number | null;
+  prestige: number;
+  tier: RankTierId;
+  gamesPlayed: number;
+  wins: number;
+  gamesActive: number;
+}
+
 interface LocalHallFile {
   profiles: Record<
     string,
     { userId: string; displayName: string; avatarUrl: string | null }
   >;
   ratings: Record<string, RawRatingRow>; // key = `${userId}:${gameId}`
+  monthlyRatings: Record<string, RawRatingRow>; // key = `${seasonKey}:${userId}:${gameId}`
+  history: MatchHistoryEntry[];
 }
 
 export class HallOfFameService {
   private hasBestScoreColumn = true;
+  private hasMonthlyTable = true;
+  private hasHistoryTable = true;
 
   constructor(
     private sb: SupabaseClient | null,
@@ -167,12 +275,14 @@ export class HallOfFameService {
   ) {}
 
   private readLocal(): LocalHallFile {
-    const out: LocalHallFile = { profiles: {}, ratings: {} };
+    const out: LocalHallFile = { profiles: {}, ratings: {}, monthlyRatings: {}, history: [] };
     try {
       if (fs.existsSync(this.localFilePath)) {
-        const parsed = JSON.parse(fs.readFileSync(this.localFilePath, 'utf-8')) as LocalHallFile;
+        const parsed = JSON.parse(fs.readFileSync(this.localFilePath, 'utf-8')) as Partial<LocalHallFile>;
         if (parsed?.profiles) out.profiles = parsed.profiles;
         if (parsed?.ratings) out.ratings = parsed.ratings;
+        if (parsed?.monthlyRatings) out.monthlyRatings = parsed.monthlyRatings;
+        if (Array.isArray(parsed?.history)) out.history = parsed.history;
       }
     } catch {
       /* ignore */
@@ -279,13 +389,97 @@ export class HallOfFameService {
       });
   }
 
+  private async fetchMonthlyRatings(seasonKey: string): Promise<RawRatingRow[]> {
+    if (!this.sb) {
+      const local = this.readLocal();
+      const prefix = `${seasonKey}:`;
+      return Object.entries(local.monthlyRatings)
+        .filter(([k, r]) => k.startsWith(prefix) && (r.gamesPlayed > 0 || r.bestScore > 0))
+        .map(([, r]) => r);
+    }
+
+    const res = await this.sb
+      .from('game_ratings_monthly')
+      .select(
+        'user_id, game_id, elo, peak_elo, best_score, games_played, wins, streak, profiles!inner(display_name, avatar_url)',
+      )
+      .eq('season_key', seasonKey)
+      .gt('games_played', 0)
+      .limit(500);
+
+    if (res.error) {
+      if (/game_ratings_monthly|does not exist|schema cache/i.test(res.error.message)) {
+        this.hasMonthlyTable = false;
+      }
+      return [];
+    }
+    this.hasMonthlyTable = true;
+    if (!res.data) return [];
+
+    return res.data
+      .filter((row: any) => (ALL_GAMES as readonly string[]).includes(row.game_id))
+      .map((row: any) => {
+        const prof = Array.isArray(row.profiles) ? row.profiles[0] : row.profiles;
+        return {
+          userId: row.user_id,
+          displayName: prof?.display_name ?? 'Player',
+          avatarUrl: prof?.avatar_url ?? null,
+          gameId: row.game_id as GameId,
+          elo: row.elo ?? DEFAULT_ELO,
+          peakElo: row.peak_elo ?? DEFAULT_ELO,
+          bestScore: row.best_score ?? 0,
+          gamesPlayed: row.games_played ?? 0,
+          wins: row.wins ?? 0,
+          streak: row.streak ?? 0,
+        };
+      });
+  }
+
+  private async listAvailableSeasons(currentSeason: string): Promise<string[]> {
+    const set = new Set<string>([currentSeason]);
+    if (!this.sb) {
+      const local = this.readLocal();
+      for (const k of Object.keys(local.monthlyRatings)) {
+        const season = k.split(':')[0];
+        if (SEASON_KEY_RE.test(season)) set.add(season);
+      }
+      return Array.from(set).sort().reverse();
+    }
+
+    const res = await this.sb
+      .from('game_ratings_monthly')
+      .select('season_key')
+      .gt('games_played', 0)
+      .limit(500);
+    if (res.error) {
+      if (/game_ratings_monthly|does not exist|schema cache/i.test(res.error.message)) {
+        this.hasMonthlyTable = false;
+      }
+      return Array.from(set).sort().reverse();
+    }
+    this.hasMonthlyTable = true;
+    for (const row of res.data ?? []) {
+      if (typeof row?.season_key === 'string' && SEASON_KEY_RE.test(row.season_key)) {
+        set.add(row.season_key);
+      }
+    }
+    return Array.from(set).sort().reverse();
+  }
+
   async getHallOfFame(
     filter: HallFilterId,
     limit = 50,
     viewerUserId?: string | null,
+    rawSeason: string = 'all',
   ): Promise<HallOfFameResponse> {
     const safeLimit = Math.max(1, Math.min(100, limit));
-    const rows = await this.fetchAllRatings();
+    const currentSeason = getCurrentSeasonKey();
+    const season = resolveSeasonFilter(rawSeason);
+    const [rows, availableSeasons] = await Promise.all([
+      season === 'all' ? this.fetchAllRatings() : this.fetchMonthlyRatings(season),
+      this.listAvailableSeasons(currentSeason),
+    ]);
+    const monthlyReady = !this.sb || this.hasMonthlyTable;
 
     // Count how many distinct games each user has active records in (for Grand Admiral badge)
     const activeGamesByUser = new Map<string, Set<GameId>>();
@@ -386,6 +580,10 @@ export class HallOfFameService {
 
       return {
         game: 'all',
+        season,
+        currentSeason,
+        availableSeasons,
+        monthlyReady,
         metricMode: 'prestige',
         storage: this.sb ? 'supabase' : 'local',
         entries: sorted.slice(0, safeLimit),
@@ -443,6 +641,10 @@ export class HallOfFameService {
 
     return {
       game: filter,
+      season,
+      currentSeason,
+      availableSeasons,
+      monthlyReady,
       metricMode,
       storage: this.sb ? 'supabase' : 'local',
       entries: filtered.slice(0, safeLimit),
@@ -455,6 +657,7 @@ export class HallOfFameService {
     user: VerifiedUser,
     gameId: SoloGameId,
     rawScore: number,
+    seasonKey: string = getCurrentSeasonKey(),
   ): Promise<{ bestScore: number; gamesPlayed: number; tier: RankTierId; isNewBest: boolean }> {
     const score = Math.max(0, Math.min(SOLO_MAX_SANE_SCORE[gameId], Math.round(rawScore)));
     if (!Number.isFinite(score) || score <= 0) {
@@ -487,7 +690,39 @@ export class HallOfFameService {
         wins: isNewBest ? (prev?.wins ?? 0) + 1 : (prev?.wins ?? 0),
         streak: isNewBest ? (prev?.streak ?? 0) + 1 : 0,
       };
+
+      // Dual-write independent monthly season high score
+      const mKey = `${seasonKey}:${user.id}:${gameId}`;
+      const mPrev = data.monthlyRatings[mKey];
+      const mNextBest = Math.max(mPrev?.bestScore ?? 0, score);
+      const mIsNewBest = score > (mPrev?.bestScore ?? 0);
+      data.monthlyRatings[mKey] = {
+        userId: user.id,
+        displayName: data.profiles[user.id].displayName,
+        avatarUrl: data.profiles[user.id].avatarUrl,
+        gameId,
+        elo: DEFAULT_ELO,
+        peakElo: DEFAULT_ELO,
+        bestScore: mNextBest,
+        gamesPlayed: (mPrev?.gamesPlayed ?? 0) + 1,
+        wins: mIsNewBest ? (mPrev?.wins ?? 0) + 1 : (mPrev?.wins ?? 0),
+        streak: mIsNewBest ? (mPrev?.streak ?? 0) + 1 : 0,
+      };
+
       this.saveLocal(data);
+      await this.appendMatchHistory([
+        {
+          userId: user.id,
+          gameId,
+          metricMode: 'score',
+          placement: null,
+          playersCount: 1,
+          eloBefore: null,
+          eloAfter: null,
+          delta: null,
+          score,
+        },
+      ]);
       return {
         bestScore: nextBest,
         gamesPlayed,
@@ -523,6 +758,7 @@ export class HallOfFameService {
     const nextBest = Math.max(prevBest, score);
     const isNewBest = score > prevBest;
     const gamesPlayed = (existing?.games_played ?? 0) + 1;
+    const nowIso = new Date().toISOString();
 
     await this.sb.from('game_ratings').upsert(
       {
@@ -535,10 +771,63 @@ export class HallOfFameService {
         wins: (existing?.wins ?? 0) + (isNewBest ? 1 : 0),
         podiums: 0,
         streak: isNewBest ? (existing?.streak ?? 0) + 1 : 0,
-        updated_at: new Date().toISOString(),
+        updated_at: nowIso,
       },
       { onConflict: 'user_id,game_id' },
     );
+
+    // Dual-write independent monthly season high score (resilient if migration 003 not yet applied)
+    try {
+      const { data: mExisting, error: mErr } = await this.sb
+        .from('game_ratings_monthly')
+        .select('best_score, games_played, wins, streak')
+        .eq('season_key', seasonKey)
+        .eq('user_id', user.id)
+        .eq('game_id', gameId)
+        .maybeSingle();
+      if (mErr) {
+        if (/game_ratings_monthly|does not exist|schema cache/i.test(mErr.message)) {
+          this.hasMonthlyTable = false;
+        }
+      } else {
+        this.hasMonthlyTable = true;
+        const mPrevBest = mExisting?.best_score ?? 0;
+        const mNextBest = Math.max(mPrevBest, score);
+        const mIsNewBest = score > mPrevBest;
+        await this.sb.from('game_ratings_monthly').upsert(
+          {
+            season_key: seasonKey,
+            user_id: user.id,
+            game_id: gameId,
+            elo: DEFAULT_ELO,
+            peak_elo: DEFAULT_ELO,
+            best_score: mNextBest,
+            games_played: (mExisting?.games_played ?? 0) + 1,
+            wins: (mExisting?.wins ?? 0) + (mIsNewBest ? 1 : 0),
+            podiums: 0,
+            streak: mIsNewBest ? (mExisting?.streak ?? 0) + 1 : 0,
+            updated_at: nowIso,
+          },
+          { onConflict: 'season_key,user_id,game_id' },
+        );
+      }
+    } catch {
+      /* keep all-time submission resilient */
+    }
+
+    await this.appendMatchHistory([
+      {
+        userId: user.id,
+        gameId,
+        metricMode: 'score',
+        placement: null,
+        playersCount: 1,
+        eloBefore: null,
+        eloAfter: null,
+        delta: null,
+        score,
+      },
+    ]);
 
     return {
       bestScore: nextBest,
@@ -546,6 +835,190 @@ export class HallOfFameService {
       tier: soloScoreToTier(gameId, nextBest),
       isNewBest,
     };
+  }
+
+  /** Appends compact match history records for Profile timeline (resilient if migration 004 not yet run). */
+  async appendMatchHistory(
+    entries: Array<Omit<MatchHistoryEntry, 'id' | 'createdAt'>>,
+  ): Promise<void> {
+    if (!entries.length) return;
+    const nowIso = new Date().toISOString();
+
+    if (!this.sb) {
+      const data = this.readLocal();
+      for (const e of entries) {
+        data.history.unshift({
+          ...e,
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          createdAt: nowIso,
+        });
+      }
+      data.history = data.history.slice(0, 500);
+      this.saveLocal(data);
+      return;
+    }
+
+    try {
+      const { error } = await this.sb.from('match_history').insert(
+        entries.map((e) => ({
+          user_id: e.userId,
+          game_id: e.gameId,
+          metric_mode: e.metricMode,
+          placement: e.placement,
+          players_count: e.playersCount,
+          elo_before: e.eloBefore,
+          elo_after: e.eloAfter,
+          delta: e.delta,
+          score: e.score,
+          created_at: nowIso,
+        })),
+      );
+      if (error) {
+        if (/match_history|does not exist|schema cache/i.test(error.message)) {
+          this.hasHistoryTable = false;
+        }
+      } else {
+        this.hasHistoryTable = true;
+      }
+    } catch {
+      /* never fail gameplay on history write */
+    }
+  }
+
+  /**
+   * Records an independent monthly seasonal ELO match into game_ratings_monthly (Option 1:
+   * each month YYYY-MM starts fresh at 1200 ELO while All-Time ELO accumulates forever).
+   */
+  async recordMonthlyMultiplayerElo(
+    gameId: EloGameId,
+    rawParticipants: Array<{
+      userId: string;
+      name: string;
+      avatarUrl?: string | null;
+      placement: number;
+    }>,
+    seasonKey: string = getCurrentSeasonKey(),
+  ): Promise<EloResultEntry[]> {
+    const seen = new Set<string>();
+    const unique = rawParticipants.filter((p) => {
+      if (!p.userId || seen.has(p.userId)) return false;
+      seen.add(p.userId);
+      return true;
+    });
+    if (unique.length < 2) return [];
+
+    if (!this.sb) {
+      const data = this.readLocal();
+      const enriched = unique.map((p) => {
+        if (!data.profiles[p.userId]) {
+          data.profiles[p.userId] = {
+            userId: p.userId,
+            displayName: p.name,
+            avatarUrl: p.avatarUrl ?? null,
+          };
+        }
+        const mKey = `${seasonKey}:${p.userId}:${gameId}`;
+        const prev = data.monthlyRatings[mKey];
+        return {
+          ...p,
+          name: data.profiles[p.userId].displayName,
+          avatarUrl: data.profiles[p.userId].avatarUrl,
+          elo: prev?.elo ?? DEFAULT_ELO,
+          gamesPlayed: prev?.gamesPlayed ?? 0,
+        };
+      });
+
+      const results = calculateMultiplayerElo(enriched).sort(
+        (a, b) => a.placement - b.placement,
+      );
+
+      for (const r of results) {
+        const mKey = `${seasonKey}:${r.userId}:${gameId}`;
+        const prev = data.monthlyRatings[mKey];
+        const won = r.placement === 1;
+        data.monthlyRatings[mKey] = {
+          userId: r.userId,
+          displayName: r.name,
+          avatarUrl: r.avatarUrl,
+          gameId,
+          elo: r.eloAfter,
+          peakElo: Math.max(prev?.peakElo ?? DEFAULT_ELO, r.eloAfter),
+          bestScore: prev?.bestScore ?? 0,
+          gamesPlayed: (prev?.gamesPlayed ?? 0) + 1,
+          wins: (prev?.wins ?? 0) + (won ? 1 : 0),
+          streak: won ? Math.max(0, prev?.streak ?? 0) + 1 : Math.min(0, prev?.streak ?? 0) - 1,
+        };
+      }
+      this.saveLocal(data);
+      return results;
+    }
+
+    try {
+      const enriched = await Promise.all(
+        unique.map(async (p) => {
+          const { data: prof } = await this.sb!
+            .from('profiles')
+            .select('display_name, avatar_url')
+            .eq('id', p.userId)
+            .maybeSingle();
+          const { data: rating, error: selErr } = await this.sb!
+            .from('game_ratings_monthly')
+            .select('elo, peak_elo, games_played, wins, podiums, streak')
+            .eq('season_key', seasonKey)
+            .eq('user_id', p.userId)
+            .eq('game_id', gameId)
+            .maybeSingle();
+          if (selErr && /game_ratings_monthly|does not exist|schema cache/i.test(selErr.message)) {
+            this.hasMonthlyTable = false;
+            throw new Error('monthly_table_missing');
+          }
+          this.hasMonthlyTable = true;
+          return {
+            ...p,
+            name: prof?.display_name ?? p.name,
+            avatarUrl: prof?.avatar_url ?? p.avatarUrl ?? null,
+            elo: rating?.elo ?? DEFAULT_ELO,
+            peakElo: rating?.peak_elo ?? DEFAULT_ELO,
+            gamesPlayed: rating?.games_played ?? 0,
+            wins: rating?.wins ?? 0,
+            podiums: rating?.podiums ?? 0,
+            streak: rating?.streak ?? 0,
+          };
+        }),
+      );
+
+      const results = calculateMultiplayerElo(enriched).sort(
+        (a, b) => a.placement - b.placement,
+      );
+      const byId = new Map(enriched.map((e) => [e.userId, e]));
+      const nowIso = new Date().toISOString();
+
+      await Promise.all(
+        results.map(async (r) => {
+          const prev = byId.get(r.userId)!;
+          const won = r.placement === 1;
+          const podium = r.placement <= Math.min(3, Math.ceil(results.length / 2));
+          await this.sb!.from('game_ratings_monthly').upsert(
+            {
+              season_key: seasonKey,
+              user_id: r.userId,
+              game_id: gameId,
+              elo: r.eloAfter,
+              peak_elo: Math.max(prev.peakElo, r.eloAfter),
+              games_played: prev.gamesPlayed + 1,
+              wins: prev.wins + (won ? 1 : 0),
+              podiums: prev.podiums + (podium ? 1 : 0),
+              streak: won ? Math.max(0, prev.streak) + 1 : Math.min(0, prev.streak) - 1,
+              updated_at: nowIso,
+            },
+            { onConflict: 'season_key,user_id,game_id' },
+          );
+        }),
+      );
+      return results;
+    } catch {
+      return [];
+    }
   }
 
   /**
@@ -561,6 +1034,7 @@ export class HallOfFameService {
       avatarUrl?: string | null;
       placement: number;
     }>,
+    seasonKey: string = getCurrentSeasonKey(),
   ): Promise<EloResultEntry[]> {
     // Deduplicate by userId (prevents same Google account farming itself)
     const seen = new Set<string>();
@@ -614,6 +1088,20 @@ export class HallOfFameService {
         };
       }
       this.saveLocal(data);
+      await this.recordMonthlyMultiplayerElo(gameId, unique, seasonKey);
+      await this.appendMatchHistory(
+        results.map((r) => ({
+          userId: r.userId,
+          gameId,
+          metricMode: 'elo' as const,
+          placement: r.placement,
+          playersCount: results.length,
+          eloBefore: r.eloBefore,
+          eloAfter: r.eloAfter,
+          delta: r.delta,
+          score: null,
+        })),
+      );
       return results;
     }
 
@@ -682,7 +1170,337 @@ export class HallOfFameService {
       }),
     );
 
+    await this.recordMonthlyMultiplayerElo(gameId, unique, seasonKey);
+    await this.appendMatchHistory(
+      results.map((r) => ({
+        userId: r.userId,
+        gameId,
+        metricMode: 'elo' as const,
+        placement: r.placement,
+        playersCount: results.length,
+        eloBefore: r.eloBefore,
+        eloAfter: r.eloAfter,
+        delta: r.delta,
+        score: null,
+      })),
+    );
     return results;
+  }
+
+  /** Search registered players (for viewing other people's profiles). Empty query returns Top active players. */
+  async searchPlayers(query = '', limit = 16): Promise<PlayerSearchSummary[]> {
+    const safeLimit = Math.max(1, Math.min(50, limit));
+    const q = query.trim().toLowerCase();
+    const overall = await this.getHallOfFame('all', 200, null, 'all');
+    const byId = new Map(overall.entries.map((e) => [e.userId, e]));
+
+    const allProfiles: Array<{ userId: string; displayName: string; avatarUrl: string | null }> = [];
+
+    if (!this.sb) {
+      const local = this.readLocal();
+      for (const p of Object.values(local.profiles)) {
+        allProfiles.push(p);
+      }
+    } else {
+      let req = this.sb.from('profiles').select('id, display_name, avatar_url').limit(200);
+      if (q) {
+        req = req.ilike('display_name', `%${q}%`);
+      }
+      const { data } = await req;
+      for (const row of data ?? []) {
+        allProfiles.push({
+          userId: row.id,
+          displayName: row.display_name ?? 'Player',
+          avatarUrl: row.avatar_url ?? null,
+        });
+      }
+    }
+
+    const seen = new Set<string>();
+    const merged: PlayerSearchSummary[] = [];
+    for (const p of allProfiles) {
+      if (seen.has(p.userId)) continue;
+      seen.add(p.userId);
+      if (q && !p.displayName.toLowerCase().includes(q) && !p.userId.toLowerCase().includes(q)) {
+        continue;
+      }
+      const entry = byId.get(p.userId);
+      merged.push({
+        userId: p.userId,
+        displayName: entry?.displayName ?? p.displayName,
+        avatarUrl: entry?.avatarUrl ?? p.avatarUrl,
+        rank: entry?.rank ?? null,
+        prestige: entry?.scoreValue ?? 0,
+        tier: entry?.tier ?? getRankTier(DEFAULT_ELO).id,
+        gamesPlayed: entry?.gamesPlayed ?? 0,
+        wins: entry?.wins ?? 0,
+        gamesActive: entry?.gamesActive ?? 0,
+      });
+    }
+
+    return merged
+      .sort((a, b) => b.prestige - a.prestige || b.gamesPlayed - a.gamesPlayed || a.displayName.localeCompare(b.displayName))
+      .slice(0, safeLimit);
+  }
+
+  /** Fetch complete public profile for any player (self or another user) across all 8 games + recent match history. */
+  async getPlayerProfile(
+    targetUserId: string,
+    viewerUserId?: string | null,
+  ): Promise<PlayerProfilePayload | null> {
+    const cleanId = targetUserId.trim();
+    if (!cleanId) return null;
+
+    let profile: { userId: string; displayName: string; avatarUrl: string | null; joinedAt: string | null } | null = null;
+    if (!this.sb) {
+      const local = this.readLocal();
+      const p = local.profiles[cleanId];
+      if (p) {
+        profile = { ...p, joinedAt: null };
+      }
+    } else {
+      const { data } = await this.sb
+        .from('profiles')
+        .select('id, display_name, avatar_url, created_at')
+        .eq('id', cleanId)
+        .maybeSingle();
+      if (data) {
+        profile = {
+          userId: data.id,
+          displayName: data.display_name ?? 'Player',
+          avatarUrl: data.avatar_url ?? null,
+          joinedAt: data.created_at ?? null,
+        };
+      }
+    }
+
+    if (!profile) return null;
+
+    const currentSeason = getCurrentSeasonKey();
+    const [allRows, monthlyRows, overallAll] = await Promise.all([
+      this.fetchAllRatings(),
+      this.fetchMonthlyRatings(currentSeason),
+      this.getHallOfFame('all', 500, cleanId, 'all'),
+    ]);
+
+    const myAllRows = allRows.filter((r) => r.userId === cleanId);
+    const myMonthRows = monthlyRows.filter((r) => r.userId === cleanId);
+    const myAllByGame = new Map(myAllRows.map((r) => [r.gameId, r]));
+    const myMonthByGame = new Map(myMonthRows.map((r) => [r.gameId, r]));
+
+    // Compute per-game ranks
+    const games: PlayerGameStat[] = ALL_GAMES.map((gameId) => {
+      const solo = isSoloGame(gameId);
+      const r = myAllByGame.get(gameId);
+      const m = myMonthByGame.get(gameId);
+
+      let rank: number | null = null;
+      if (r && (r.gamesPlayed > 0 || r.bestScore > 0)) {
+        const sortedAll = allRows
+          .filter((x) => x.gameId === gameId)
+          .sort((a, b) =>
+            solo
+              ? b.bestScore - a.bestScore || b.gamesPlayed - a.gamesPlayed
+              : b.elo - a.elo || b.wins - a.wins,
+          );
+        const idx = sortedAll.findIndex((x) => x.userId === cleanId);
+        if (idx >= 0) rank = idx + 1;
+      }
+
+      let monthlyRank: number | null = null;
+      if (m && (m.gamesPlayed > 0 || m.bestScore > 0)) {
+        const sortedM = monthlyRows
+          .filter((x) => x.gameId === gameId)
+          .sort((a, b) =>
+            solo
+              ? b.bestScore - a.bestScore || b.gamesPlayed - a.gamesPlayed
+              : b.elo - a.elo || b.wins - a.wins,
+          );
+        const idx = sortedM.findIndex((x) => x.userId === cleanId);
+        if (idx >= 0) monthlyRank = idx + 1;
+      }
+
+      const elo = r?.elo ?? DEFAULT_ELO;
+      const bestScore = r?.bestScore ?? 0;
+      const tier = solo ? soloScoreToTier(gameId, bestScore) : getRankTier(elo).id;
+
+      return {
+        gameId,
+        metricMode: solo ? 'score' : 'elo',
+        rank,
+        elo,
+        peakElo: r?.peakElo ?? DEFAULT_ELO,
+        bestScore,
+        gamesPlayed: r?.gamesPlayed ?? 0,
+        wins: r?.wins ?? 0,
+        streak: r?.streak ?? 0,
+        tier,
+        monthlyRank,
+        monthlyElo: m ? m.elo : null,
+        monthlyBestScore: m ? m.bestScore : null,
+        monthlyGames: m?.gamesPlayed ?? 0,
+        monthlyWins: m?.wins ?? 0,
+      };
+    });
+
+    const overallMe = overallAll.me;
+    const totalGames = myAllRows.reduce((s, r) => s + r.gamesPlayed, 0);
+    const totalWins = myAllRows.reduce((s, r) => s + r.wins, 0);
+    const winRate = totalGames > 0 ? Math.round((totalWins / totalGames) * 100) : 0;
+    const bestStreak = myAllRows.reduce((m, r) => Math.max(m, r.streak), 0);
+    const maxPeakElo = myAllRows.reduce((m, r) => Math.max(m, r.peakElo), DEFAULT_ELO);
+    const maxSoloRatio = myAllRows
+      .filter((r) => isSoloGame(r.gameId))
+      .reduce((m, r) => Math.max(m, r.bestScore / SOLO_HIGH_ROLLER_THRESHOLD[r.gameId as SoloGameId]), 0);
+    const gamesActive = myAllRows.filter((r) => r.gamesPlayed > 0 || r.bestScore > 0).length;
+    const hasAnyRank1 = overallMe?.rank === 1 || games.some((g) => g.rank === 1);
+
+    const badges = overallMe?.badges ?? [];
+    const earnedSet = new Set(badges);
+    if (hasAnyRank1) earnedSet.add('champion');
+
+    const badgeProgress: PlayerBadgeProgress[] = [
+      {
+        id: 'champion',
+        earned: earnedSet.has('champion'),
+        current: hasAnyRank1 ? 1 : 0,
+        target: 1,
+        unit: 'rank',
+      },
+      {
+        id: 'hot_streak',
+        earned: earnedSet.has('hot_streak') || bestStreak >= 3,
+        current: Math.min(3, Math.max(0, bestStreak)),
+        target: 3,
+        unit: 'streak',
+      },
+      {
+        id: 'veteran',
+        earned: earnedSet.has('veteran') || totalGames >= 10,
+        current: Math.min(10, totalGames),
+        target: 10,
+        unit: 'games',
+      },
+      {
+        id: 'sharpshooter',
+        earned: earnedSet.has('sharpshooter') || (totalGames >= 5 && winRate >= 60),
+        current: totalGames >= 5 ? Math.min(60, winRate) : Math.round((totalGames / 5) * 30),
+        target: 60,
+        unit: 'winrate',
+      },
+      {
+        id: 'high_roller',
+        earned: earnedSet.has('high_roller') || maxPeakElo >= 1500 || maxSoloRatio >= 1,
+        current:
+          maxSoloRatio >= 1
+            ? 1500
+            : Math.min(1500, Math.max(maxPeakElo, Math.round(maxSoloRatio * 1500))),
+        target: 1500,
+        unit: 'elo',
+      },
+      {
+        id: 'grand_admiral',
+        earned: earnedSet.has('grand_admiral') || gamesActive >= 2,
+        current: Math.min(2, gamesActive),
+        target: 2,
+        unit: 'games_active',
+      },
+    ];
+
+    // Fetch recent match history (last 20 matches across all games)
+    let recentMatches: MatchHistoryEntry[] = [];
+    if (!this.sb) {
+      const local = this.readLocal();
+      recentMatches = local.history.filter((h) => h.userId === cleanId).slice(0, 20);
+    } else {
+      const { data: histRows, error: histErr } = await this.sb
+        .from('match_history')
+        .select('id, user_id, game_id, metric_mode, placement, players_count, elo_before, elo_after, delta, score, created_at')
+        .eq('user_id', cleanId)
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      if (histErr) {
+        if (/match_history|does not exist|schema cache/i.test(histErr.message)) {
+          this.hasHistoryTable = false;
+        }
+      } else {
+        this.hasHistoryTable = true;
+        recentMatches = (histRows ?? []).map((row: any) => ({
+          id: row.id,
+          userId: row.user_id,
+          gameId: row.game_id as GameId,
+          metricMode: row.metric_mode as 'elo' | 'score',
+          placement: row.placement ?? null,
+          playersCount: row.players_count ?? 1,
+          eloBefore: row.elo_before ?? null,
+          eloAfter: row.elo_after ?? null,
+          delta: row.delta ?? null,
+          score: row.score ?? null,
+          createdAt: row.created_at,
+        }));
+      }
+
+      // Also merge recent Poker matches from poker_matches if not already duplicated
+      if (recentMatches.length < 20) {
+        const { data: pokerRows } = await this.sb
+          .from('poker_matches')
+          .select('id, players, created_at')
+          .contains('participant_ids', [cleanId])
+          .order('created_at', { ascending: false })
+          .limit(10);
+        for (const pm of pokerRows ?? []) {
+          const players = Array.isArray(pm.players) ? pm.players : [];
+          const mine = players.find((p: any) => p?.userId === cleanId);
+          if (!mine) continue;
+          const dup = recentMatches.some(
+            (m) =>
+              m.gameId === 'poker' &&
+              Math.abs(new Date(m.createdAt).getTime() - new Date(pm.created_at).getTime()) < 5000,
+          );
+          if (!dup) {
+            recentMatches.push({
+              id: `poker-${pm.id}`,
+              userId: cleanId,
+              gameId: 'poker',
+              metricMode: 'elo',
+              placement: mine.placement ?? null,
+              playersCount: players.length || 2,
+              eloBefore: mine.eloBefore ?? null,
+              eloAfter: mine.eloAfter ?? null,
+              delta: mine.delta ?? null,
+              score: null,
+              createdAt: pm.created_at,
+            });
+          }
+        }
+        recentMatches.sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        );
+        recentMatches = recentMatches.slice(0, 20);
+      }
+    }
+
+    return {
+      profile,
+      isSelf: Boolean(viewerUserId && viewerUserId === cleanId),
+      currentSeason,
+      historyReady: !this.sb || this.hasHistoryTable,
+      overall: {
+        rank: overallMe?.rank ?? null,
+        prestige: overallMe?.scoreValue ?? 0,
+        tier: overallMe?.tier ?? getRankTier(DEFAULT_ELO).id,
+        totalGames,
+        totalWins,
+        winRate,
+        bestStreak,
+        gamesActive,
+        badges: Array.from(earnedSet),
+      },
+      badgeProgress,
+      games,
+      recentMatches,
+    };
   }
 
   /** Admin: list raw per-game ratings across all users (supports game filter & search). */

@@ -1,5 +1,15 @@
-import React, { useRef, useState } from 'react';
-import { ArrowRight, Compass, Lock, Radio, ShieldCheck, Trophy, Users } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  Compass,
+  Lock,
+  Radio,
+  RefreshCw,
+  ShieldCheck,
+  Trophy,
+  UserRound,
+  Users,
+} from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext.js';
 import { LanguageToggle } from './LanguageToggle.js';
 import { AccountMenu } from '../auth/AccountMenu.js';
@@ -7,11 +17,28 @@ import { GAME_REGISTRY, getGameIcon } from '../registry.js';
 import type { GameConfigEntry } from './AdminPage.js';
 import './game-hub.css';
 
+interface PublicWaitingRoom {
+  gameId: string;
+  roomId: string;
+  hostName: string;
+  playerCount: number;
+  maxPlayers: number;
+  humanCount: number;
+  botCount: number;
+  joinPath: string;
+}
+
 interface GameHubProps {
   gamesConfig: Record<string, GameConfigEntry>;
   onSelectGame: (path: string) => void;
   onOpenAdmin: () => void;
   onOpenHallOfFame: () => void;
+  onOpenProfile: (userId?: string) => void;
+}
+
+function apiBase(): string {
+  const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env ?? {};
+  return env.VITE_SERVER_URL?.replace(/\/$/, '') ?? '';
 }
 
 export const GameHub: React.FC<GameHubProps> = ({
@@ -19,10 +46,40 @@ export const GameHub: React.FC<GameHubProps> = ({
   onSelectGame,
   onOpenAdmin,
   onOpenHallOfFame,
+  onOpenProfile,
 }) => {
   const knocks = useRef<number[]>([]);
   const { pick } = useI18n();
   const [hoveredGlow, setHoveredGlow] = useState<string | null>(null);
+  const [liveRooms, setLiveRooms] = useState<PublicWaitingRoom[]>([]);
+  const [onlineSockets, setOnlineSockets] = useState<number>(0);
+  const [roomsLoading, setRoomsLoading] = useState<boolean>(false);
+
+  const loadLiveRooms = useCallback(async (silent = false) => {
+    if (!silent) setRoomsLoading(true);
+    try {
+      const res = await fetch(`${apiBase()}/api/rooms/public`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        onlineSockets?: number;
+        rooms?: PublicWaitingRoom[];
+      };
+      setOnlineSockets(data.onlineSockets ?? 0);
+      setLiveRooms(Array.isArray(data.rooms) ? data.rooms : []);
+    } catch {
+      /* ignore transient offline blip */
+    } finally {
+      if (!silent) setRoomsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLiveRooms(true);
+    const id = window.setInterval(() => {
+      if (!document.hidden) void loadLiveRooms(true);
+    }, 8_000);
+    return () => window.clearInterval(id);
+  }, [loadLiveRooms]);
 
   return (
     <div
@@ -80,6 +137,23 @@ export const GameHub: React.FC<GameHubProps> = ({
                 })}
               </span>
             </button>
+            <button
+              type="button"
+              onClick={() => onOpenProfile()}
+              data-testid="hub-profile-btn"
+              className="hub-profile-btn"
+              title={pick({ en: 'Captain Profiles', vi: 'Hồ Sơ Thuyền Trưởng', ko: '선장 프로필', zh: '船长档案' })}
+            >
+              <UserRound size={14} />
+              <span className="hidden md:inline">
+                {pick({
+                  en: 'Profiles',
+                  vi: 'Hồ sơ',
+                  ko: '프로필',
+                  zh: '档案',
+                })}
+              </span>
+            </button>
             <AccountMenu variant="hub" />
             <button
               type="button"
@@ -125,6 +199,93 @@ export const GameHub: React.FC<GameHubProps> = ({
             })}
           </p>
         </div>
+
+        {/* Live Waiting Rooms Bar */}
+        <section
+          className={`hub-live-strip ${liveRooms.length === 0 ? 'is-empty' : ''}`}
+          aria-label="Live Waiting Rooms"
+          data-testid="hub-live-rooms"
+        >
+          <div className="hub-live-head">
+            <div className="hub-live-title">
+              <span className="hub-live-dot" aria-hidden="true" />
+              <strong>
+                {pick({
+                  en: 'Live Waiting Rooms',
+                  vi: 'Phòng Đang Chờ',
+                  ko: '실시간 대기 방',
+                  zh: '实时等待房间',
+                })}
+              </strong>
+              <span className="hub-live-count">{liveRooms.length}</span>
+              {onlineSockets > 0 && (
+                <span className="hub-live-online">
+                  <Users size={12} />
+                  {onlineSockets}{' '}
+                  {pick({ en: 'online', vi: 'đang online', ko: '접속 중', zh: '在线' })}
+                </span>
+              )}
+            </div>
+            <div className="hub-live-right">
+              {liveRooms.length === 0 && (
+                <span className="hub-live-hint">
+                  {pick({
+                    en: 'No open tables yet — pick any multiplayer game below to host one.',
+                    vi: 'Chưa có phòng đang chờ — chọn bất kỳ game online nào bên dưới để mở bàn mời đồng nghiệp.',
+                    ko: '아직 열린 방이 없습니다 — 아래 멀티플레이 게임에서 방을 만들어 보세요.',
+                    zh: '暂无开放房间 — 选择下方任意多人游戏即可开桌邀请好友。',
+                  })}
+                </span>
+              )}
+              <button
+                type="button"
+                className="hub-live-refresh"
+                disabled={roomsLoading}
+                onClick={() => void loadLiveRooms(false)}
+                aria-label={pick({ en: 'Refresh rooms', vi: 'Làm mới phòng', ko: '방 새로고침', zh: '刷新房间' })}
+              >
+                <RefreshCw size={13} className={roomsLoading ? 'animate-spin' : ''} />
+              </button>
+            </div>
+          </div>
+
+          {liveRooms.length > 0 && (
+            <div className="hub-live-grid">
+              {liveRooms.map((r) => {
+                const reg = GAME_REGISTRY.find((g) => g.id === r.gameId);
+                const Icon = reg ? getGameIcon(reg.icon) : Radio;
+                const accent = reg?.accentColor ?? '#2dd4bf';
+                return (
+                  <button
+                    key={`${r.gameId}:${r.roomId}`}
+                    type="button"
+                    className="hub-live-card"
+                    style={{ '--live-accent': accent } as React.CSSProperties}
+                    onClick={() => onSelectGame(r.joinPath)}
+                  >
+                    <span className="hub-live-card-ico">
+                      <Icon size={16} />
+                    </span>
+                    <div className="hub-live-card-info">
+                      <div className="hub-live-card-top">
+                        <strong>{reg ? pick(reg.title) : r.gameId}</strong>
+                        <span className="hub-live-code">{r.roomId}</span>
+                      </div>
+                      <small>
+                        {r.hostName} · {r.playerCount}/{r.maxPlayers}{' '}
+                        {pick({ en: 'seats', vi: 'người', ko: '명', zh: '人' })}
+                      </small>
+                    </div>
+                    <span className="hub-live-join">
+                      {pick({ en: 'Join', vi: 'Vào ngay', ko: '입장', zh: '加入' })}
+                      <ArrowRight size={13} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         <div className="hub-grid">
           {GAME_REGISTRY.filter(game => !game.hidden).map((game) => {

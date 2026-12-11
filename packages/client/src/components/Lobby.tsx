@@ -11,6 +11,7 @@ import { TokenModel, tokenPosterUrl } from './TokenModel.js';
 import { useI18n } from '../i18n/I18nContext.js';
 import { localizeBotName, localizeFreightRival } from '../i18n/helpers.js';
 import { ModeGuideModal } from './ModeGuideModal.js';
+import { useDefaultPlayerName } from '../auth/useDefaultPlayerName.js';
 import './chart-lobby.css';
 import './lobby-rival-picker.css';
 
@@ -447,7 +448,7 @@ export const Lobby: React.FC<Props> = ({
   const { lang, t, pick } = useI18n();
   const idleMotion = useIdleMotion();
   const [tab, setTab] = useState<'create' | 'join'>('create');
-  const [playerName, setPlayerName] = useState('ONE 01');
+  const [playerName, setPlayerName] = useDefaultPlayerName('ONE 01');
   const [roomCode, setRoomCode] = useState('');
   const [selectedToken, setSelectedToken] = useState<VesselToken>('ONE_APUS');
   const [copied, setCopied] = useState<'code' | 'link' | 'watch' | false>(false);

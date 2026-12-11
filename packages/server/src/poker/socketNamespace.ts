@@ -1,11 +1,13 @@
 import type { Server } from 'socket.io';
 import type { SupabaseAuthService } from '../auth/supabaseAuth.js';
 import type { PokerEloStore } from './eloStore.js';
+import type { HallOfFameService } from '../hallOfFame.js';
 import { PokerRooms, type MemberAuthInfo } from './roomManager.js';
 
 export interface PokerSocketDeps {
   auth?: SupabaseAuthService;
   eloStore?: PokerEloStore;
+  hallOfFame?: Pick<HallOfFameService, 'recordMonthlyMultiplayerElo'>;
   onManager?: (manager: PokerRooms) => void;
 }
 
@@ -15,7 +17,13 @@ export function registerPokerSocket(
   deps?: PokerSocketDeps,
 ) {
   const ns = io.of('/poker'),
-    manager = new PokerRooms(ns, deps?.eloStore);
+    manager = new PokerRooms(
+      ns,
+      deps?.eloStore,
+      deps?.hallOfFame
+        ? (participants) => deps.hallOfFame!.recordMonthlyMultiplayerElo('poker', participants)
+        : undefined,
+    );
   deps?.onManager?.(manager);
   ns.use((_s, next) => (isEnabled() ? next() : next(Error('disabled'))));
 

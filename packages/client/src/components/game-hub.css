@@ -407,3 +407,206 @@
   border-color: rgba(245, 197, 66, 0.72);
   transform: translateY(-1px);
 }
+
+.hub-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(45, 212, 191, 0.38);
+  background: rgba(13, 148, 136, 0.14);
+  color: #99f6e4;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+}
+
+.hub-profile-btn:hover {
+  background: rgba(13, 148, 136, 0.28);
+  border-color: rgba(45, 212, 191, 0.72);
+  transform: translateY(-1px);
+}
+
+/* ── Live Waiting Rooms Strip on Game Hub ── */
+.hub-live-strip {
+  width: 100%;
+  border-radius: 16px;
+  padding: 13px 16px;
+  background: linear-gradient(145deg, rgba(13, 33, 48, 0.82), rgba(8, 22, 34, 0.88));
+  border: 1px solid rgba(45, 212, 191, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hub-live-strip.is-empty {
+  padding: 10px 15px;
+  border-color: rgba(148, 179, 214, 0.18);
+}
+
+.hub-live-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.hub-live-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #f1f5f9;
+}
+
+.hub-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.22);
+}
+
+.hub-live-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(45, 212, 191, 0.18);
+  color: #5eead4;
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-live-online {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #93c5fd;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.hub-live-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hub-live-hint {
+  font-size: 12px;
+  color: #8ba8b4;
+}
+
+.hub-live-refresh {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 179, 214, 0.22);
+  background: rgba(15, 34, 52, 0.72);
+  color: #cbd5e1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.hub-live-refresh:hover:not(:disabled) {
+  border-color: rgba(45, 212, 191, 0.55);
+  color: #fff;
+}
+
+.hub-live-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 10px;
+}
+
+.hub-live-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 179, 214, 0.2);
+  border-left: 3px solid var(--live-accent, #2dd4bf);
+  background: rgba(8, 22, 36, 0.85);
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.hub-live-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--live-accent, #2dd4bf);
+  background: rgba(14, 34, 54, 0.96);
+}
+
+.hub-live-card-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--live-accent, #2dd4bf);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hub-live-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.hub-live-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hub-live-card-top strong {
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hub-live-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fde68a;
+  background: rgba(245, 197, 66, 0.14);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.hub-live-card-info small {
+  display: block;
+  font-size: 11.5px;
+  color: #93b0bc;
+  margin-top: 2px;
+}
+
+.hub-live-join {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--live-accent, #2dd4bf);
+  color: #061822;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}

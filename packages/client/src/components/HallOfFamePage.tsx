@@ -3,7 +3,9 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Award,
+  Calendar,
   Crown,
+  History,
   Sparkles,
   Trophy,
 } from 'lucide-react';
@@ -44,11 +46,32 @@ interface HallEntry {
 
 interface HallPayload {
   game: string;
+  season: 'all' | string;
+  currentSeason: string;
+  availableSeasons: string[];
+  monthlyReady: boolean;
   metricMode: 'elo' | 'score' | 'prestige';
   storage: 'supabase' | 'local';
   entries: HallEntry[];
   me: HallEntry | null;
   totalRankedPlayers: number;
+}
+
+const MONTH_NAMES_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatSeasonLabel(seasonKey: string, lang: 'en' | 'vi' | 'ko' | 'zh'): string {
+  const [y, mStr] = seasonKey.split('-');
+  const m = Number(mStr);
+  if (!y || !m || m < 1 || m > 12) return seasonKey;
+  if (lang === 'vi') return `Tháng ${m}/${y}`;
+  if (lang === 'ko') return `${y}년 ${m}월`;
+  if (lang === 'zh') return `${y}年${m}月`;
+  return `${MONTH_NAMES_EN[m - 1]} ${y}`;
+}
+
+function getClientFallbackSeason(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
 const TAB_ORDER = [
@@ -72,7 +95,8 @@ export const HallOfFamePage: React.FC<{
   initialGame?: string;
   onBackToHub: () => void;
   onOpenGame: (path: string) => void;
-}> = ({ initialGame, onBackToHub, onOpenGame }) => {
+  onOpenProfile?: (userId?: string) => void;
+}> = ({ initialGame, onBackToHub, onOpenGame, onOpenProfile }) => {
   const { lang, pick } = useI18n();
   const auth = useAuth();
   const [selectedGame, setSelectedGame] = useState<string>(() =>
@@ -80,6 +104,17 @@ export const HallOfFamePage: React.FC<{
       ? initialGame
       : 'all',
   );
+  const [selectedSeason, setSelectedSeason] = useState<string>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get('season')?.trim();
+      if (q && (q === 'all' || q === 'current' || /^\d{4}-(0[1-9]|1[0-2])$/.test(q))) {
+        return q;
+      }
+    } catch {
+      /* ignore */
+    }
+    return 'all';
+  });
   const [data, setData] = useState<HallPayload | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -89,9 +124,10 @@ export const HallOfFamePage: React.FC<{
     const headers: Record<string, string> = auth.accessToken
       ? { Authorization: `Bearer ${auth.accessToken}` }
       : {};
-    void fetch(`${apiBase()}/api/hall-of-fame?game=${encodeURIComponent(selectedGame)}&limit=50`, {
-      headers,
-    })
+    void fetch(
+      `${apiBase()}/api/hall-of-fame?game=${encodeURIComponent(selectedGame)}&season=${encodeURIComponent(selectedSeason)}&limit=50`,
+      { headers },
+    )
       .then((r) => (r.ok ? r.json() : null))
       .then((payload: HallPayload | null) => {
         if (active && payload) setData(payload);
@@ -105,7 +141,13 @@ export const HallOfFamePage: React.FC<{
     return () => {
       active = false;
     };
-  }, [selectedGame, auth.accessToken]);
+  }, [selectedGame, selectedSeason, auth.accessToken]);
+
+  const currentSeason = data?.currentSeason ?? getClientFallbackSeason();
+  const pastSeasons = (data?.availableSeasons ?? []).filter((s) => s !== currentSeason);
+  const isAllTime = selectedSeason === 'all';
+  const isCurrentMonth = selectedSeason === 'current' || selectedSeason === currentSeason;
+  const isPastMonth = !isAllTime && !isCurrentMonth;
 
   const activeRegistry = GAME_REGISTRY.find((g) => g.id === selectedGame);
   const entries = data?.entries ?? [];
@@ -189,6 +231,87 @@ export const HallOfFamePage: React.FC<{
           </p>
         </section>
 
+        {/* Season Switcher: Monthly (Independent Reset) vs All-Time */}
+        <section className="hof-season-bar" aria-label="Leaderboard Season" data-testid="hof-season-bar">
+          <div className="hof-season-pills">
+            <button
+              type="button"
+              data-testid="hof-season-all"
+              className={`hof-season-pill ${isAllTime ? 'is-active' : ''}`}
+              onClick={() => setSelectedSeason('all')}
+            >
+              <Trophy size={14} />
+              <span>
+                {pick({
+                  en: 'All-Time',
+                  vi: 'Toàn thời gian',
+                  ko: '전체 기간',
+                  zh: '总榜（永久）',
+                })}
+              </span>
+            </button>
+            <button
+              type="button"
+              data-testid="hof-season-current"
+              className={`hof-season-pill ${isCurrentMonth ? 'is-active' : ''}`}
+              onClick={() => setSelectedSeason('current')}
+            >
+              <Calendar size={14} />
+              <span>
+                {pick({
+                  en: `This Month (${formatSeasonLabel(currentSeason, 'en')})`,
+                  vi: `Tháng này (${formatSeasonLabel(currentSeason, 'vi')})`,
+                  ko: `이번 달 (${formatSeasonLabel(currentSeason, 'ko')})`,
+                  zh: `本月 (${formatSeasonLabel(currentSeason, 'zh')})`,
+                })}
+              </span>
+            </button>
+            {pastSeasons.length > 0 && (
+              <label className={`hof-season-select-wrap ${isPastMonth ? 'is-active' : ''}`}>
+                <History size={14} />
+                <select
+                  aria-label={pick({ en: 'Past months', vi: 'Xem các tháng trước', ko: '지난 달 기록', zh: '往期月榜' })}
+                  value={isPastMonth ? selectedSeason : ''}
+                  onChange={(e) => {
+                    if (e.target.value) setSelectedSeason(e.target.value);
+                  }}
+                >
+                  <option value="">
+                    {pick({
+                      en: 'Past Months…',
+                      vi: 'Các tháng trước…',
+                      ko: '지난 달…',
+                      zh: '往期月份…',
+                    })}
+                  </option>
+                  {pastSeasons.map((s) => (
+                    <option key={s} value={s}>
+                      {formatSeasonLabel(s, lang)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          {!isAllTime && (
+            <p className="hof-season-note">
+              {data && data.monthlyReady === false
+                ? pick({
+                    en: 'Monthly table not initialized yet — run migration 003_monthly_seasons.sql on Supabase.',
+                    vi: 'Chưa khởi tạo bảng theo tháng — hãy chạy file 003_monthly_seasons.sql trên Supabase SQL Editor.',
+                    ko: '월간 테이블이 아직 없습니다 — Supabase에서 003_monthly_seasons.sql을 실행하세요.',
+                    zh: '尚未初始化月榜数据表 — 请在 Supabase 中执行 003_monthly_seasons.sql。',
+                  })
+                : pick({
+                    en: 'Monthly seasons reset fresh to 1200 ELO / 0 Solo score on the 1st of each month · All-Time ELO is kept forever.',
+                    vi: 'Mùa giải tháng tự làm mới về 1200 ELO (hoặc 0 điểm Solo) vào ngày 01 hàng tháng · ELO Toàn thời gian vẫn giữ mãi mãi.',
+                    ko: '월간 시즌은 매월 1일 1200 ELO / 솔로 0점으로 새로 시작하며 전체 ELO는 영구 보존됩니다.',
+                    zh: '每月 1 日月榜重置为 1200 ELO / 单人 0 分，总榜 ELO 永久累计。',
+                  })}
+            </p>
+          )}
+        </section>
+
         {/* Per-Game Tab Switcher */}
         <nav className="hof-tabs" aria-label="Game Leaderboards" data-testid="hof-game-tabs">
           {TAB_ORDER.map((id) => {
@@ -227,7 +350,9 @@ export const HallOfFamePage: React.FC<{
                 <article
                   key={entry.userId}
                   className={`hof-podium-card rank-${entry.rank}`}
-                  style={{ '--tier-color': tierInfo.color, '--tier-glow': tierInfo.glow } as React.CSSProperties}
+                  style={{ '--tier-color': tierInfo.color, '--tier-glow': tierInfo.glow, cursor: onOpenProfile ? 'pointer' : undefined } as React.CSSProperties}
+                  onClick={() => onOpenProfile?.(entry.userId)}
+                  title={pick({ en: 'View captain profile', vi: 'Xem hồ sơ thuyền trưởng', ko: '선장 프로필 보기', zh: '查看船长档案' })}
                 >
                   {isFirst && (
                     <span className="hof-podium-crown">
@@ -340,7 +465,13 @@ export const HallOfFamePage: React.FC<{
                   const tierInfo = TIER_META[e.tier];
                   const isMe = auth.profile?.userId === e.userId;
                   return (
-                    <li key={e.userId} className={`hof-row ${isMe ? 'is-me' : ''}`}>
+                    <li
+                      key={e.userId}
+                      className={`hof-row ${isMe ? 'is-me' : ''}`}
+                      style={onOpenProfile ? { cursor: 'pointer' } : undefined}
+                      onClick={() => onOpenProfile?.(e.userId)}
+                      title={pick({ en: 'View captain profile', vi: 'Xem hồ sơ thuyền trưởng', ko: '선장 프로필 보기', zh: '查看船长档案' })}
+                    >
                       <span className={`hof-rank-num ${e.rank <= 3 ? `top-${e.rank}` : ''}`}>
                         #{e.rank}
                       </span>

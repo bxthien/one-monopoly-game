@@ -23,6 +23,7 @@ import {
   HallOfFameService,
   isSoloGame,
   isValidHallFilter,
+  isValidSeasonFilter,
   type GameId,
 } from './hallOfFame.js';
 import {
@@ -159,18 +160,22 @@ async function start() {
     return { matches };
   });
 
-  // Multi-game Hall of Fame & Solo High-Score submission
-  app.get<{ Querystring: { game?: string; limit?: string } }>(
+  // Multi-game Hall of Fame & Solo High-Score submission (All-Time + Monthly Seasons)
+  app.get<{ Querystring: { game?: string; season?: string; limit?: string } }>(
     '/api/hall-of-fame',
     async (req, reply) => {
       const gameParam = String(req.query?.game ?? 'all').trim();
       if (!isValidHallFilter(gameParam)) {
         return reply.code(400).send({ error: 'invalid_game' });
       }
+      const seasonParam = String(req.query?.season ?? 'all').trim();
+      if (!isValidSeasonFilter(seasonParam)) {
+        return reply.code(400).send({ error: 'invalid_season' });
+      }
       const token = extractBearerToken(req.headers.authorization);
       const verified = await authService.verifyToken(token);
       const limit = Number(req.query?.limit) || 50;
-      return hallOfFame.getHallOfFame(gameParam, limit, verified?.id ?? null);
+      return hallOfFame.getHallOfFame(gameParam, limit, verified?.id ?? null, seasonParam);
     },
   );
 
@@ -195,6 +200,90 @@ async function start() {
           error: err instanceof Error ? err.message : 'invalid_score',
         });
       }
+    },
+  );
+
+  // Public Live Waiting Rooms for Game Hub (excludes hidden Poker; only open lobbies with available seats)
+  const PUBLIC_ROOM_MAX_PLAYERS: Record<string, number> = {
+    monopoly: 4,
+    battleship: 2,
+    'harbor-race': 4,
+    manifest: 6,
+  };
+
+  app.get('/api/rooms/public', async () => {
+    const live = getLiveAdminOverview();
+    const rooms = live.rooms
+      .filter((r) => {
+        if (r.gameId === 'poker') return false;
+        if (!gameConfigStore.isEnabled(r.gameId)) return false;
+        if (r.status !== 'lobby') return false;
+        if (r.humanCount < 1) return false;
+        const maxPlayers = PUBLIC_ROOM_MAX_PLAYERS[r.gameId] ?? 4;
+        return r.players.length < maxPlayers;
+      })
+      .map((r) => {
+        const host = r.players.find((p) => !p.isBot) ?? r.players[0];
+        const maxPlayers = PUBLIC_ROOM_MAX_PLAYERS[r.gameId] ?? 4;
+        return {
+          gameId: r.gameId,
+          roomId: r.roomId,
+          hostName: host?.name ?? 'Captain',
+          playerCount: r.players.length,
+          maxPlayers,
+          humanCount: r.humanCount,
+          botCount: r.botCount,
+          joinPath: `/${r.gameId}?room=${encodeURIComponent(r.roomId)}`,
+        };
+      });
+    return {
+      onlineSockets: live.onlineSockets,
+      rooms,
+    };
+  });
+
+  // Public Player Search & Player Profile endpoints (view own profile or any other player's profile)
+  app.get<{ Querystring: { q?: string; limit?: string } }>(
+    '/api/players/search',
+    async (req) => {
+      const q = String(req.query?.q ?? '').trim();
+      const limit = Number(req.query?.limit) || 16;
+      const players = await hallOfFame.searchPlayers(q, limit);
+      return { players };
+    },
+  );
+
+  app.get('/api/profile/me', async (req, reply) => {
+    const token = extractBearerToken(req.headers.authorization);
+    const verified = await authService.verifyToken(token);
+    if (!verified) {
+      return reply.code(401).send({ error: 'unauthorized' });
+    }
+    await pokerEloStore.ensureProfile(verified);
+    const payload = await hallOfFame.getPlayerProfile(verified.id, verified.id);
+    if (!payload) {
+      return reply.code(404).send({ error: 'profile_not_found' });
+    }
+    return payload;
+  });
+
+  app.get<{ Params: { userId: string } }>(
+    '/api/profile/:userId',
+    async (req, reply) => {
+      const targetId = String(req.params.userId ?? '').trim();
+      if (!targetId) {
+        return reply.code(400).send({ error: 'invalid_user_id' });
+      }
+      const token = extractBearerToken(req.headers.authorization);
+      const verified = await authService.verifyToken(token);
+      if (verified && verified.id === targetId) {
+        await pokerEloStore.ensureProfile(verified);
+      }
+      const payload = await hallOfFame.getPlayerProfile(targetId, verified?.id ?? null);
+      if (!payload) {
+        return reply.code(404).send({ error: 'profile_not_found' });
+      }
+      return payload;
     },
   );
 
@@ -472,6 +561,7 @@ async function start() {
     registerPokerSocket(io, () => gameConfigStore.isEnabled('poker'), {
       auth: authService,
       eloStore: pokerEloStore,
+      hallOfFame,
       onManager: (m) => {
         pokerRooms = m;
       },
