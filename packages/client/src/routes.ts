@@ -7,6 +7,7 @@ export type AppRoute =
   | { kind: 'game'; gameId: string };
 
 export const GAME_ROUTE_PATHS: Record<string, string> = {
+  'intermodal-dispatch': '/intermodal-dispatch',
   manifest: '/manifest',
   poker: '/poker',
   monopoly: '/monopoly',

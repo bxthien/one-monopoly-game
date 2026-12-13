@@ -1,5 +1,5 @@
 import React, { lazy } from 'react';
-import { Tickets, Spade, Anchor, Container, Flag, Layers3, Scale, Ship } from 'lucide-react';
+import { Route, Tickets, Spade, Anchor, Container, Flag, Layers3, Scale, Ship } from 'lucide-react';
 import { GAME_ROUTE_PATHS } from './routes.js';
 import type { Language } from './i18n/locales/index.js';
 
@@ -10,7 +10,7 @@ export interface GameComponentProps {
 export interface GameRegistryEntry {
   id: string;
   path: string;
-  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge' | 'cargo-balance' | 'poker' | 'manifest';
+  icon: 'monopoly' | 'battleship' | 'harbor-stack' | 'harbor-race' | 'fleet-merge' | 'cargo-balance' | 'poker' | 'manifest' | 'intermodal-dispatch';
   hidden?: boolean;
   backgroundImage: string;
   accentColor: string;
@@ -24,6 +24,16 @@ export interface GameRegistryEntry {
 }
 
 export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
+  {
+    id: 'intermodal-dispatch', path: GAME_ROUTE_PATHS['intermodal-dispatch'], icon: 'intermodal-dispatch',
+    backgroundImage: '/images/intermodal-dispatch-cover.svg', accentColor: '#438374', accentGlow: 'rgba(67,131,116,0.32)',
+    title: { en: 'Intermodal Dispatch', vi: 'Intermodal Dispatch', ko: '인터모달 디스패치', zh: '多式联运调度台' },
+    badge: { en:'Solo • Strategy', vi:'Chơi đơn • Chiến thuật', ko:'싱글 • 전략', zh:'单人 • 策略' },
+    subtitle: { en:'Dispatch a container from its empty depot to its next export across four regions.', vi:'Điều độ container từ bãi vỏ đến chuyến xuất tiếp theo trên bốn khu vực.', ko:'네 개 지역에서 공컨테이너 픽업부터 다음 수출까지 운송을 지휘하세요.', zh:'在四大区域安排集装箱从提空箱到下一次出口的全程运输。' },
+    meta: { en:'Real-time operations • Local save', vi:'Điều độ thời gian thực • Lưu trên máy', ko:'실시간 운영 • 로컬 저장', zh:'实时调度 • 本机存档' },
+    highlights: { en:['Rail & sea','Container yards','Live cut-offs'], vi:['Đường sắt & biển','Bãi container','Giờ cut-off'], ko:['철도 및 해운','컨테이너 야드','선적 마감'], zh:['海铁联运','集装箱堆场','截载时限'] },
+    Component: lazy(() => import('./games/intermodal-dispatch/DispatchApp.js')),
+  },
   {
     id: 'manifest',
     path: GAME_ROUTE_PATHS.manifest,
@@ -247,6 +257,7 @@ export const GAME_REGISTRY: readonly GameRegistryEntry[] = [
 ];
 
 export function getGameIcon(icon: GameRegistryEntry['icon']) {
+  if (icon === 'intermodal-dispatch') return Route;
   if (icon === 'manifest') return Tickets;
   if (icon === 'poker') return Spade;
   if (icon === 'cargo-balance') return Scale;

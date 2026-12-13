@@ -1,0 +1,1246 @@
+{
+  "nodes": [
+    {
+      "id": "HPD",
+      "name": "Hải Phòng",
+      "kind": "Depot",
+      "region": "VN",
+      "x": 360,
+      "y": 55,
+      "short": "HPD"
+    },
+    {
+      "id": "BND",
+      "name": "Bắc Ninh",
+      "kind": "Depot",
+      "region": "VN",
+      "x": 135,
+      "y": 74,
+      "short": "BND"
+    },
+    {
+      "id": "HNW",
+      "name": "Hà Nội DC",
+      "kind": "Warehouse",
+      "region": "VN",
+      "x": 161,
+      "y": 153,
+      "short": "HAN"
+    },
+    {
+      "id": "GB",
+      "name": "Giáp Bát",
+      "kind": "RailStation",
+      "region": "VN",
+      "x": 266,
+      "y": 147,
+      "short": "GBA"
+    },
+    {
+      "id": "HP",
+      "name": "Hải Phòng Port",
+      "kind": "Seaport",
+      "region": "VN",
+      "x": 423,
+      "y": 135,
+      "short": "HPH"
+    },
+    {
+      "id": "DN",
+      "name": "Đà Nẵng",
+      "kind": "RailStation",
+      "region": "VN",
+      "x": 344,
+      "y": 294,
+      "short": "DAD"
+    },
+    {
+      "id": "DNW",
+      "name": "Đà Nẵng DC",
+      "kind": "Warehouse",
+      "region": "VN",
+      "x": 478,
+      "y": 284,
+      "short": "DDC"
+    },
+    {
+      "id": "DND",
+      "name": "Liên Chiểu",
+      "kind": "Depot",
+      "region": "VN",
+      "x": 463,
+      "y": 366,
+      "short": "LCD"
+    },
+    {
+      "id": "ST",
+      "name": "Sóng Thần",
+      "kind": "RailStation",
+      "region": "VN",
+      "x": 232,
+      "y": 437,
+      "short": "STH"
+    },
+    {
+      "id": "CL",
+      "name": "Cát Lái",
+      "kind": "Seaport",
+      "region": "VN",
+      "x": 351,
+      "y": 462,
+      "short": "CLI"
+    },
+    {
+      "id": "SGW",
+      "name": "Bình Dương DC",
+      "kind": "Warehouse",
+      "region": "VN",
+      "x": 115,
+      "y": 385,
+      "short": "BDG"
+    },
+    {
+      "id": "CTD",
+      "name": "Cần Thơ",
+      "kind": "Depot",
+      "region": "VN",
+      "x": 120,
+      "y": 500,
+      "short": "CTD"
+    },
+    {
+      "id": "TDD",
+      "name": "Thủ Đức",
+      "kind": "Depot",
+      "region": "VN",
+      "x": 444,
+      "y": 492,
+      "short": "TDU"
+    },
+    {
+      "id": "DD",
+      "name": "Hữu Nghị / Đồng Đăng",
+      "kind": "BorderGate",
+      "region": "CN",
+      "x": 134,
+      "y": 400,
+      "short": "DDG"
+    },
+    {
+      "id": "CQ",
+      "name": "Chongqing",
+      "kind": "RailStation",
+      "region": "CN",
+      "x": 205,
+      "y": 248,
+      "short": "CKG"
+    },
+    {
+      "id": "SH",
+      "name": "Shanghai",
+      "kind": "Seaport",
+      "region": "CN",
+      "x": 450,
+      "y": 157,
+      "short": "SHA"
+    },
+    {
+      "id": "NB",
+      "name": "Ningbo",
+      "kind": "Seaport",
+      "region": "CN",
+      "x": 467,
+      "y": 321,
+      "short": "NGB"
+    },
+    {
+      "id": "CNW",
+      "name": "Pudong DC",
+      "kind": "Warehouse",
+      "region": "CN",
+      "x": 316,
+      "y": 112,
+      "short": "PDG"
+    },
+    {
+      "id": "CND",
+      "name": "Waigaoqiao",
+      "kind": "Depot",
+      "region": "CN",
+      "x": 375,
+      "y": 55,
+      "short": "WGQ"
+    },
+    {
+      "id": "NBD",
+      "name": "Beilun",
+      "kind": "Depot",
+      "region": "CN",
+      "x": 488,
+      "y": 408,
+      "short": "BLN"
+    },
+    {
+      "id": "RT",
+      "name": "Rotterdam",
+      "kind": "Seaport",
+      "region": "EU",
+      "x": 138,
+      "y": 224,
+      "short": "RTM"
+    },
+    {
+      "id": "HH",
+      "name": "Hamburg",
+      "kind": "Seaport",
+      "region": "EU",
+      "x": 448,
+      "y": 117,
+      "short": "HAM"
+    },
+    {
+      "id": "DU",
+      "name": "Duisburg",
+      "kind": "RailStation",
+      "region": "EU",
+      "x": 357,
+      "y": 298,
+      "short": "DUI"
+    },
+    {
+      "id": "EUW",
+      "name": "Rhine DC",
+      "kind": "Warehouse",
+      "region": "EU",
+      "x": 237,
+      "y": 369,
+      "short": "RHE"
+    },
+    {
+      "id": "EUD",
+      "name": "Ruhr Depot",
+      "kind": "Depot",
+      "region": "EU",
+      "x": 406,
+      "y": 431,
+      "short": "RHR"
+    },
+    {
+      "id": "RTD",
+      "name": "Maasvlakte",
+      "kind": "Depot",
+      "region": "EU",
+      "x": 116,
+      "y": 344,
+      "short": "MSV"
+    },
+    {
+      "id": "LA",
+      "name": "Los Angeles",
+      "kind": "Seaport",
+      "region": "US",
+      "x": 110,
+      "y": 319,
+      "short": "LAX"
+    },
+    {
+      "id": "CHI",
+      "name": "Chicago",
+      "kind": "RailStation",
+      "region": "US",
+      "x": 322,
+      "y": 211,
+      "short": "CHI"
+    },
+    {
+      "id": "NY",
+      "name": "New York",
+      "kind": "Seaport",
+      "region": "US",
+      "x": 473,
+      "y": 156,
+      "short": "NYC"
+    },
+    {
+      "id": "USW",
+      "name": "Joliet DC",
+      "kind": "Warehouse",
+      "region": "US",
+      "x": 284,
+      "y": 323,
+      "short": "JOL"
+    },
+    {
+      "id": "USD",
+      "name": "Chicago Depot",
+      "kind": "Depot",
+      "region": "US",
+      "x": 387,
+      "y": 381,
+      "short": "CHD"
+    },
+    {
+      "id": "LAW",
+      "name": "Inland Empire DC",
+      "kind": "Warehouse",
+      "region": "US",
+      "x": 175,
+      "y": 403,
+      "short": "ONT"
+    },
+    {
+      "id": "LAD",
+      "name": "Long Beach",
+      "kind": "Depot",
+      "region": "US",
+      "x": 94,
+      "y": 468,
+      "short": "LGB"
+    },
+    {
+      "id": "NYW",
+      "name": "Newark DC",
+      "kind": "Warehouse",
+      "region": "US",
+      "x": 478,
+      "y": 257,
+      "short": "EWR"
+    },
+    {
+      "id": "NYD",
+      "name": "Elizabeth",
+      "kind": "Depot",
+      "region": "US",
+      "x": 487,
+      "y": 361,
+      "short": "ELZ"
+    }
+  ],
+  "edges": [
+    {
+      "origin": "HPD",
+      "target": "HNW",
+      "mode": "Truck",
+      "minutes": 65,
+      "rate": 10,
+      "cost": 49
+    },
+    {
+      "origin": "HNW",
+      "target": "HPD",
+      "mode": "Truck",
+      "minutes": 65,
+      "rate": 10,
+      "cost": 49
+    },
+    {
+      "origin": "BND",
+      "target": "HNW",
+      "mode": "Truck",
+      "minutes": 85,
+      "rate": 10,
+      "cost": 65
+    },
+    {
+      "origin": "HNW",
+      "target": "BND",
+      "mode": "Truck",
+      "minutes": 85,
+      "rate": 10,
+      "cost": 65
+    },
+    {
+      "origin": "HNW",
+      "target": "GB",
+      "mode": "Truck",
+      "minutes": 105,
+      "rate": 10,
+      "cost": 80
+    },
+    {
+      "origin": "GB",
+      "target": "HNW",
+      "mode": "Truck",
+      "minutes": 105,
+      "rate": 10,
+      "cost": 80
+    },
+    {
+      "origin": "HNW",
+      "target": "HP",
+      "mode": "Truck",
+      "minutes": 130,
+      "rate": 10,
+      "cost": 99
+    },
+    {
+      "origin": "HP",
+      "target": "HNW",
+      "mode": "Truck",
+      "minutes": 130,
+      "rate": 10,
+      "cost": 99
+    },
+    {
+      "origin": "DNW",
+      "target": "DND",
+      "mode": "Truck",
+      "minutes": 75,
+      "rate": 10,
+      "cost": 57
+    },
+    {
+      "origin": "DND",
+      "target": "DNW",
+      "mode": "Truck",
+      "minutes": 75,
+      "rate": 10,
+      "cost": 57
+    },
+    {
+      "origin": "DNW",
+      "target": "DN",
+      "mode": "Truck",
+      "minutes": 100,
+      "rate": 10,
+      "cost": 76
+    },
+    {
+      "origin": "DN",
+      "target": "DNW",
+      "mode": "Truck",
+      "minutes": 100,
+      "rate": 10,
+      "cost": 76
+    },
+    {
+      "origin": "SGW",
+      "target": "ST",
+      "mode": "Truck",
+      "minutes": 115,
+      "rate": 10,
+      "cost": 87
+    },
+    {
+      "origin": "ST",
+      "target": "SGW",
+      "mode": "Truck",
+      "minutes": 115,
+      "rate": 10,
+      "cost": 87
+    },
+    {
+      "origin": "SGW",
+      "target": "CL",
+      "mode": "Truck",
+      "minutes": 140,
+      "rate": 10,
+      "cost": 238
+    },
+    {
+      "origin": "CL",
+      "target": "SGW",
+      "mode": "Truck",
+      "minutes": 140,
+      "rate": 10,
+      "cost": 238
+    },
+    {
+      "origin": "CTD",
+      "target": "SGW",
+      "mode": "Truck",
+      "minutes": 95,
+      "rate": 10,
+      "cost": 72
+    },
+    {
+      "origin": "SGW",
+      "target": "CTD",
+      "mode": "Truck",
+      "minutes": 95,
+      "rate": 10,
+      "cost": 72
+    },
+    {
+      "origin": "TDD",
+      "target": "SGW",
+      "mode": "Truck",
+      "minutes": 60,
+      "rate": 10,
+      "cost": 46
+    },
+    {
+      "origin": "SGW",
+      "target": "TDD",
+      "mode": "Truck",
+      "minutes": 60,
+      "rate": 10,
+      "cost": 46
+    },
+    {
+      "origin": "CNW",
+      "target": "SH",
+      "mode": "Truck",
+      "minutes": 105,
+      "rate": 10,
+      "cost": 80
+    },
+    {
+      "origin": "SH",
+      "target": "CNW",
+      "mode": "Truck",
+      "minutes": 105,
+      "rate": 10,
+      "cost": 80
+    },
+    {
+      "origin": "CNW",
+      "target": "NB",
+      "mode": "Truck",
+      "minutes": 135,
+      "rate": 10,
+      "cost": 103
+    },
+    {
+      "origin": "NB",
+      "target": "CNW",
+      "mode": "Truck",
+      "minutes": 135,
+      "rate": 10,
+      "cost": 103
+    },
+    {
+      "origin": "CNW",
+      "target": "CND",
+      "mode": "Truck",
+      "minutes": 85,
+      "rate": 10,
+      "cost": 65
+    },
+    {
+      "origin": "CND",
+      "target": "CNW",
+      "mode": "Truck",
+      "minutes": 85,
+      "rate": 10,
+      "cost": 65
+    },
+    {
+      "origin": "CNW",
+      "target": "NBD",
+      "mode": "Truck",
+      "minutes": 110,
+      "rate": 10,
+      "cost": 84
+    },
+    {
+      "origin": "NBD",
+      "target": "CNW",
+      "mode": "Truck",
+      "minutes": 110,
+      "rate": 10,
+      "cost": 84
+    },
+    {
+      "origin": "EUW",
+      "target": "RT",
+      "mode": "Truck",
+      "minutes": 135,
+      "rate": 10,
+      "cost": 103
+    },
+    {
+      "origin": "RT",
+      "target": "EUW",
+      "mode": "Truck",
+      "minutes": 135,
+      "rate": 10,
+      "cost": 103
+    },
+    {
+      "origin": "EUW",
+      "target": "DU",
+      "mode": "Truck",
+      "minutes": 100,
+      "rate": 10,
+      "cost": 76
+    },
+    {
+      "origin": "DU",
+      "target": "EUW",
+      "mode": "Truck",
+      "minutes": 100,
+      "rate": 10,
+      "cost": 76
+    },
+    {
+      "origin": "EUW",
+      "target": "HH",
+      "mode": "Truck",
+      "minutes": 150,
+      "rate": 10,
+      "cost": 114
+    },
+    {
+      "origin": "HH",
+      "target": "EUW",
+      "mode": "Truck",
+      "minutes": 150,
+      "rate": 10,
+      "cost": 114
+    },
+    {
+      "origin": "EUW",
+      "target": "EUD",
+      "mode": "Truck",
+      "minutes": 80,
+      "rate": 10,
+      "cost": 61
+    },
+    {
+      "origin": "EUD",
+      "target": "EUW",
+      "mode": "Truck",
+      "minutes": 80,
+      "rate": 10,
+      "cost": 61
+    },
+    {
+      "origin": "EUW",
+      "target": "RTD",
+      "mode": "Truck",
+      "minutes": 110,
+      "rate": 10,
+      "cost": 84
+    },
+    {
+      "origin": "RTD",
+      "target": "EUW",
+      "mode": "Truck",
+      "minutes": 110,
+      "rate": 10,
+      "cost": 84
+    },
+    {
+      "origin": "USW",
+      "target": "CHI",
+      "mode": "Truck",
+      "minutes": 100,
+      "rate": 10,
+      "cost": 76
+    },
+    {
+      "origin": "CHI",
+      "target": "USW",
+      "mode": "Truck",
+      "minutes": 100,
+      "rate": 10,
+      "cost": 76
+    },
+    {
+      "origin": "USW",
+      "target": "USD",
+      "mode": "Truck",
+      "minutes": 85,
+      "rate": 10,
+      "cost": 65
+    },
+    {
+      "origin": "USD",
+      "target": "USW",
+      "mode": "Truck",
+      "minutes": 85,
+      "rate": 10,
+      "cost": 65
+    },
+    {
+      "origin": "LAW",
+      "target": "LA",
+      "mode": "Truck",
+      "minutes": 130,
+      "rate": 10,
+      "cost": 99
+    },
+    {
+      "origin": "LA",
+      "target": "LAW",
+      "mode": "Truck",
+      "minutes": 130,
+      "rate": 10,
+      "cost": 99
+    },
+    {
+      "origin": "LAW",
+      "target": "LAD",
+      "mode": "Truck",
+      "minutes": 65,
+      "rate": 10,
+      "cost": 49
+    },
+    {
+      "origin": "LAD",
+      "target": "LAW",
+      "mode": "Truck",
+      "minutes": 65,
+      "rate": 10,
+      "cost": 49
+    },
+    {
+      "origin": "NYW",
+      "target": "NY",
+      "mode": "Truck",
+      "minutes": 100,
+      "rate": 10,
+      "cost": 76
+    },
+    {
+      "origin": "NY",
+      "target": "NYW",
+      "mode": "Truck",
+      "minutes": 100,
+      "rate": 10,
+      "cost": 76
+    },
+    {
+      "origin": "NYW",
+      "target": "NYD",
+      "mode": "Truck",
+      "minutes": 90,
+      "rate": 10,
+      "cost": 68
+    },
+    {
+      "origin": "NYD",
+      "target": "NYW",
+      "mode": "Truck",
+      "minutes": 90,
+      "rate": 10,
+      "cost": 68
+    },
+    {
+      "origin": "GB",
+      "target": "DN",
+      "mode": "Rail",
+      "minutes": 930,
+      "rate": 50,
+      "cost": 420
+    },
+    {
+      "origin": "DN",
+      "target": "GB",
+      "mode": "Rail",
+      "minutes": 930,
+      "rate": 50,
+      "cost": 420
+    },
+    {
+      "origin": "GB",
+      "target": "ST",
+      "mode": "Rail",
+      "minutes": 2220,
+      "rate": 25,
+      "cost": 880
+    },
+    {
+      "origin": "ST",
+      "target": "GB",
+      "mode": "Rail",
+      "minutes": 2220,
+      "rate": 25,
+      "cost": 880
+    },
+    {
+      "origin": "DN",
+      "target": "ST",
+      "mode": "Rail",
+      "minutes": 1060,
+      "rate": 25,
+      "cost": 460
+    },
+    {
+      "origin": "ST",
+      "target": "DN",
+      "mode": "Rail",
+      "minutes": 1060,
+      "rate": 25,
+      "cost": 460
+    },
+    {
+      "origin": "HP",
+      "target": "CL",
+      "mode": "Vessel",
+      "minutes": 3360,
+      "rate": 40,
+      "cost": 610
+    },
+    {
+      "origin": "CL",
+      "target": "HP",
+      "mode": "Vessel",
+      "minutes": 3360,
+      "rate": 40,
+      "cost": 610
+    },
+    {
+      "origin": "ST",
+      "target": "CL",
+      "mode": "Barge",
+      "minutes": 300,
+      "rate": 40,
+      "cost": 105
+    },
+    {
+      "origin": "CL",
+      "target": "ST",
+      "mode": "Barge",
+      "minutes": 300,
+      "rate": 40,
+      "cost": 105
+    },
+    {
+      "origin": "GB",
+      "target": "DD",
+      "mode": "Rail",
+      "minutes": 1200,
+      "rate": 100,
+      "cost": 480
+    },
+    {
+      "origin": "DD",
+      "target": "GB",
+      "mode": "Rail",
+      "minutes": 1200,
+      "rate": 100,
+      "cost": 480
+    },
+    {
+      "origin": "DD",
+      "target": "CQ",
+      "mode": "Rail",
+      "minutes": 3480,
+      "rate": 165,
+      "cost": 1000
+    },
+    {
+      "origin": "CQ",
+      "target": "DD",
+      "mode": "Rail",
+      "minutes": 3480,
+      "rate": 165,
+      "cost": 1000
+    },
+    {
+      "origin": "CQ",
+      "target": "SH",
+      "mode": "Rail",
+      "minutes": 2100,
+      "rate": 150,
+      "cost": 510
+    },
+    {
+      "origin": "SH",
+      "target": "CQ",
+      "mode": "Rail",
+      "minutes": 2100,
+      "rate": 150,
+      "cost": 510
+    },
+    {
+      "origin": "HP",
+      "target": "SH",
+      "mode": "Vessel",
+      "minutes": 6600,
+      "rate": 70,
+      "cost": 1300
+    },
+    {
+      "origin": "SH",
+      "target": "HP",
+      "mode": "Vessel",
+      "minutes": 6600,
+      "rate": 70,
+      "cost": 1300
+    },
+    {
+      "origin": "SH",
+      "target": "NB",
+      "mode": "Barge",
+      "minutes": 480,
+      "rate": 15,
+      "cost": 145
+    },
+    {
+      "origin": "NB",
+      "target": "SH",
+      "mode": "Barge",
+      "minutes": 480,
+      "rate": 15,
+      "cost": 145
+    },
+    {
+      "origin": "SH",
+      "target": "RT",
+      "mode": "Vessel",
+      "minutes": 48960,
+      "rate": 300,
+      "cost": 3300
+    },
+    {
+      "origin": "RT",
+      "target": "SH",
+      "mode": "Vessel",
+      "minutes": 48960,
+      "rate": 300,
+      "cost": 3300
+    },
+    {
+      "origin": "NB",
+      "target": "HH",
+      "mode": "Vessel",
+      "minutes": 50400,
+      "rate": 300,
+      "cost": 3350
+    },
+    {
+      "origin": "HH",
+      "target": "NB",
+      "mode": "Vessel",
+      "minutes": 50400,
+      "rate": 300,
+      "cost": 3350
+    },
+    {
+      "origin": "CQ",
+      "target": "DU",
+      "mode": "Rail",
+      "minutes": 28440,
+      "rate": 240,
+      "cost": 5300
+    },
+    {
+      "origin": "DU",
+      "target": "CQ",
+      "mode": "Rail",
+      "minutes": 28440,
+      "rate": 240,
+      "cost": 5300
+    },
+    {
+      "origin": "RT",
+      "target": "DU",
+      "mode": "Barge",
+      "minutes": 1020,
+      "rate": 45,
+      "cost": 190
+    },
+    {
+      "origin": "DU",
+      "target": "RT",
+      "mode": "Barge",
+      "minutes": 1020,
+      "rate": 45,
+      "cost": 190
+    },
+    {
+      "origin": "RT",
+      "target": "HH",
+      "mode": "Vessel",
+      "minutes": 1260,
+      "rate": 60,
+      "cost": 340
+    },
+    {
+      "origin": "HH",
+      "target": "RT",
+      "mode": "Vessel",
+      "minutes": 1260,
+      "rate": 60,
+      "cost": 340
+    },
+    {
+      "origin": "CL",
+      "target": "LA",
+      "mode": "Vessel",
+      "minutes": 40080,
+      "rate": 270,
+      "cost": 3500
+    },
+    {
+      "origin": "LA",
+      "target": "CL",
+      "mode": "Vessel",
+      "minutes": 40080,
+      "rate": 270,
+      "cost": 3500
+    },
+    {
+      "origin": "SH",
+      "target": "LA",
+      "mode": "Vessel",
+      "minutes": 36720,
+      "rate": 255,
+      "cost": 3020
+    },
+    {
+      "origin": "LA",
+      "target": "SH",
+      "mode": "Vessel",
+      "minutes": 36720,
+      "rate": 255,
+      "cost": 3020
+    },
+    {
+      "origin": "LA",
+      "target": "CHI",
+      "mode": "Rail",
+      "minutes": 4080,
+      "rate": 245,
+      "cost": 720
+    },
+    {
+      "origin": "CHI",
+      "target": "LA",
+      "mode": "Rail",
+      "minutes": 4080,
+      "rate": 245,
+      "cost": 720
+    },
+    {
+      "origin": "CHI",
+      "target": "NY",
+      "mode": "Rail",
+      "minutes": 2220,
+      "rate": 245,
+      "cost": 570
+    },
+    {
+      "origin": "NY",
+      "target": "CHI",
+      "mode": "Rail",
+      "minutes": 2220,
+      "rate": 245,
+      "cost": 570
+    }
+  ],
+  "contracts": [
+    {
+      "id": "central",
+      "region": "VN",
+      "origin": "HNW",
+      "destination": "DNW",
+      "freight": 2300,
+      "cargo": "Textiles",
+      "routes": [
+        [
+          "GB",
+          "DN"
+        ]
+      ]
+    },
+    {
+      "id": "south",
+      "region": "VN",
+      "origin": "HNW",
+      "destination": "SGW",
+      "freight": 3450,
+      "cargo": "Machinery",
+      "routes": [
+        [
+          "GB",
+          "ST"
+        ],
+        [
+          "HP",
+          "CL"
+        ],
+        [
+          "HP",
+          "CL",
+          "ST"
+        ]
+      ]
+    },
+    {
+      "id": "north",
+      "region": "VN",
+      "origin": "SGW",
+      "destination": "HNW",
+      "freight": 3550,
+      "cargo": "Electronics",
+      "routes": [
+        [
+          "ST",
+          "GB"
+        ],
+        [
+          "CL",
+          "HP"
+        ]
+      ]
+    },
+    {
+      "id": "fruit",
+      "region": "VN",
+      "origin": "DNW",
+      "destination": "SGW",
+      "freight": 2480,
+      "cargo": "Produce",
+      "routes": [
+        [
+          "DN",
+          "ST"
+        ],
+        [
+          "DN",
+          "ST",
+          "CL"
+        ]
+      ]
+    },
+    {
+      "id": "feeder",
+      "region": "CN",
+      "origin": "HNW",
+      "destination": "CNW",
+      "freight": 6300,
+      "cargo": "Electronics",
+      "routes": [
+        [
+          "HP",
+          "SH"
+        ],
+        [
+          "GB",
+          "DD",
+          "CQ",
+          "SH"
+        ]
+      ]
+    },
+    {
+      "id": "import",
+      "region": "CN",
+      "origin": "CNW",
+      "destination": "HNW",
+      "freight": 6450,
+      "cargo": "Machinery",
+      "routes": [
+        [
+          "SH",
+          "HP"
+        ],
+        [
+          "SH",
+          "CQ",
+          "DD",
+          "GB"
+        ]
+      ]
+    },
+    {
+      "id": "eur",
+      "region": "EU",
+      "origin": "CNW",
+      "destination": "EUW",
+      "freight": 11000,
+      "cargo": "Machinery",
+      "routes": [
+        [
+          "SH",
+          "RT"
+        ],
+        [
+          "SH",
+          "CQ",
+          "DU"
+        ],
+        [
+          "NB",
+          "HH"
+        ]
+      ]
+    },
+    {
+      "id": "rhine",
+      "region": "EU",
+      "origin": "EUW",
+      "destination": "CNW",
+      "freight": 11600,
+      "cargo": "Textiles",
+      "routes": [
+        [
+          "RT",
+          "SH"
+        ],
+        [
+          "DU",
+          "CQ",
+          "SH"
+        ],
+        [
+          "HH",
+          "NB"
+        ]
+      ]
+    },
+    {
+      "id": "pacific",
+      "region": "US",
+      "origin": "SGW",
+      "destination": "LAW",
+      "freight": 10300,
+      "cargo": "Produce",
+      "routes": [
+        [
+          "CL",
+          "LA"
+        ]
+      ]
+    },
+    {
+      "id": "inland",
+      "region": "US",
+      "origin": "CNW",
+      "destination": "USW",
+      "freight": 12500,
+      "cargo": "Electronics",
+      "routes": [
+        [
+          "SH",
+          "LA",
+          "CHI"
+        ]
+      ]
+    },
+    {
+      "id": "atlantic",
+      "region": "US",
+      "origin": "NYW",
+      "destination": "SGW",
+      "freight": 15000,
+      "cargo": "Machinery",
+      "routes": [
+        [
+          "NY",
+          "CHI",
+          "LA",
+          "CL"
+        ]
+      ]
+    },
+    {
+      "id": "central-return",
+      "region": "VN",
+      "origin": "DNW",
+      "destination": "HNW",
+      "freight": 2310,
+      "cargo": "Textiles",
+      "routes": [
+        [
+          "DN",
+          "GB"
+        ]
+      ]
+    }
+  ]
+}
