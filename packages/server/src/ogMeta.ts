@@ -24,12 +24,6 @@ const GAME_SHARE_META: Record<string, Omit<ShareMeta, 'canonicalPath'>> = {
     imagePath: '/images/og/hub.jpg',
     imageAlt: 'ONE Maritime Games — 3D Maritime Arcade & Board Games Hub',
   },
-  'intermodal-dispatch': {
-    title: 'Intermodal Dispatch — Điều độ vận tải',
-    description: 'Điều phối container qua đường sắt, sà lan và cảng biển trên bốn khu vực.',
-    imagePath: '/images/og/intermodal-dispatch.jpg',
-    imageAlt: 'Container ship, gantry crane and railway at an intermodal terminal',
-  },
   manifest: {
     title: 'ONE Manifest — Bài Hàng Hải',
     description: 'Chọn hải tuyến, đổi chiều dòng chảy và hô ONE! Đấu bài hàng hải 2–6 người cùng bạn bè hoặc bot.',
@@ -96,7 +90,6 @@ const GAME_SHARE_META: Record<string, Omit<ShareMeta, 'canonicalPath'>> = {
 
 const ROUTE_TO_GAME: Record<string, string> = {
   '/': 'hub',
-  '/intermodal-dispatch': 'intermodal-dispatch',
   '/manifest': 'manifest',
   '/hall-of-fame': 'hall-of-fame',
   '/profile': 'profile',

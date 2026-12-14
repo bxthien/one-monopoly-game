@@ -68,7 +68,7 @@ async function start() {
     process.env.POKER_ELO_PATH || path.resolve(__dirname, '../data/poker-elo.json');
   const hallOfFamePath =
     process.env.HALL_OF_FAME_PATH || path.resolve(__dirname, '../data/hall-of-fame.json');
-  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance', 'poker', 'manifest', 'intermodal-dispatch'], gamesConfigPath);
+  const gameConfigStore = new GameConfigStore(['monopoly', 'battleship', 'harbor-stack', 'harbor-race', 'fleet-merge', 'cargo-balance', 'poker', 'manifest'], gamesConfigPath);
   const authService = createSupabaseAuthService();
   const adminAuth = createAdminAuthenticator({ adminKey, authService });
   const pokerEloStore = createPokerEloStore(authService.client, pokerEloPath);
