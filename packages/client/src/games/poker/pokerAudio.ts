@@ -25,6 +25,12 @@ export function sound(kind: string) {
     fold: [380],
     turn: [1046],
     tick: [730],
+    throw: [520, 680],
+    splat: [240, 140],
+    whack: [190, 95, 310],
+    twang: [920, 620, 410],
+    boom: [120, 75, 52],
+    rose: [660, 880, 1175],
   };
   (notes[kind] ?? notes.deal).forEach((f, i) => {
     const ctx = ac!,

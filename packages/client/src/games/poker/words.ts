@@ -62,6 +62,7 @@ const lines = {
   bot: ['Add AI', 'Thêm AI', 'AI 추가', '添加 AI'],
   wait: ['Waiting', 'Đang chờ', '대기 중', '等待中'],
   turn: ['Your move', 'Tới lượt bạn', '내 차례', '轮到你'],
+  turnOf: ['Turn:', 'Lượt của', '차례:', '轮到'],
   strength: ['Your hand', 'Bài của bạn', '내 핸드', '你的牌型'],
   won: ['Wins', 'Thắng', '승리', '获胜'],
   champ: [
@@ -136,7 +137,58 @@ const lines = {
     '이 Google 계정은 이미 착석해 있습니다.',
     '该 Google 账号已在本桌入座。',
   ],
+  finishSettle: [
+    'Finish & Settle ELO',
+    'Kết thúc & Chốt ELO',
+    '종료 및 ELO 정산',
+    '结束并结算 ELO',
+  ],
+  finishHint: [
+    'Settle ELO by chips (after hand 3)',
+    'Chốt ELO theo chip (mở sau ván 3)',
+    '칩 순위로 ELO 정산 (3핸드 이후)',
+    '按筹码结算 ELO（第 3 局后）',
+  ],
+  chat: ['Say', 'Nhắn tin', '메시지', '发消息'],
+  quickChat: ['Quick phrases', 'Câu nhanh', '빠른 채팅', '快捷短语'],
+  chatPlaceholder: [
+    'Type a quick message...',
+    'Nhập lời nhắn hiện trên bàn...',
+    '메시지 입력...',
+    '输入消息...',
+  ],
+  send: ['Send', 'Gửi', '전송', '发送'],
+  noChat: [
+    'No messages yet. Tap a phrase or say hi!',
+    'Chưa có tin nhắn. Chọn câu nhanh hoặc nhắn gì đó!',
+    '아직 메시지가 없습니다. 빠른 채팅을 눌러보세요!',
+    '暂无消息，点选短语或打个招呼吧！',
+  ],
+  throwHint: [
+    'Click player to throw item',
+    'Bấm vào người chơi để ném đồ',
+    '클릭해서 아이템 던지기',
+    '点击玩家扔道具',
+  ],
+  throwTomato: ['Tomato', 'Cà chua', '토마토', '番茄'],
+  throwHammer: ['Hammer', 'Búa', '망치', '锤子'],
+  throwBow: ['Arrow', 'Bắn cung', '활', '射箭'],
+  throwBomb: ['Bomb', 'Bom', '폭탄', '炸弹'],
+  throwEgg: ['Egg', 'Trứng', '달걀', '鸡蛋'],
+  throwRose: ['Rose', 'Hoa hồng', '장미', '玫瑰'],
 } as const;
+const quickChatLines = [
+  ['Hurry up! ⏳', 'Nhanh đi anh ơi! ⏳', '빨리 해주세요! ⏳', '快点啊兄弟！⏳'],
+  ['Taking forever! 🐢', 'Lâu quá! 🐢', '너무 오래 걸려요! 🐢', '太慢了吧！🐢'],
+  ['All-in or nothing! 💀', 'All-in tới chết! 💀', '끝까지 올인! 💀', '全下到底！💀'],
+  ['Are you bluffing? 🤨', 'Bịp à? 🤨', '블러핑이죠? 🤨', '在偷鸡吗？🤨'],
+  ['No fear, let’s go! 🔥', 'Sợ gì, chơi luôn! 🔥', '겁먹지 말고 고! 🔥', '怕什么，干就完了！🔥'],
+  ['Monster hand! 🤑', 'Bài đẹp quá! 🤑', '대박 패다! 🤑', '天牌来了！🤑'],
+  ['What a trap! 😂', 'Cú lừa thế kỷ! 😂', '완전 낚였네! 😂', '世纪大套路！😂'],
+  ['Please fold! 🙏', 'Bỏ bài đi bạn ơi! 🙏', '제발 폴드해줘요! 🙏', '求求你弃牌吧！🙏'],
+  ['Nice hand! 👏', 'Đánh hay lắm! 👏', '나이스 핸드! 👏', '打得好！👏'],
+  ['GG! 🥂', 'GG! 🥂', 'GG! 🥂', 'GG! 🥂'],
+] as const;
 const handNames = [
   ['High card', 'Mậu thầu', '하이 카드', '高牌'],
   ['One pair', 'Một đôi', '원 페어', '对子'],
@@ -151,9 +203,11 @@ const handNames = [
 ];
 export function useWords() {
   const { lang } = useI18n(),
-    i = ['en', 'vi', 'ko', 'zh'].indexOf(lang);
+    idx = ['en', 'vi', 'ko', 'zh'].indexOf(lang),
+    i = idx >= 0 ? idx : 0;
   return {
     t: (k: keyof typeof lines) => lines[k][i],
     handName: (n: number) => handNames[n]?.[i] ?? '—',
+    quickChats: quickChatLines.map((row) => row[i]),
   };
 }

@@ -255,10 +255,15 @@ export default function PokerApp({
           pro={pro}
           host={!room || room.host}
           next={game.next}
+          finish={room ? game.finish : undefined}
           lobby={() => (room ? game.request('lobby') : game.leave())}
           act={game.action}
           react={game.react}
-          reaction={game.reaction}
+          reactions={game.reactions}
+          messages={game.messages}
+          sendChat={game.sendChat}
+          throws={game.throws}
+          throwItem={game.throwItem}
           members={room?.members}
           ranked={room?.ranked}
           eloSummary={room?.eloSummary}
