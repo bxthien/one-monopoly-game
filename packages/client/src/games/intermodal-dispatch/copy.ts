@@ -1,5 +1,47 @@
 import type { Language } from '../../i18n/locales/index.js';
 const labels = {
+  namedPort: '{name} port|cảng {name}|{name}항|{name}港',
+  namedStation: '{name} station|ga {name}|{name}역|{name}站',
+  guided: 'Guided deliveries|Giao hàng từng bước|단계별 배송|轻松送货',
+  manual: 'Advanced dispatch|Điều độ nâng cao|고급 배차|高级调度',
+  trips: 'Deliveries|Chuyến đã giao|완료 배송|完成单数',
+  earned: 'Total earned|Tổng tiền cước|누적 운임|累计收入',
+  consignment: 'Cargo|Hàng cần giao|운송 화물|货物',
+  payment: 'Trip reward|Cước chuyến này|이번 운임|本单运费',
+  tripNo: 'Delivery|Chuyến hàng|배송|运单',
+  collectShort: 'Collect|Lấy hàng|픽업|提货',
+  moveShort: 'Ship|Chuyển hàng|운송|运输',
+  emptyShort: 'Return empty|Trả vỏ|공컨테이너 반납|还空箱',
+  firstPoint: 'Shipper|Kho gửi|출발 창고|发货仓',
+  loadPoint: 'Transfer|Điểm xếp hàng|환적지|装载点',
+  endPoint: 'Customer|Kho nhận|도착 창고|收货仓',
+  depotPoint: 'Empty depot|Bãi vỏ|반납 기지|还箱场',
+  pickTitle: 'Collect the cargo|Đến kho lấy hàng|화물 픽업|到仓库提货',
+  pickNote:
+    'The cargo is ready at {origin}. Send a truck to bring it to {terminal}.|Hàng đã sẵn sàng ở {origin}. Hãy cho xe chở hàng đến {terminal}.|{origin}에 화물이 준비됐어요. 트럭으로 {terminal}까지 옮기세요.|货物已在{origin}备好。派车运到{terminal}。',
+  pickButton: 'Send the truck|Cho xe lấy hàng|트럭 보내기|派车提货',
+  railTitle: 'Load the train|Xếp hàng lên tàu hỏa|열차에 싣기|装上火车',
+  seaTitle: 'Load the ship|Xếp hàng lên tàu biển|배에 싣기|装上货船',
+  moveNote:
+    'Your container is at {terminal}. Load it here and the crew will deliver it to {destination}.|Container đã đến {terminal}. Bạn cho xếp hàng lên tàu, đội vận chuyển sẽ giao đến {destination}.|컨테이너가 {terminal}에 도착했어요. 실어 주면 운송팀이 {destination}까지 배송해요.|箱子已到{terminal}。装载后车队会把它送到{destination}。',
+  railButton: 'Send by train|Cho tàu hỏa chở hàng|열차 출발|发车运货',
+  seaButton: 'Send by sea|Cho tàu biển chở hàng|선박 출항|开船运货',
+  returnTitle:
+    'Bring the empty box back|Đưa vỏ rỗng về bãi|빈 컨테이너 반납|送回空箱',
+  returnNote:
+    'The customer in {destination} has unloaded the cargo. Return the empty container to {depot} to collect your fee.|Khách ở {destination} đã dỡ hàng. Trả container rỗng về bãi {depot} để nhận tiền cước.|{destination} 고객이 화물을 내렸어요. 빈 컨테이너를 {depot}에 반납하고 운임을 받으세요.|{destination}的客户已卸货。把空箱还到{depot}即可收取运费。',
+  returnButton:
+    'Return box & collect fee|Trả vỏ và nhận tiền|반납하고 운임 받기|还箱并收款',
+  finishTitle: 'Delivery complete|Đã giao xong!|배송 완료|运单完成',
+  finishNote:
+    'The empty is back at {depot}. Choose the next delivery.|Vỏ rỗng đã về bãi {depot}. Bạn muốn chở chuyến nào tiếp theo?|빈 컨테이너가 {depot}에 돌아왔어요. 다음 배송을 선택하세요.|空箱已回到{depot}。请选择下一单。',
+  newArea: 'New region|Vừa mở tuyến|새 지역|解锁地区',
+  returnBonus: 'Reuse bonus|Thưởng dùng lại vỏ|재사용 보너스|回用奖励',
+  stepLabel: 'Step|Bước|단계|步骤',
+  guideMap: 'Delivery route|Hành trình của container|배송 경로|货箱行程',
+  startEasy:
+    'Play at your own pace. The cargo waits for your next move.|Bạn cứ thong thả. Hàng sẽ chờ đến khi bạn bấm bước tiếp theo.|천천히 하세요. 다음 단계를 누를 때까지 화물이 기다려요.|慢慢来，货物会等到你操作才出发。',
+
   nodes: 'Stations|Điểm mạng|거점|站点',
   stuff: 'Stuffing and sealing|Đóng hàng và niêm phong|적입 및 봉인|装箱封箱',
   strip: 'Destuffing cargo|Rút hàng tại kho|화물 적출|仓库拆箱',
